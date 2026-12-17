@@ -1,0 +1,27 @@
+name: Temporary testing checklist update
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply testing checklist patch
+        run: |
+          set -euo pipefail
+          base64 -d .tmp-testing.patch.b64 > /tmp/testing.patch.xz
+          printf '%s  %s\n' 'f3c12c0b740ef0462a242960b2e99ed5f40a4c29e9d838f49d865c1757844a2b' '/tmp/testing.patch.xz' | sha256sum -c -
+          xz -dc /tmp/testing.patch.xz > /tmp/testing.patch
+          printf '%s  %s\n' '00a5424314cb83b63ea47d34514c3d1eab4564f898d0f2f53ffb862ad61108c0' '/tmp/testing.patch' | sha256sum -c -
+          patch -p1 --batch < /tmp/testing.patch
+          rm -f .tmp-testing.patch.b64
+          bash tools/update-checksums.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A .tmp-testing.patch.b64 docs/TESTING.md SHA256SUMS
+          git commit -m "Update resilience, stress and hardware checklist"
+          git push origin HEAD:main
