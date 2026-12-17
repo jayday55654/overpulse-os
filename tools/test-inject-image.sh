@@ -129,6 +129,9 @@ bash "$HERE/inject-image.sh" "$IMG3" >/dev/null
 expect_has "$IMG3" /opt/overpulse-os/boot-hook.sh
 expect_has "$IMG3" /etc/init/overpulse.rc
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android init service wrong"
+img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-early.sh' || fail "Android early tier service wrong"
+img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'start overpulse-tier' || fail "Android early tier action missing"
+expect_has "$IMG3" /opt/overpulse-os/overpulse-tier-early.sh
 ok "android image: init rc registered with /system paths"
 
 # --- Test 4: missing bash/tmux is rejected before injection ----------
@@ -214,4 +217,36 @@ fi
 grep -q 'Unknown mode: bogus' "$TMP/bad-tier.out" || fail "unclear unknown-mode error"
 ok "graphics tier: universal and performance build.prop profiles work"
 
-echo "result: 8 passed, 0 failed"
+# --- Test 9: early-boot adaptive graphics script ---------------------
+STUB="$TMP/tierstub"
+MEM_HI="$TMP/mem-hi"
+MEM_LO="$TMP/mem-lo"
+mkdir -p "$STUB"
+printf 'MemTotal:        8000000 kB\n' > "$MEM_HI"
+printf 'MemTotal:        4000000 kB\n' > "$MEM_LO"
+cat > "$STUB/getprop" <<'EOF'
+#!/bin/sh
+if [ "${1:-}" = "ro.build.version.sdk" ]; then printf '%s\n' "${FAKE_SDK:-0}"; else printf '\n'; fi
+EOF
+cat > "$STUB/setprop" <<'EOF'
+#!/bin/sh
+printf '%s=%s\n' "$1" "$2" >> "$FAKE_PROPS"
+EOF
+chmod +x "$STUB/getprop" "$STUB/setprop"
+# New phone: Android 13+ and 8 GB RAM -> performance profile
+FAKE_PROPS="$TMP/tier-new.txt" FAKE_SDK=34 OVERPULSE_MEMINFO="$MEM_HI" PATH="$STUB:$PATH" sh "$REPO/overpulse-tier-early.sh"
+grep -qx 'debug.hwui.renderer=skiavk' "$TMP/tier-new.txt" || fail "early script new phone renderer wrong"
+grep -qx 'debug.renderengine.backend=skiavkthreaded' "$TMP/tier-new.txt" || fail "early script new phone backend wrong"
+grep -qx 'debug.sf.auto_latch_unsignaled=1' "$TMP/tier-new.txt" || fail "early script new phone latch wrong"
+grep -qx 'debug.sf.disable_backpressure=1' "$TMP/tier-new.txt" || fail "early script new phone backpressure wrong"
+# Old phone: older Android with 8 GB RAM -> universal profile
+FAKE_PROPS="$TMP/tier-old.txt" FAKE_SDK=30 OVERPULSE_MEMINFO="$MEM_HI" PATH="$STUB:$PATH" sh "$REPO/overpulse-tier-early.sh"
+grep -qx 'debug.hwui.renderer=skiagl' "$TMP/tier-old.txt" || fail "early script old phone renderer wrong"
+grep -qx 'debug.sf.auto_latch_unsignaled=0' "$TMP/tier-old.txt" || fail "early script old phone latch wrong"
+grep -qx 'debug.sf.disable_backpressure=0' "$TMP/tier-old.txt" || fail "early script old phone backpressure wrong"
+# New Android with 4 GB RAM -> universal profile
+FAKE_PROPS="$TMP/tier-lowmem.txt" FAKE_SDK=34 OVERPULSE_MEMINFO="$MEM_LO" PATH="$STUB:$PATH" sh "$REPO/overpulse-tier-early.sh"
+grep -qx 'debug.hwui.renderer=skiagl' "$TMP/tier-lowmem.txt" || fail "early script low RAM renderer wrong"
+ok "early graphics tier: picks profile by SDK and RAM"
+
+echo "result: 9 passed, 0 failed"
