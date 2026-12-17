@@ -13,11 +13,17 @@ jobs:
           bash -n start.sh
           bash -n overpulse-autocheck.sh
           bash -n overpulse-startup.sh
+          bash -n boot-hook.sh
           bash -n install.sh
           bash -n uninstall.sh
+          sh -n boot-hook.sh
+          bash -n tools/inject-image.sh
+          bash -n tools/test-inject-image.sh
       - name: Checksums match
         run: sha256sum -c SHA256SUMS
       - name: PC edition self-test
         run: bash aicore-pc.sh selftest
       - name: Android edition self-test (Linux simulation)
         run: bash aicore-android.sh selftest
+      - name: Image injection self-test
+        run: bash tools/test-inject-image.sh
