@@ -81,6 +81,23 @@ else
   BOOT_METHOD="sysv/openrc init (overpulse)"
 fi
 
+# Preflight: the boot hook needs bash and tmux inside the base image. Refuse to
+# build an image whose boot hook would fail at boot.
+BASH_FOUND=""
+TMUX_FOUND=""
+for p in /bin/bash /usr/bin/bash /usr/local/bin/bash /system/bin/bash /system/usr/bin/bash; do
+  if img_has "$p"; then BASH_FOUND="$p"; break; fi
+done
+for p in /bin/tmux /usr/bin/tmux /usr/local/bin/tmux /system/bin/tmux /system/usr/bin/tmux /system/usr/local/bin/tmux; do
+  if img_has "$p"; then TMUX_FOUND="$p"; break; fi
+done
+MISSING_DEPS=""
+[ -n "$BASH_FOUND" ] || MISSING_DEPS="$MISSING_DEPS bash"
+[ -n "$TMUX_FOUND" ] || MISSING_DEPS="$MISSING_DEPS tmux"
+if [ -n "$MISSING_DEPS" ]; then
+  die "missing required boot dependencies:$MISSING_DEPS. The base image must include bash and tmux so the boot hook can start Overpulse OS. Add them to the base image and run again."
+fi
+
 # Build a staging tree with the scripts and boot registration files.
 STAGE="$(mktemp -d)"
 PAY="$STAGE/payload"
@@ -221,3 +238,4 @@ esac
 echo "Injected Overpulse OS into $IMG"
 echo "  scripts: $IN_SCRIPT_DIR"
 echo "  boot startup: $BOOT_METHOD"
+echo "  boot dependencies: bash=$BASH_FOUND tmux=$TMUX_FOUND"

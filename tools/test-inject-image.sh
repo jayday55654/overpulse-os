@@ -36,6 +36,13 @@ img_write() {
   debugfs -w -R "write $src $dest" "$img" >/dev/null 2>&1 || fail "write $dest"
 }
 
+img_write_exec() {
+  local img="$1" dest="$2"
+  img_write "$img" "$dest" "#!/bin/sh
+exit 0"
+  debugfs -w -R "sif $dest mode 0100755" "$img" >/dev/null 2>&1 || fail "chmod $dest"
+}
+
 img_has() {
   debugfs -R "stat $2" "$1" 2>/dev/null | grep -q '^Inode:'
 }
@@ -55,9 +62,19 @@ expect_mode() {
   img_has_mode "$1" "$2" "$3" || fail "$2 mode $3 wrong in $(basename "$1")"
 }
 
+# Add fake bash + tmux so the preflight check passes on test images.
+add_deps() {
+  local img="$1"
+  img_mkdirs "$img" /bin
+  img_mkdirs "$img" /usr/bin
+  img_write_exec "$img" /bin/bash
+  img_write_exec "$img" /usr/bin/tmux
+}
+
 # --- Test 1: Linux rootfs with systemd -------------------------------
 IMG="$TMP/linux-systemd.img"
 new_img "$IMG"
+add_deps "$IMG"
 img_mkdirs "$IMG" /etc/systemd/system/multi-user.target.wants
 img_mkdirs "$IMG" /etc/profile.d
 img_write "$IMG" /etc/os-release "NAME=TinyLinux\nID=tiny"
@@ -76,6 +93,7 @@ ok "linux systemd: files, unit, enable symlink, profile.d"
 # --- Test 2: Linux rootfs with SysV/OpenRC init ----------------------
 IMG2="$TMP/linux-sysv.img"
 new_img "$IMG2"
+add_deps "$IMG2"
 img_mkdirs "$IMG2" /etc/init.d
 img_mkdirs "$IMG2" /etc/rc2.d
 img_mkdirs "$IMG2" /etc/rc3.d
@@ -95,6 +113,7 @@ ok "linux sysv: init.d script, rc symlinks, profile.d"
 # --- Test 3: Android system.img layout -------------------------------
 IMG3="$TMP/android-system.img"
 new_img "$IMG3"
+add_deps "$IMG3"
 img_mkdirs "$IMG3" /etc/init
 img_write "$IMG3" /build.prop "ro.build.id=TEST"
 bash "$HERE/inject-image.sh" "$IMG3" >/dev/null
@@ -103,7 +122,21 @@ expect_has "$IMG3" /etc/init/overpulse.rc
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android init service wrong"
 ok "android image: init rc registered with /system paths"
 
-# --- Test 4: boot hook smoke test with stub tmux ---------------------
+# --- Test 4: missing bash/tmux is rejected before injection ----------
+IMG4="$TMP/no-deps.img"
+new_img "$IMG4"
+img_mkdirs "$IMG4" /etc/systemd/system
+img_write "$IMG4" /etc/os-release "NAME=TinyLinux\nID=tiny"
+if bash "$HERE/inject-image.sh" "$IMG4" > "$TMP/no-deps.out" 2>&1; then
+  fail "injection succeeded on an image without bash and tmux"
+fi
+grep -q 'missing required boot dependencies: bash tmux' "$TMP/no-deps.out" || fail "unclear missing-deps error: $(cat "$TMP/no-deps.out")"
+if img_has "$IMG4" /opt/overpulse-os/boot-hook.sh; then
+  fail "image was modified even though the preflight failed"
+fi
+ok "missing bash/tmux: injection fails clearly and image stays clean"
+
+# --- Test 5: boot hook smoke test with stub tmux ---------------------
 mkdir -p "$TMP/home" "$TMP/stubbin"
 cat > "$TMP/stubbin/tmux" <<'EOF'
 #!/usr/bin/env bash
@@ -120,4 +153,4 @@ grep -q -- '-s bgworker' "$TMP/home/tmux-called" || fail "boot hook did not star
 grep -q 'boot hook finished' "$TMP/home/boot.log" || fail "boot hook did not finish"
 ok "boot hook: installed worker and started bgworker session"
 
-echo "result: 4 passed, 0 failed"
+echo "result: 5 passed, 0 failed"
