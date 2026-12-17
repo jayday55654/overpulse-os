@@ -15,7 +15,7 @@ jobs:
           set -euo pipefail
           base64 -d .tmp-docs.patch.b64 > /tmp/docs.patch
           printf '%s  %s\n' '1817b70b4a88c99c52ca5b6d24356cec137637bf49d03045dedd78c8f6bbb97c' '/tmp/docs.patch' | sha256sum -c -
-          git apply --verbose /tmp/docs.patch
+          patch -p1 --batch < /tmp/docs.patch
           rm -f .tmp-docs.patch.b64
           bash tools/update-checksums.sh
           git config user.name "github-actions[bot]"
