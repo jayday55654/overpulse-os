@@ -1,0 +1,19 @@
+name: selftest
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        run: |
+          bash -n aicore-android.sh
+          bash -n aicore-pc.sh
+          bash -n install.sh
+          bash -n uninstall.sh
+      - name: Checksums match
+        run: sha256sum -c SHA256SUMS
+      - name: PC edition self-test
+        run: bash aicore-pc.sh selftest
+      - name: Android edition self-test (Linux simulation)
+        run: bash aicore-android.sh selftest

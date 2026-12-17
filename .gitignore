@@ -1,0 +1,5 @@
+.aicore/
+*.tmp
+*.part
+*.log
+.DS_Store
