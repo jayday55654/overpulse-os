@@ -27,6 +27,7 @@ jobs:
                    tools/check-hub-sync.sh tools/make-android-image.sh \
                    tools/build-launcher-apk.sh \
                    tools/inject-launcher-apk.sh tools/make-overpulse-gsi.sh \
+                   tools/brand-overpulse-image.sh tools/test-brand-overpulse-image.sh \
                    tools/test-launcher-apk.sh \
                    tools/test-make-android-image.sh tools/build-aosp.sh \
                    tools/device-check.sh tools/verify-device.sh \
@@ -69,6 +70,9 @@ jobs:
 
       - name: Launcher APK injection self-test
         run: bash tools/test-launcher-apk.sh
+
+      - name: Image branding self-test
+        run: bash tools/test-brand-overpulse-image.sh
 
       - name: Android image builder self-test
         env:

@@ -96,9 +96,14 @@ printf '%s\n' "$BADGING" | grep -q "package: name='com.overpulse.launcher'" \
   || die "APK package is not com.overpulse.launcher"
 printf '%s\n' "$BADGING" | grep -q "launchable-activity: name='com.overpulse.launcher.MainActivity'" \
   || die "APK has no launchable MainActivity"
+printf '%s\n' "$BADGING" | grep -q "application: label='OVERPULSE'" \
+  || die "APK application label is not OVERPULSE"
 "$AAPT2" dump xmltree "$OUT" --file AndroidManifest.xml \
   | grep -q 'android.intent.category.HOME' \
   || die "APK manifest has no android.intent.category.HOME"
+"$AAPT2" dump xmltree "$OUT" --file AndroidManifest.xml \
+  | grep -q 'android.intent.category.DEFAULT' \
+  || die "APK manifest has no android.intent.category.DEFAULT"
 unzip -l "$OUT" | grep -q 'assets/index.html' \
   || die "APK does not bundle assets/index.html"
 unzip -l "$OUT" | grep -q 'assets/offline-tailwind.js' \

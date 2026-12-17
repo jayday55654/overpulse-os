@@ -7,7 +7,8 @@
 #
 # Unpacks .xz and Android sparse input to a raw ext4 image, injects the
 # Overpulse OS files with tools/inject-image.sh, injects the launcher APK and
-# removes stock Launcher3 with tools/inject-launcher-apk.sh, then calls
+# removes stock Launcher3 with tools/inject-launcher-apk.sh, applies safe
+# OVERPULSE identity props with tools/brand-overpulse-image.sh, then calls
 # tools/make-android-image.sh --no-inject with the remaining options.
 set -euo pipefail
 
@@ -40,7 +41,7 @@ done
 [ -f "$BASE" ] || die "base image not found: $BASE"
 [ -n "$LAUNCHER_APK" ] || die "--launcher-apk is required"
 [ -f "$LAUNCHER_APK" ] || die "launcher APK not found: $LAUNCHER_APK"
-for t in od blkid debugfs e2fsck bash; do
+for t in od blkid debugfs e2fsck python3 bash; do
   command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"
 done
 
@@ -70,4 +71,5 @@ FSTYPE="$(blkid -o value -s TYPE "$WORK/base.raw" 2>/dev/null || true)"
 
 bash "$HERE/inject-image.sh" "$WORK/base.raw" || die "inject-image.sh failed"
 bash "$HERE/inject-launcher-apk.sh" "$WORK/base.raw" "$LAUNCHER_APK" || die "inject-launcher-apk.sh failed"
+bash "$HERE/brand-overpulse-image.sh" "$WORK/base.raw" || die "brand-overpulse-image.sh failed"
 bash "$HERE/make-android-image.sh" --no-inject "${MAKE_ARGS[@]}" "$WORK/base.raw"
