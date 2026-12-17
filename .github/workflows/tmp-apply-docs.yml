@@ -13,8 +13,8 @@ jobs:
       - name: Apply docs patch
         run: |
           set -euo pipefail
-          base64 -d .tmp-docs.patch.b64 > /tmp/docs.patch
-          printf '%s  %s\n' '1817b70b4a88c99c52ca5b6d24356cec137637bf49d03045dedd78c8f6bbb97c' '/tmp/docs.patch' | sha256sum -c -
+          base64 -d .tmp-docs.patch.b64 | xz -d > /tmp/docs.patch
+          printf '%s  %s\n' 'd135214edb94f11b902ae9bd1ae6129a1cd338f07cfb20a8dbfba3f89f526fce' '/tmp/docs.patch' | sha256sum -c -
           patch -p1 --batch < /tmp/docs.patch
           rm -f .tmp-docs.patch.b64
           bash tools/update-checksums.sh
