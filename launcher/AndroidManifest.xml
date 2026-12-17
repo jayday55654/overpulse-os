@@ -7,7 +7,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Overpulse OS"
+        android:label="OVERPULSE"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:usesCleartextTraffic="true">
@@ -16,7 +16,7 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"
-            android:label="Overpulse OS"
+            android:label="OVERPULSE"
             android:launchMode="singleTask"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
             <intent-filter>
