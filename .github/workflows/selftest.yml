@@ -10,6 +10,9 @@ jobs:
           bash -n aicore-android.sh
           bash -n aicore-pc.sh
           bash -n bgworker.sh
+          bash -n start.sh
+          bash -n overpulse-autocheck.sh
+          bash -n overpulse-startup.sh
           bash -n install.sh
           bash -n uninstall.sh
       - name: Checksums match
