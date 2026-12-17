@@ -47,6 +47,14 @@ done
   || die "missing launcher/src/com/overpulse/launcher/MainActivity.java"
 [ -f "$REPO/hub-ui/index.html" ] || die "missing hub-ui/index.html"
 [ -f "$REPO/hub-ui/offline-tailwind.js" ] || die "missing hub-ui/offline-tailwind.js"
+grep -q 'id="overpulse-offline-tailwind"' "$REPO/hub-ui/index.html" \
+  || die "hub-ui/index.html must inline the offline utility CSS"
+if grep -qE '<script[^>]+src="https?://' "$REPO/hub-ui/index.html"; then
+  die "hub-ui/index.html must not load external scripts"
+fi
+if grep -qE '<link[^>]+href="https?://[^"]+\.css' "$REPO/hub-ui/index.html"; then
+  die "hub-ui/index.html must not load external CSS"
+fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

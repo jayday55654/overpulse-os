@@ -27,6 +27,7 @@ import glob
 import http.server
 import json
 import os
+import re
 import shutil
 import signal
 import socketserver
@@ -49,6 +50,7 @@ LLAMA_HOST = "127.0.0.1"
 LLAMA_PORT = 8081
 MAX_BODY = 65536
 RESERVED_PORTS = (45157, 45158)
+DECODER_TIMEOUT = 10
 
 
 def guard_busy():
@@ -87,6 +89,165 @@ def tail_log_lines(max_lines=25):
     return text.splitlines()[-max_lines:]
 
 
+def collect_device_profile():
+    mem_total_mb = 0
+    mem_avail_mb = 0
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                mem_total_mb = int(line.split()[1]) // 1024
+            elif line.startswith("MemAvailable:"):
+                mem_avail_mb = int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    cores = os.cpu_count() or 0
+    if (mem_total_mb and mem_total_mb <= 3072) or (cores and cores <= 4):
+        hint = "eco"
+    elif (mem_total_mb and mem_total_mb <= 6144) or (cores and cores <= 6):
+        hint = "balanced"
+    elif mem_total_mb >= 8192 and cores >= 8:
+        hint = "turbo"
+    else:
+        hint = "balanced"
+    return {
+        "cores": cores,
+        "ram_total_mb": mem_total_mb,
+        "ram_avail_mb": mem_avail_mb,
+        "profile_hint": hint,
+    }
+
+
+def collect_decoder_capabilities():
+    tools = [
+        name for name in ("ffmpeg", "ffprobe", "mpv", "vlc", "gst-discoverer-1.0", "mediainfo")
+        if shutil.which(name)
+    ]
+    codec_files = []
+    codecs = []
+    patterns = (
+        "/vendor/etc/media_codecs*.xml",
+        "/system/etc/media_codecs*.xml",
+        "/product/etc/media_codecs*.xml",
+        "/etc/media_codecs*.xml",
+    )
+    for pattern in patterns:
+        for path_str in sorted(glob.glob(pattern)):
+            path = Path(path_str)
+            if not path.is_file():
+                continue
+            codec_files.append(str(path))
+            try:
+                text = path.read_text(errors="replace")[:262144]
+            except OSError:
+                continue
+            for name in re.findall(r"(?:OMX|c2)\.[A-Za-z0-9_.-]+", text):
+                if name not in codecs:
+                    codecs.append(name)
+                if len(codecs) >= 24:
+                    break
+            if len(codecs) >= 24:
+                break
+    video_devs = sorted(glob.glob("/dev/video*"))[:4]
+    evidence = []
+    if codec_files:
+        evidence.append("codec config: " + ", ".join(codec_files[:3]))
+    if video_devs:
+        evidence.append("video devices: " + ", ".join(video_devs))
+    hardware_decode = "likely" if evidence else "unknown"
+    software_tools = [
+        name for name in tools
+        if name in ("ffmpeg", "ffprobe", "mpv", "vlc", "gst-discoverer-1.0")
+    ]
+    software_fallback = (
+        "available" if software_tools
+        else "limited (no ffmpeg/ffprobe/mpv/vlc found)"
+    )
+    warnings = [
+        "Hardware decode depends on vendor codecs and the app using them; Overpulse only detects available hints and does not add codecs.",
+        "Software decoding uses the CPU. On older phones it can add heat and drain battery. Test short clips first and watch temperature.",
+    ]
+    return {
+        "ok": True,
+        "source": "live",
+        "hardware_decode": hardware_decode,
+        "hardware_evidence": "; ".join(evidence) if evidence else "No Android media codec config or video device hints found.",
+        "software_fallback": software_fallback,
+        "software_tools": tools,
+        "codecs": codecs[:24],
+        "warnings": warnings,
+        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+def _safe_decoder_input(value):
+    if not isinstance(value, str):
+        return None, "Input must be text"
+    value = value.strip()
+    if not value:
+        return None, "Enter a media file path or an http(s) stream URL"
+    if len(value) > 2048:
+        return None, "Input is too long (maximum 2048 characters)"
+    if "\x00" in value or "\n" in value or "\r" in value or re.search(r"[;&|`$<>]", value):
+        return None, "Input contains unsafe characters; use a plain path or http(s) URL"
+    if value.startswith(("http://", "https://")):
+        parsed = urlparse(value)
+        if not parsed.hostname:
+            return None, "Stream URL is not valid"
+        return value, None
+    path = Path(value).expanduser()
+    if not path.is_file():
+        return None, "Local file not found: " + value
+    return str(path), None
+
+
+def probe_decoder(payload):
+    caps = collect_decoder_capabilities()
+    mode = str(payload.get("mode", "auto") or "auto").strip().lower()
+    if mode not in ("auto", "hardware", "software"):
+        return {"ok": False, "error": "Mode must be auto, hardware, or software", "capabilities": caps}
+    clean, error = _safe_decoder_input(payload.get("input", ""))
+    if error:
+        return {"ok": False, "error": error, "capabilities": caps}
+    kind = "stream" if clean.startswith(("http://", "https://")) else "file"
+    warnings = list(caps["warnings"])
+    if mode == "software" or caps["hardware_decode"] != "likely" or not caps["software_fallback"].startswith("available"):
+        warnings.append("Software fallback may be used. On older phones, CPU decoding can increase heat and battery drain.")
+    result = {
+        "ok": True,
+        "action": "probe",
+        "input_kind": kind,
+        "mode": mode,
+        "capabilities": caps,
+        "warnings": warnings,
+    }
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        result["probe_available"] = False
+        result["note"] = "ffprobe is not installed. Capability report only; no media was opened."
+        return result
+    args = [
+        ffprobe, "-v", "error",
+        "-show_entries", "format=format_name,duration,bit_rate:stream=index,codec_type,codec_name,width,height,r_frame_rate",
+        "-of", "json", clean,
+    ]
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, timeout=DECODER_TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"Decode probe timed out after {DECODER_TIMEOUT}s", "capabilities": caps}
+    except OSError as error:
+        return {"ok": False, "error": f"Could not run ffprobe: {error}", "capabilities": caps}
+    if proc.returncode != 0:
+        lines = (proc.stderr or "").strip().splitlines()
+        return {"ok": False, "error": (lines[-1] if lines else "ffprobe failed")[:300], "capabilities": caps}
+    try:
+        parsed = json.loads(proc.stdout or "{}")
+    except json.JSONDecodeError:
+        parsed = {"raw": (proc.stdout or "")[:1000]}
+    result["probe_available"] = True
+    result["probe"] = parsed
+    return result
+
+
 def collect_telemetry():
     thermals = []
     for zone in sorted(glob.glob("/sys/class/thermal/thermal_zone*/temp")):
@@ -115,6 +276,7 @@ def collect_telemetry():
         "llama_running": llama_pid is not None,
         "llama_pid": llama_pid,
         "recent_logs": tail_log_lines(25),
+        "device": collect_device_profile(),
     }
 
 
@@ -136,6 +298,10 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/status":
             self._send_json(200, collect_telemetry())
+            return
+
+        if parsed.path == "/api/decoder":
+            self._send_json(200, collect_decoder_capabilities())
             return
 
         if parsed.path == "/api/logs/stream":
@@ -203,6 +369,17 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Unknown control action"})
                 return
             self._send_json(200, collect_telemetry())
+            return
+
+        if parsed.path == "/api/decoder":
+            action = str(body.get("action", "inspect") or "inspect").lower()
+            if action in ("inspect", "caps", "status"):
+                self._send_json(200, collect_decoder_capabilities())
+            elif action == "probe":
+                result = probe_decoder(body)
+                self._send_json(200 if result.get("ok") else 400, result)
+            else:
+                self._send_json(400, {"ok": False, "error": "Unknown decoder action"})
             return
 
         if parsed.path == "/api/llm":
@@ -322,7 +499,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Overpulse OS v2.5 — Android 18 Holographic Hub</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <!-- Inline offline utility CSS: no external CDN or network styling dependency. -->
+  <style id="overpulse-offline-tailwind">
+*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.bottom-6{bottom:1.5rem}.right-6{right:1.5rem}.z-50{z-index:50}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-2{margin-bottom:.5rem}.mb-2\.5{margin-bottom:.625rem}.mb-3{margin-bottom:.75rem}.mt-0\.5{margin-top:.125rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-1\.5{height:.375rem}.h-10{height:2.5rem}.h-11{height:2.75rem}.h-14{height:3.5rem}.h-2\.5{height:.625rem}.h-64{height:16rem}.h-7{height:1.75rem}.h-8{height:2rem}.min-h-\[760px\]{min-height:760px}.w-10{width:2.5rem}.w-11{width:2.75rem}.w-14{width:3.5rem}.w-2\.5{width:.625rem}.w-32{width:8rem}.w-7{width:1.75rem}.w-8{width:2rem}.min-w-0{min-width:0}.min-w-\[180px\]{min-width:180px}.min-w-\[230px\]{min-width:230px}.max-w-2xl{max-width:42rem}.max-w-\[1180px\]{max-width:1180px}.max-w-xl{max-width:36rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-rotate-90{--tw-rotate:-90deg}.-rotate-90,.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize{resize:both}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-4{gap:1rem}.space-y-1>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.25rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.25rem*var(--tw-space-y-reverse))}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5rem*var(--tw-space-y-reverse))}.space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}.space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem*var(--tw-space-y-reverse))}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.break-all{word-break:break-all}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-\[var\(--border\)\]{border-color:var(--border)}.border-\[var\(--primary\)\]{border-color:var(--primary)}.border-amber-400\/40{border-color:rgba(251,191,36,.4)}.border-amber-400\/60{border-color:rgba(251,191,36,.6)}.border-emerald-400\/30{border-color:rgba(52,211,153,.3)}.border-white\/20{border-color:hsla(0,0%,100%,.2)}.bg-\[var\(--background\)\]{background-color:var(--background)}.bg-\[var\(--card\)\]{background-color:var(--card)}.bg-\[var\(--foreground\)\]{background-color:var(--foreground)}.bg-\[var\(--primary\)\]{background-color:var(--primary)}.bg-\[var\(--secondary\)\]{background-color:var(--secondary)}.bg-amber-400{--tw-bg-opacity:1;background-color:rgb(251 191 36/var(--tw-bg-opacity,1))}.bg-amber-500\/20{background-color:rgba(245,158,11,.2)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153/var(--tw-bg-opacity,1))}.bg-emerald-500\/15{background-color:rgba(16,185,129,.15)}.bg-emerald-500\/20{background-color:rgba(16,185,129,.2)}.bg-rose-400{--tw-bg-opacity:1;background-color:rgb(251 113 133/var(--tw-bg-opacity,1))}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94/var(--tw-bg-opacity,1))}.bg-sky-400{--tw-bg-opacity:1;background-color:rgb(56 189 248/var(--tw-bg-opacity,1))}.bg-sky-500\/20{background-color:rgba(14,165,233,.2)}.bg-slate-400{--tw-bg-opacity:1;background-color:rgb(148 163 184/var(--tw-bg-opacity,1))}.bg-violet-500\/20{background-color:rgba(139,92,246,.2)}.p-1{padding:.25rem}.p-1\.5{padding:.375rem}.p-2\.5{padding:.625rem}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.pt-1{padding-top:.25rem}.pt-2{padding-top:.5rem}.text-left{text-align:left}.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.tracking-tight{letter-spacing:-.025em}.tracking-wide{letter-spacing:.025em}.text-\[var\(--foreground\)\]{color:var(--foreground)}.text-\[var\(--muted-foreground\)\]{color:var(--muted-foreground)}.text-\[var\(--primary\)\]{color:var(--primary)}.text-\[var\(--primary-foreground\)\]{color:var(--primary-foreground)}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77/var(--tw-text-opacity,1))}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36/var(--tw-text-opacity,1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153/var(--tw-text-opacity,1))}.text-sky-400{--tw-text-opacity:1;color:rgb(56 189 248/var(--tw-text-opacity,1))}.text-violet-400{--tw-text-opacity:1;color:rgb(167 139 250/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-15{opacity:.15}.opacity-30{opacity:.3}.opacity-60{opacity:.6}.shadow{--tw-shadow:0 1px 3px 0 rgba(0,0,0,.1),0 1px 2px -1px rgba(0,0,0,.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color),0 1px 2px -1px var(--tw-shadow-color)}.shadow,.shadow-lg{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.shadow-md{--tw-shadow:0 4px 6px -1px rgba(0,0,0,.1),0 2px 4px -2px rgba(0,0,0,.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color),0 2px 4px -2px var(--tw-shadow-color)}.shadow-md,.shadow-xl{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color),0 8px 10px -6px var(--tw-shadow-color)}.ring{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.blur{--tw-blur:blur(8px)}.blur,.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-filter{-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}:root{color-scheme:dark;--background:#05070d;--foreground:#e8f1ff;--card:#0d1424;--card-foreground:#e8f1ff;--primary:#38bdf8;--primary-foreground:#04111f;--secondary:#172033;--secondary-foreground:#dbeafe;--muted:#111a2e;--muted-foreground:#93a4bf;--accent:#a78bfa;--accent-foreground:#0b1020;--destructive:#ef4444;--border:#26344d;--input:#26344d;--ring:#38bdf8}.bg-\[var\(--primary\)\]\/15{background-color:color-mix(in srgb,var(--primary) 15%,transparent)}.bg-\[var\(--primary\)\]\/20{background-color:color-mix(in srgb,var(--primary) 20%,transparent)}.bg-\[var\(--secondary\)\]\/50{background-color:color-mix(in srgb,var(--secondary) 50%,transparent)}.bg-\[var\(--secondary\)\]\/60{background-color:color-mix(in srgb,var(--secondary) 60%,transparent)}.bg-\[var\(--secondary\)\]\/65{background-color:color-mix(in srgb,var(--secondary) 65%,transparent)}.bg-\[var\(--secondary\)\]\/70{background-color:color-mix(in srgb,var(--secondary) 70%,transparent)}.hover\:border-\[var\(--primary\)\]:hover{border-color:var(--primary)}.hover\:bg-rose-600:hover{--tw-bg-opacity:1;background-color:rgb(225 29 72/var(--tw-bg-opacity,1))}.hover\:text-\[var\(--foreground\)\]:hover{color:var(--foreground)}.hover\:opacity-90:hover{opacity:.9}@media (min-width:640px){.sm\:inline{display:inline}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:p-5{padding:1.25rem}.sm\:p-6{padding:1.5rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}}@media (min-width:768px){.md\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.md\:flex-row{flex-direction:row}.md\:items-center{align-items:center}}@media (min-width:1024px){.lg\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.lg\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.lg\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}.lg\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}.lg\:flex-row{flex-direction:row}.lg\:items-center{align-items:center}}
+  </style>
   <style>
     * {
       box-sizing: border-box;
@@ -334,7 +514,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       font-size: 14px;
     }
 
-    /* Minimal fallback so tabs and drawers still work if the Tailwind CDN is offline */
+    /* Minimal fallback so tabs and drawers still work in every offline display mode */
     .hidden {
       display: none !important;
     }
@@ -523,6 +703,49 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .min-readable {
       font-size: 12px;
       line-height: 1.4;
+    }
+
+    /* Low-power / compatibility scaling profiles */
+    html.op-eco .holo-card,
+    html.op-eco .holo-pill,
+    html.op-eco .qs-tile {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    html.op-eco .holo-card {
+      transform: none !important;
+      transition: none !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14) !important;
+    }
+    html.op-eco .holo-card::before {
+      display: none !important;
+    }
+    html.op-eco .holo-grid-floor {
+      transform: none !important;
+      opacity: 0.16 !important;
+      mask-image: none !important;
+      -webkit-mask-image: none !important;
+    }
+    html.op-eco .pulse-ring {
+      animation: none !important;
+    }
+    html.op-eco .qs-tile:hover,
+    html.op-eco .holo-pill:hover {
+      transform: none !important;
+    }
+    html.op-balanced .holo-card,
+    html.op-balanced .holo-pill,
+    html.op-balanced .qs-tile {
+      backdrop-filter: blur(10px) saturate(120%) !important;
+      -webkit-backdrop-filter: blur(10px) saturate(120%) !important;
+    }
+    html.op-balanced .pulse-ring {
+      animation-duration: 3.2s;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-ring { animation: none !important; }
+      .holo-card, .qs-tile, .holo-pill, .op-stage { transition: none !important; }
+      .holo-grid-floor { transform: none !important; opacity: 0.22 !important; }
     }
   </style>
 </head>
@@ -827,9 +1050,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
                   <button id="btnLaunchFeatured" type="button" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 shadow cursor-pointer">
                     Play Now (Engage Guard)
                   </button>
-                  <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+                  <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+                    <button data-profile="Auto" type="button" class="perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Auto</button>
                     <button data-profile="Eco" type="button" class="perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer">Eco</button>
-                    <button data-profile="Balanced" type="button" class="perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Balanced</button>
+                    <button data-profile="Balanced" type="button" class="perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer">Balanced</button>
                     <button data-profile="Turbo" type="button" class="perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer">Turbo</button>
                   </div>
                 </div>
@@ -840,6 +1064,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-[var(--muted-foreground)]">Profile</span>
                   <span id="perfProfileLabel" class="font-bold text-[var(--primary)]">Balanced</span>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-[var(--muted-foreground)]">Profile source</span>
+                  <span id="perfProfileSource" class="font-semibold">Auto</span>
                 </div>
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-[var(--muted-foreground)]">Available RAM</span>
@@ -1013,7 +1241,63 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
           </div>
         </section>
 
-        <!-- TAB 4: LIVE LOGS & CLI -->
+
+        <!-- TAB 4: DECODER INSPECTOR -->
+        <section id="tab-decoder" class="hidden space-y-4">
+          <div class="holo-card p-5 space-y-4" data-tilt>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold">Decoder Inspector &amp; Safe Probe</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Inspects hardware decode hints and software fallback tools. Probes media files or stream URLs with a 10-second timeout and no shell execution.</p>
+              </div>
+              <span id="decoderModeBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)]">Checking...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="p-3.5 rounded-2xl bg-[var(--secondary)]/60 border border-[var(--border)] space-y-1">
+                <div class="font-bold">Hardware decode</div>
+                <div id="decoderHw" class="font-mono font-bold text-emerald-400">unknown</div>
+                <div id="decoderHwEvidence" class="text-[var(--muted-foreground)] break-words">No probe yet.</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[var(--secondary)]/60 border border-[var(--border)] space-y-1">
+                <div class="font-bold">Software fallback</div>
+                <div id="decoderSw" class="font-mono font-bold text-amber-300">unknown</div>
+                <div id="decoderSwTools" class="text-[var(--muted-foreground)] break-words">No probe yet.</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[var(--secondary)]/60 border border-[var(--border)] space-y-1">
+                <div class="font-bold">Codec hints</div>
+                <div id="decoderCodecs" class="font-mono text-[11px] whitespace-pre-wrap break-words max-h-24 overflow-y-auto scrollbar-thin">No codec hints yet.</div>
+              </div>
+            </div>
+
+            <div id="decoderWarning" class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/40 text-xs text-amber-300">
+              WARN: Software decoding uses the CPU. On older phones it can add heat and drain battery. Use hardware decode when the vendor supports it, test short clips first, and watch device temperature.
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button id="btnDecoderInspect" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Refresh Decode Capabilities</button>
+              <button id="btnDecoderDemo" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Load Safe Demo Probe</button>
+            </div>
+
+            <div class="space-y-2">
+              <label for="decoderInput" class="block text-xs font-semibold text-[var(--muted-foreground)]">Media file or stream URL (optional)</label>
+              <div class="flex flex-wrap gap-2">
+                <input id="decoderInput" type="text" placeholder="/sdcard/Movies/sample.mp4 or https://example.com/stream.m3u8" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl text-xs font-mono bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]" />
+                <select id="decoderSelectMode" class="px-3 py-2 rounded-xl text-xs bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="auto">Auto (hardware first)</option>
+                  <option value="hardware">Hardware only</option>
+                  <option value="software">Software fallback</option>
+                </select>
+                <button id="btnDecoderProbe" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Probe Safely</button>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">Safe rules: no shell execution, 10-second timeout, local files must exist, streams must start with http:// or https://. Invalid or unsafe input returns a clear error.</p>
+            </div>
+
+            <pre id="decoderOutput" class="p-3 rounded-xl bg-[var(--secondary)]/50 border border-[var(--border)] font-mono text-xs whitespace-pre-wrap text-[var(--foreground)] max-h-72 overflow-y-auto scrollbar-thin">Inspect decode capabilities to begin.</pre>
+          </div>
+        </section>
+
+        <!-- TAB 5: LIVE LOGS & CLI -->
         <section id="tab-logs" class="hidden space-y-4">
           <div class="holo-card p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1042,6 +1326,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
                 <button data-clicmd="caps-check" type="button" class="cli-chip px-2.5 py-1 rounded-lg text-xs font-mono bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">caps-check</button>
                 <button data-clicmd="sys-guard" type="button" class="cli-chip px-2.5 py-1 rounded-lg text-xs font-mono bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">sys-guard</button>
                 <button data-clicmd="trim" type="button" class="cli-chip px-2.5 py-1 rounded-lg text-xs font-mono bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">trim</button>
+                <button data-clicmd="decoder status" type="button" class="cli-chip px-2.5 py-1 rounded-lg text-xs font-mono bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">decoder status</button>
               </div>
               <pre id="cliOutput" class="p-3 rounded-xl bg-[var(--secondary)]/50 border border-[var(--border)] font-mono text-xs whitespace-pre-wrap text-[var(--foreground)]">Tap any command above to inspect Overpulse CLI output.</pre>
             </div>
@@ -1052,7 +1337,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
 
       <!-- Android 18 Bottom Floating Dock + Gesture Pill -->
       <footer class="space-y-2 pt-2">
-        <nav class="holo-pill max-w-2xl mx-auto p-1.5 rounded-full grid grid-cols-4 gap-1 shadow-lg">
+        <nav class="holo-pill max-w-2xl mx-auto p-1.5 rounded-full grid grid-cols-5 gap-1 shadow-lg">
           <button data-tab="control" type="button" class="nav-btn py-2.5 px-2 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] transition cursor-pointer">
             Control
           </button>
@@ -1061,6 +1346,9 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
           </button>
           <button data-tab="ai" type="button" class="nav-btn py-2.5 px-2 rounded-full text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
             AI &amp; Hooks
+          </button>
+          <button data-tab="decoder" type="button" class="nav-btn py-2.5 px-2 rounded-full text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+            Decoder
           </button>
           <button data-tab="logs" type="button" class="nav-btn py-2.5 px-2 rounded-full text-xs font-bold text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
             Logs &amp; CLI
@@ -1216,6 +1504,20 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         llamaPid: null,
         models: [],
         perfProfile: "Balanced",
+        perfManual: false,
+        perfDetected: "Balanced",
+        cores: 0,
+        deviceMemoryGb: 0,
+        reducedMotion: false,
+        decoder: {
+          source: "none",
+          hardware_decode: "unknown",
+          hardware_evidence: "No probe yet.",
+          software_fallback: "unknown",
+          software_tools: [],
+          codecs: [],
+          warnings: []
+        },
         gameFilter: "all",
         logFilter: "ALL",
         activeGame: null,
@@ -1285,6 +1587,187 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         if (state.busyFlag || state.activeGame) return "BUSY";
         if (state.lockPresent) return "LOCKED";
         return "CLEAR";
+      }
+
+      const PERF_STORAGE_KEY = "overpulse.perf.profile";
+      const PARTICLE_COUNTS = { Eco: 12, Balanced: 24, Turbo: 42 };
+
+      function readSavedPerfProfile() {
+        try {
+          const saved = localStorage.getItem(PERF_STORAGE_KEY);
+          return (saved === "Eco" || saved === "Balanced" || saved === "Turbo") ? saved : "";
+        } catch (_) { return ""; }
+      }
+
+      function savePerfProfile(name) {
+        try {
+          if (name) localStorage.setItem(PERF_STORAGE_KEY, name);
+          else localStorage.removeItem(PERF_STORAGE_KEY);
+        } catch (_) {}
+      }
+
+      function detectAutoProfile() {
+        const nav = window.navigator || {};
+        const cores = Number(state.cores || nav.hardwareConcurrency || 0);
+        const memGb = Number(state.deviceMemoryGb || nav.deviceMemory || 0);
+        const totalRam = Number(state.totalRamMb || 0);
+        if (state.reducedMotion) return "Eco";
+        if ((memGb > 0 && memGb <= 2) || (cores > 0 && cores <= 4) || (totalRam > 0 && totalRam <= 3072)) return "Eco";
+        if ((memGb > 0 && memGb <= 4) || (cores > 0 && cores <= 6) || (totalRam > 0 && totalRam <= 6144)) return "Balanced";
+        return "Turbo";
+      }
+
+      function renderPerfButtons() {
+        document.querySelectorAll(".perf-btn").forEach((b) => {
+          const isAuto = b.dataset.profile === "Auto";
+          const act = isAuto ? !state.perfManual : (state.perfManual && b.dataset.profile === state.perfProfile);
+          b.className = "perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer " +
+            (act ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "");
+        });
+        const src = el("perfProfileSource");
+        if (src) src.textContent = state.perfManual ? "Manual" : "Auto (" + state.perfDetected + ")";
+      }
+
+      function applyPerformanceProfile(name, manual, quiet) {
+        const profile = ["Eco", "Balanced", "Turbo"].includes(name) ? name : "Balanced";
+        state.perfProfile = profile;
+        state.perfManual = Boolean(manual);
+        document.documentElement.classList.remove("op-eco", "op-balanced", "op-turbo");
+        document.documentElement.classList.add(profile === "Eco" ? "op-eco" : profile === "Turbo" ? "op-turbo" : "op-balanced");
+        el("perfProfileLabel").textContent = profile;
+        if (profile === "Eco") {
+          document.querySelectorAll("[data-tilt]").forEach((c) => { c.style.transform = ""; });
+        }
+        rebuildParticles();
+        renderPerfButtons();
+        if (!quiet) showToast("Performance profile: " + profile + (state.perfManual ? " (manual)" : " (auto)"));
+      }
+
+      function applyAutoProfile(quiet) {
+        state.perfDetected = detectAutoProfile();
+        if (!state.perfManual) applyPerformanceProfile(state.perfDetected, false, quiet);
+        else renderPerfButtons();
+      }
+
+      function demoDecoderCapabilities() {
+        const video = document.createElement("video");
+        const checks = [
+          ["H.264", 'video/mp4; codecs="avc1.42E01E"'],
+          ["VP8", 'video/webm; codecs="vp8"'],
+          ["VP9", 'video/webm; codecs="vp9"'],
+          ["AV1", 'video/mp4; codecs="av01.0.05M.08"']
+        ];
+        const codecs = [];
+        checks.forEach(([name, mime]) => {
+          try { if (video.canPlayType(mime)) codecs.push(name); } catch (_) {}
+        });
+        return {
+          ok: true,
+          source: "demo",
+          hardware_decode: "unknown",
+          hardware_evidence: "Live hardware codec config needs the local Hub server (python3) on the phone or VM.",
+          software_fallback: codecs.length ? "available (browser media pipeline)" : "unknown",
+          software_tools: ["browser media pipeline (demo)"],
+          codecs,
+          warnings: ["Hardware decode depends on vendor codecs and the app. Software decoding uses CPU; on older phones it can add heat and drain battery."]
+        };
+      }
+
+      function renderDecoderState(dec) {
+        if (dec && typeof dec === "object") {
+          state.decoder = Object.assign({}, state.decoder, dec);
+        }
+        const d = state.decoder;
+        const hw = String(d.hardware_decode || "unknown");
+        const sw = String(d.software_fallback || "unknown");
+        el("decoderModeBadge").textContent = "Source: " + (d.source || "local") + " • HW: " + hw;
+        el("decoderHw").textContent = hw;
+        el("decoderHwEvidence").textContent = d.hardware_evidence || "No hardware codec hints found.";
+        el("decoderSw").textContent = sw;
+        const tools = Array.isArray(d.software_tools) ? d.software_tools : [];
+        el("decoderSwTools").textContent = tools.length ? "Tools: " + tools.join(", ") : "No local decode tools found.";
+        const codecs = Array.isArray(d.codecs) ? d.codecs : [];
+        el("decoderCodecs").textContent = codecs.length ? codecs.slice(0, 12).join("\n") : "No codec hints found.";
+        const warns = Array.isArray(d.warnings) ? d.warnings : [];
+        el("decoderWarning").textContent = warns.length
+          ? warns.join(" ")
+          : "WARN: Software decoding uses CPU. On older phones it can add heat and drain battery. Use hardware decode when supported.";
+      }
+
+      async function inspectDecoder(quiet) {
+        let result;
+        try {
+          const res = await fetch("/api/decoder", { cache: "no-store" });
+          if (!res.ok) throw new Error("decoder endpoint unavailable");
+          result = await res.json();
+          if (!result || result.ok === false) throw new Error("decoder endpoint returned an error");
+          result.source = result.source || "live";
+        } catch (_) {
+          result = demoDecoderCapabilities();
+        }
+        renderDecoderState(result);
+        if (!quiet) showToast("Decoder capabilities refreshed (" + result.source + ")");
+        return result;
+      }
+
+      async function probeDecoder() {
+        const input = el("decoderInput").value.trim();
+        const mode = el("decoderSelectMode").value;
+        const outBox = el("decoderOutput");
+        if (!input) {
+          outBox.textContent = "Enter a media file path or an http(s) stream URL, or tap Refresh Decode Capabilities.";
+          return;
+        }
+        if (/[;&|`$<>\n\r]/.test(input)) {
+          outBox.textContent = "ERROR: Input contains unsafe characters; use a plain path or http(s) URL.";
+          state.logs.push(nowIso() + " [SKIP] Decoder probe rejected unsafe input");
+          syncUI();
+          return;
+        }
+        let out;
+        try {
+          const res = await fetch("/api/decoder", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "probe", input, mode })
+          });
+          out = await res.json();
+        } catch (_) {
+          const kind = /^https?:\/\//i.test(input) ? "stream" : "file";
+          out = {
+            ok: true,
+            action: "probe",
+            input_kind: kind,
+            mode,
+            probe_available: false,
+            note: "Demo mode: the local Hub server was not reachable, so this input was checked for format only and was not opened.",
+            warnings: [
+              "Run 'overpulse decoder probe <path-or-url>' on the device for a real ffprobe check.",
+              "Software decoding uses CPU; older phones may heat up and drain battery."
+            ]
+          };
+        }
+        if (!out || out.ok === false) {
+          outBox.textContent = "ERROR: " + ((out && out.error) || "Decoder probe failed");
+          state.logs.push(nowIso() + " [SKIP] Decoder probe failed (" + ((out && out.error) || "unknown") + ")");
+          syncUI();
+          return;
+        }
+        if (out.capabilities) renderDecoderState(Object.assign({ source: "live" }, out.capabilities));
+        const lines = [
+          "Probe OK (" + (out.input_kind || "input") + ", mode=" + mode + ")",
+          "Probe tool: " + (out.probe_available ? "ffprobe" : "not available")
+        ];
+        if (out.note) lines.push(out.note);
+        if (out.probe) lines.push(JSON.stringify(out.probe, null, 2));
+        const warns = Array.isArray(out.warnings) ? out.warnings : [];
+        if (warns.length) {
+          lines.push("Warnings:");
+          warns.forEach((w) => lines.push("  WARN " + w));
+        }
+        outBox.textContent = lines.join("\n");
+        state.logs.push(nowIso() + " [OK] Decoder probe (" + (out.input_kind || "input") + ", mode=" + mode + ")");
+        syncUI();
       }
 
       function syncUI() {
@@ -1474,7 +1957,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         btn.addEventListener("click", () => {
           const target = btn.dataset.tab;
           state.activeTab = target;
-          ["control", "games", "ai", "logs"].forEach((t) => {
+          ["control", "games", "ai", "decoder", "logs"].forEach((t) => {
             el("tab-" + t).classList.toggle("hidden", t !== target);
           });
           document.querySelectorAll(".nav-btn").forEach((b) => {
@@ -1577,19 +2060,28 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         showToast("sys-guard sampled: " + getGuardState());
       });
 
-      // Performance profile buttons
+      // Performance profile buttons (Auto + manual Eco/Balanced/Turbo)
       document.querySelectorAll(".perf-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          state.perfProfile = btn.dataset.profile;
-          el("perfProfileLabel").textContent = state.perfProfile;
-          document.querySelectorAll(".perf-btn").forEach((b) => {
-            const act = b.dataset.profile === state.perfProfile;
-            b.className = "perf-btn px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer " +
-              (act ? "bg-[var(--primary)] text-[var(--primary-foreground)]" : "");
-          });
-          showToast("Performance profile: " + state.perfProfile);
+          if (btn.dataset.profile === "Auto") {
+            savePerfProfile("");
+            state.perfManual = false;
+            applyAutoProfile(false);
+          } else {
+            savePerfProfile(btn.dataset.profile);
+            applyPerformanceProfile(btn.dataset.profile, true, false);
+          }
         });
       });
+
+      // Decoder inspector / safe probe controls
+      el("btnDecoderInspect").addEventListener("click", () => inspectDecoder(false));
+      el("btnDecoderDemo").addEventListener("click", () => {
+        el("decoderInput").value = "/sdcard/Movies/sample.mp4";
+        el("decoderSelectMode").value = "auto";
+        probeDecoder();
+      });
+      el("btnDecoderProbe").addEventListener("click", probeDecoder);
 
       // Game filters
       document.querySelectorAll(".filter-btn").forEach((btn) => {
@@ -1682,6 +2174,13 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
           } else if (cmd === "trim") {
             trimAndUnlock();
             out = "Trimmed logs and cleared lock.";
+          } else if (cmd === "decoder status") {
+            const d = state.decoder || {};
+            out = "hardware_decode=" + (d.hardware_decode || "unknown") +
+              "\nhardware_evidence=" + (d.hardware_evidence || "none") +
+              "\nsoftware_fallback=" + (d.software_fallback || "unknown") +
+              "\nsoftware_tools=" + ((d.software_tools || []).join(", ") || "none") +
+              "\nWARN Software decoding uses CPU; older phones may heat up and drain battery.";
           }
           el("cliOutput").textContent = "$ overpulse " + cmd + "\n" + out;
         });
@@ -1689,7 +2188,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
 
       // 3D Parallax & Sheen Handler
       document.addEventListener("pointermove", (e) => {
-        if (!state.holo3D) return;
+        if (!state.holo3D || state.perfProfile === "Eco" || state.reducedMotion) {
+          document.querySelectorAll("[data-tilt]").forEach((c) => { c.style.transform = ""; });
+          return;
+        }
         const card = e.target.closest("[data-tilt]");
         document.querySelectorAll("[data-tilt]").forEach((c) => {
           if (c !== card) c.style.transform = "";
@@ -1749,6 +2251,12 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         state.llamaRunning = Boolean(d.llama_running);
         state.llamaPid = d.llama_pid || null;
         state.llamaCpp = state.llamaRunning ? "running" : "ready";
+        if (d.device && typeof d.device === "object") {
+          if (Number(d.device.cores) > 0) state.cores = Number(d.device.cores);
+          if (Number(d.device.ram_total_mb) > 0) state.totalRamMb = Number(d.device.ram_total_mb);
+          if (Number(d.device.ram_avail_mb) > 0) state.freeRamMb = Math.min(state.freeRamMb || Number(d.device.ram_avail_mb), Number(d.device.ram_avail_mb));
+          applyAutoProfile(true);
+        }
         updateModels(d.gguf_models);
         if (Array.isArray(d.recent_logs) && d.recent_logs.length) {
           state.logs = d.recent_logs.slice(-500);
@@ -1865,13 +2373,22 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       // Animated 3D Holographic Depth Particle Canvas
       const canvas = el("opCanvas");
       const ctx = canvas.getContext("2d");
-      const nodes = Array.from({ length: 42 }, () => ({
-        x: Math.random(),
-        y: Math.random(),
-        z: 0.3 + Math.random() * 0.9,
-        vx: (Math.random() - 0.5) * 0.0007,
-        vy: (Math.random() - 0.5) * 0.0007
-      }));
+      let nodes = [];
+      let lastParticleFrame = 0;
+
+      function rebuildParticles() {
+        const count = PARTICLE_COUNTS[state.perfProfile] || 24;
+        if (nodes.length === count) return;
+        nodes = Array.from({ length: count }, () => ({
+          x: Math.random(),
+          y: Math.random(),
+          z: 0.3 + Math.random() * 0.9,
+          vx: (Math.random() - 0.5) * 0.0007,
+          vy: (Math.random() - 0.5) * 0.0007
+        }));
+      }
+
+      rebuildParticles();
 
       function resizeCanvas() {
         const stage = el("opStage");
@@ -1882,6 +2399,14 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
 
       function drawHolo() {
         if (canvas.width === 0) resizeCanvas();
+        rebuildParticles();
+        const profile = state.perfProfile;
+        const now = performance.now();
+        if (profile === "Eco" && now - lastParticleFrame < 55) {
+          requestAnimationFrame(drawHolo);
+          return;
+        }
+        lastParticleFrame = now;
         const w = canvas.width;
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
@@ -1889,14 +2414,14 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         const wp = WALLPAPERS[state.wallpaperIndex];
         const light = isLightTheme();
         const alphaScale = light ? 0.36 : 0.65;
-        const speed = state.holo3D ? 1 : 0.2;
+        const speed = profile === "Eco" ? 0.18 : (state.holo3D ? 1 : 0.25);
 
         nodes.forEach((n, i) => {
           n.x = (n.x + n.vx * speed + 1) % 1;
           n.y = (n.y + n.vy * speed + 1) % 1;
           const px = n.x * w;
           const py = n.y * h;
-          const r = 1.6 + n.z * 2.2;
+          const r = profile === "Eco" ? 1.4 + n.z * 1.6 : 1.6 + n.z * 2.2;
 
           ctx.beginPath();
           ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -1905,19 +2430,21 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
             : `rgba(${wp.accentRGB}, ${(0.45 * alphaScale).toFixed(2)})`;
           ctx.fill();
 
-          for (let j = i + 1; j < nodes.length; j++) {
-            const m = nodes[j];
-            const dx = (n.x - m.x) * w;
-            const dy = (n.y - m.y) * h;
-            const dist = Math.hypot(dx, dy);
-            if (dist < 140) {
-              ctx.beginPath();
-              ctx.moveTo(px, py);
-              ctx.lineTo(m.x * w, m.y * h);
-              const lineAlpha = (1 - dist / 140) * 0.22 * alphaScale;
-              ctx.strokeStyle = `rgba(${wp.particleRGB}, ${lineAlpha.toFixed(3)})`;
-              ctx.lineWidth = 1;
-              ctx.stroke();
+          if (profile !== "Eco") {
+            for (let j = i + 1; j < nodes.length; j++) {
+              const m = nodes[j];
+              const dx = (n.x - m.x) * w;
+              const dy = (n.y - m.y) * h;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 140) {
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(m.x * w, m.y * h);
+                const lineAlpha = (1 - dist / 140) * 0.22 * alphaScale;
+                ctx.strokeStyle = `rgba(${wp.particleRGB}, ${lineAlpha.toFixed(3)})`;
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
             }
           }
         });
@@ -1930,12 +2457,21 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         attributeFilter: ["class"]
       });
 
-      // Boot sequence
+      // Boot sequence: detect device resources, then apply scaling before drawing.
+      try {
+        state.reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      } catch (_) { state.reducedMotion = false; }
+      try { state.deviceMemoryGb = Number((navigator && navigator.deviceMemory) || 0); } catch (_) {}
+      try { state.cores = Number((navigator && navigator.hardwareConcurrency) || 0); } catch (_) {}
+      const savedPerf = readSavedPerfProfile();
+      state.perfDetected = detectAutoProfile();
+      applyPerformanceProfile(savedPerf || state.perfDetected, Boolean(savedPerf), true);
       resizeCanvas();
       applyWallpaper();
       syncUI();
       updateClock();
       drawHolo();
+      inspectDecoder(true);
       opFetchStatus();
       opStartSSE();
       setInterval(opFetchStatus, 4000);
@@ -2004,8 +2540,16 @@ case "$cmd" in
   hud|status)
     echo "Overpulse OS v2.5 | Guard: $([ -f "$HOME/.local/state/aicore/active_workload" ] || [ -f "$HOME/overpulse-check/overpulse.lock" ] || [ -f "$HOME/overpulse.lock" ] && echo BUSY || echo CLEAR)"
     ;;
-  *)
-    echo "Usage: overpulse {hub-ui|hud}"
+  decoder|profile|*)
+    if [ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/aicore" ]; then
+      exec "$PREFIX/bin/aicore" "$cmd" "$@"
+    fi
+    if [ -x "$HOME/.local/bin/aicore" ]; then
+      exec "$HOME/.local/bin/aicore" "$cmd" "$@"
+    fi
+    echo "overpulse: $cmd needs the AICore engine (run install.sh first)" >&2
+    echo "Usage: overpulse {hub-ui|hud|decoder|profile}" >&2
+    exit 1
     ;;
 esac
 RTR

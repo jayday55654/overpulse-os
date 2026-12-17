@@ -3,6 +3,7 @@ import glob
 import http.server
 import json
 import os
+import re
 import shutil
 import signal
 import socketserver
@@ -25,6 +26,7 @@ LLAMA_HOST = "127.0.0.1"
 LLAMA_PORT = 8081
 MAX_BODY = 65536
 RESERVED_PORTS = (45157, 45158)
+DECODER_TIMEOUT = 10
 
 
 def guard_busy():
@@ -63,6 +65,165 @@ def tail_log_lines(max_lines=25):
     return text.splitlines()[-max_lines:]
 
 
+def collect_device_profile():
+    mem_total_mb = 0
+    mem_avail_mb = 0
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemTotal:"):
+                mem_total_mb = int(line.split()[1]) // 1024
+            elif line.startswith("MemAvailable:"):
+                mem_avail_mb = int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    cores = os.cpu_count() or 0
+    if (mem_total_mb and mem_total_mb <= 3072) or (cores and cores <= 4):
+        hint = "eco"
+    elif (mem_total_mb and mem_total_mb <= 6144) or (cores and cores <= 6):
+        hint = "balanced"
+    elif mem_total_mb >= 8192 and cores >= 8:
+        hint = "turbo"
+    else:
+        hint = "balanced"
+    return {
+        "cores": cores,
+        "ram_total_mb": mem_total_mb,
+        "ram_avail_mb": mem_avail_mb,
+        "profile_hint": hint,
+    }
+
+
+def collect_decoder_capabilities():
+    tools = [
+        name for name in ("ffmpeg", "ffprobe", "mpv", "vlc", "gst-discoverer-1.0", "mediainfo")
+        if shutil.which(name)
+    ]
+    codec_files = []
+    codecs = []
+    patterns = (
+        "/vendor/etc/media_codecs*.xml",
+        "/system/etc/media_codecs*.xml",
+        "/product/etc/media_codecs*.xml",
+        "/etc/media_codecs*.xml",
+    )
+    for pattern in patterns:
+        for path_str in sorted(glob.glob(pattern)):
+            path = Path(path_str)
+            if not path.is_file():
+                continue
+            codec_files.append(str(path))
+            try:
+                text = path.read_text(errors="replace")[:262144]
+            except OSError:
+                continue
+            for name in re.findall(r"(?:OMX|c2)\.[A-Za-z0-9_.-]+", text):
+                if name not in codecs:
+                    codecs.append(name)
+                if len(codecs) >= 24:
+                    break
+            if len(codecs) >= 24:
+                break
+    video_devs = sorted(glob.glob("/dev/video*"))[:4]
+    evidence = []
+    if codec_files:
+        evidence.append("codec config: " + ", ".join(codec_files[:3]))
+    if video_devs:
+        evidence.append("video devices: " + ", ".join(video_devs))
+    hardware_decode = "likely" if evidence else "unknown"
+    software_tools = [
+        name for name in tools
+        if name in ("ffmpeg", "ffprobe", "mpv", "vlc", "gst-discoverer-1.0")
+    ]
+    software_fallback = (
+        "available" if software_tools
+        else "limited (no ffmpeg/ffprobe/mpv/vlc found)"
+    )
+    warnings = [
+        "Hardware decode depends on vendor codecs and the app using them; Overpulse only detects available hints and does not add codecs.",
+        "Software decoding uses the CPU. On older phones it can add heat and drain battery. Test short clips first and watch temperature.",
+    ]
+    return {
+        "ok": True,
+        "source": "live",
+        "hardware_decode": hardware_decode,
+        "hardware_evidence": "; ".join(evidence) if evidence else "No Android media codec config or video device hints found.",
+        "software_fallback": software_fallback,
+        "software_tools": tools,
+        "codecs": codecs[:24],
+        "warnings": warnings,
+        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+def _safe_decoder_input(value):
+    if not isinstance(value, str):
+        return None, "Input must be text"
+    value = value.strip()
+    if not value:
+        return None, "Enter a media file path or an http(s) stream URL"
+    if len(value) > 2048:
+        return None, "Input is too long (maximum 2048 characters)"
+    if "\x00" in value or "\n" in value or "\r" in value or re.search(r"[;&|`$<>]", value):
+        return None, "Input contains unsafe characters; use a plain path or http(s) URL"
+    if value.startswith(("http://", "https://")):
+        parsed = urlparse(value)
+        if not parsed.hostname:
+            return None, "Stream URL is not valid"
+        return value, None
+    path = Path(value).expanduser()
+    if not path.is_file():
+        return None, "Local file not found: " + value
+    return str(path), None
+
+
+def probe_decoder(payload):
+    caps = collect_decoder_capabilities()
+    mode = str(payload.get("mode", "auto") or "auto").strip().lower()
+    if mode not in ("auto", "hardware", "software"):
+        return {"ok": False, "error": "Mode must be auto, hardware, or software", "capabilities": caps}
+    clean, error = _safe_decoder_input(payload.get("input", ""))
+    if error:
+        return {"ok": False, "error": error, "capabilities": caps}
+    kind = "stream" if clean.startswith(("http://", "https://")) else "file"
+    warnings = list(caps["warnings"])
+    if mode == "software" or caps["hardware_decode"] != "likely" or not caps["software_fallback"].startswith("available"):
+        warnings.append("Software fallback may be used. On older phones, CPU decoding can increase heat and battery drain.")
+    result = {
+        "ok": True,
+        "action": "probe",
+        "input_kind": kind,
+        "mode": mode,
+        "capabilities": caps,
+        "warnings": warnings,
+    }
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        result["probe_available"] = False
+        result["note"] = "ffprobe is not installed. Capability report only; no media was opened."
+        return result
+    args = [
+        ffprobe, "-v", "error",
+        "-show_entries", "format=format_name,duration,bit_rate:stream=index,codec_type,codec_name,width,height,r_frame_rate",
+        "-of", "json", clean,
+    ]
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, timeout=DECODER_TIMEOUT, check=False)
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"Decode probe timed out after {DECODER_TIMEOUT}s", "capabilities": caps}
+    except OSError as error:
+        return {"ok": False, "error": f"Could not run ffprobe: {error}", "capabilities": caps}
+    if proc.returncode != 0:
+        lines = (proc.stderr or "").strip().splitlines()
+        return {"ok": False, "error": (lines[-1] if lines else "ffprobe failed")[:300], "capabilities": caps}
+    try:
+        parsed = json.loads(proc.stdout or "{}")
+    except json.JSONDecodeError:
+        parsed = {"raw": (proc.stdout or "")[:1000]}
+    result["probe_available"] = True
+    result["probe"] = parsed
+    return result
+
+
 def collect_telemetry():
     thermals = []
     for zone in sorted(glob.glob("/sys/class/thermal/thermal_zone*/temp")):
@@ -91,6 +252,7 @@ def collect_telemetry():
         "llama_running": llama_pid is not None,
         "llama_pid": llama_pid,
         "recent_logs": tail_log_lines(25),
+        "device": collect_device_profile(),
     }
 
 
@@ -112,6 +274,10 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/status":
             self._send_json(200, collect_telemetry())
+            return
+
+        if parsed.path == "/api/decoder":
+            self._send_json(200, collect_decoder_capabilities())
             return
 
         if parsed.path == "/api/logs/stream":
@@ -179,6 +345,17 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Unknown control action"})
                 return
             self._send_json(200, collect_telemetry())
+            return
+
+        if parsed.path == "/api/decoder":
+            action = str(body.get("action", "inspect") or "inspect").lower()
+            if action in ("inspect", "caps", "status"):
+                self._send_json(200, collect_decoder_capabilities())
+            elif action == "probe":
+                result = probe_decoder(body)
+                self._send_json(200 if result.get("ok") else 400, result)
+            else:
+                self._send_json(400, {"ok": False, "error": "Unknown decoder action"})
             return
 
         if parsed.path == "/api/llm":

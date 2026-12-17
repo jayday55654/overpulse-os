@@ -777,6 +777,102 @@ cmd_cloud() {
   esac
 }
 
+# ============================ DECODER / SCALING ============================
+cmd_perf_profile() {
+  local a=${1:-status} mem_kb cores sdk hint
+  mem_kb=$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
+  cores=$(nproc 2>/dev/null || echo 1)
+  sdk=$(getprop ro.build.version.sdk 2>/dev/null || echo 0)
+  case "$mem_kb" in ''|*[!0-9]*) mem_kb=0 ;; esac
+  case "$cores" in ''|*[!0-9]*) cores=1 ;; esac
+  case "$sdk" in ''|*[!0-9]*) sdk=0 ;; esac
+  if [ "$sdk" -lt 29 ] || [ "$mem_kb" -lt 3000000 ] || [ "$cores" -le 4 ]; then
+    hint=eco
+  elif [ "$sdk" -ge 33 ] && [ "$mem_kb" -ge 6000000 ] && [ "$cores" -ge 6 ]; then
+    hint=turbo
+  else
+    hint=balanced
+  fi
+  touch "$STD/perf.env" 2>/dev/null || true
+  case "$a" in
+    status)
+      say "profile=$(kv_get "$STD/perf.env" PROFILE auto) suggested=$hint ram_mb=$((mem_kb / 1024)) cores=$cores sdk=$sdk"
+      say "Note: Hub UI uses the same Auto/Eco/Balanced/Turbo limits; early-boot tier props handle system graphics."
+      ;;
+    auto) kv_set "$STD/perf.env" PROFILE auto; say "profile=auto suggested=$hint";;
+    eco|balanced|turbo) kv_set "$STD/perf.env" PROFILE "$a"; say "profile=$a";;
+    *) die "usage: profile [status|auto|eco|balanced|turbo]";;
+  esac
+}
+
+cmd_decoder() {
+  local action=${1:-status}; shift || true
+  local t files="" codecs="" tools="" devs="" evidence="" hw="unknown" sw="limited" kind
+  local warning="WARN software decoding uses CPU; on older phones it can add heat and drain battery. Test short clips first."
+  for t in ffmpeg ffprobe mpv vlc gst-discoverer-1.0 mediainfo; do
+    command -v "$t" >/dev/null 2>&1 && tools="${tools:+$tools }$t"
+  done
+  for t in ffmpeg ffprobe mpv vlc gst-discoverer-1.0; do
+    case " $tools " in *" $t "*) sw="available";; esac
+  done
+  for t in /vendor/etc/media_codecs*.xml /system/etc/media_codecs*.xml /product/etc/media_codecs*.xml /etc/media_codecs*.xml; do
+    [ -r "$t" ] || continue
+    files="${files:+$files }$t"
+    if [ -z "$codecs" ] && command -v grep >/dev/null 2>&1; then
+      codecs=$(grep -hoE '(OMX|c2)\.[A-Za-z0-9_.-]+' "$t" 2>/dev/null | awk '!seen[$0]++' | head -n 12 | paste -sd, - 2>/dev/null || true)
+    fi
+  done
+  for t in /dev/video*; do
+    [ -e "$t" ] || continue
+    devs="${devs:+$devs }$t"
+  done
+  [ -n "$files$devs" ] && hw="likely"
+  [ -n "$files" ] && evidence="codec_config=$files"
+  [ -n "$devs" ] && evidence="${evidence:+$evidence; }video_devices=$devs"
+  [ -n "$evidence" ] || evidence="none"
+  case "$action" in
+    status|caps|inspect)
+      say "=== Overpulse Decoder Capabilities ==="
+      say "hardware_decode=$hw"
+      say "hardware_evidence=$evidence"
+      say "software_fallback=$sw"
+      say "software_tools=${tools:-none}"
+      say "codec_hints=${codecs:-none}"
+      say "$warning"
+      ;;
+    probe)
+      local input=${1:-} mode=${2:-auto} out rc
+      [ -n "$input" ] || die "usage: decoder probe <path-or-http-url> [auto|hardware|software]"
+      case "$mode" in auto|hardware|software) ;; *) die "mode must be auto, hardware, or software";; esac
+      case "$input" in
+        *$'\n'*|*$'\r'*|*';'*|*'|'*|*'&'*|*'`'*|*'$'*|*'<'*|*'>'*) die "input contains unsafe characters";;
+      esac
+      case "$input" in
+        http://*|https://*) kind=stream ;;
+        *) kind=file; [ -f "$input" ] || die "file not found: $input" ;;
+      esac
+      say "input_kind=$kind mode=$mode"
+      if command -v ffprobe >/dev/null 2>&1; then
+        if command -v timeout >/dev/null 2>&1; then
+          out=$(timeout 10 ffprobe -v error -show_entries format=format_name,duration,bit_rate:stream=codec_type,codec_name,width,height -of default=nw=1 "$input" 2>&1); rc=$?
+        else
+          out=$(ffprobe -v error -show_entries format=format_name,duration,bit_rate:stream=codec_type,codec_name,width,height -of default=nw=1 "$input" 2>&1); rc=$?
+        fi
+        if [ "$rc" -ne 0 ]; then say "FAIL decoder probe failed (rc=$rc): $out"; return 1; fi
+        say "$out"
+      else
+        say "WARN ffprobe not installed; capability report only, media was not opened."
+      fi
+      [ "$mode" = software ] && say "$warning"
+      [ "$mode" = hardware ] && [ "$hw" != likely ] && say "WARN no hardware decode hint found; this device may fall back to software."
+      say "WARN hardware decode depends on vendor codecs; if hardware fails, software fallback uses CPU."
+      ;;
+    *)
+      die "usage: decoder [status|probe <path-or-http-url> [auto|hardware|software]]"
+      ;;
+  esac
+}
+
 # ============================ INSTALL-BINS ============================
 cmd_install_bins() {
   local d; d=$(plat_bin_dir); mkdir -p "$d"
@@ -784,7 +880,7 @@ cmd_install_bins() {
   printf '#!/usr/bin/env bash\nexec "%s/aicore" "$@"\n' "$d" >"$d/overpulse"; chmod 755 "$d/overpulse"
   cloud_write_py
   if [ "${1:-}" = "--shims" ]; then
-    local s; for s in hal-detect caps-check sys-guard vnput-router game-launcher autopilot shell status hud trim store favs input-profile budget snapshot report hub-ui cloud selftest; do
+    local s; for s in hal-detect caps-check sys-guard vnput-router game-launcher autopilot shell status hud trim store favs input-profile budget snapshot report hub-ui cloud decoder profile selftest; do
       printf '#!/usr/bin/env bash\nexec "%s/aicore" %s "$@"\n' "$d" "$s" >"$d/aicore-$s"; chmod 755 "$d/aicore-$s"; done
   fi
   say "installed: $d/overpulse  (also available as: aicore)"
@@ -826,6 +922,8 @@ cmd_selftest() {
   t_crlf()     { ! grep -q "$(printf '\r')" "$SELF"; }
   t_hub()     { ! A hub-ui set theme=evil && A hub-ui set theme=cyan anim=scan && A hub-ui render && [ -s "$H/hub/index.html" ] && A hub-ui show; }
   t_input()   { A input-profile set c1 INPUT_LAYOUT=wasd && ! A input-profile set c1 LD_PRELOAD=x && grep -q 'INPUT_LAYOUT=wasd' "$H/input/c1.env"; }
+  t_decoder() { A decoder status | grep -q 'hardware_decode=' && A decoder status | grep -q 'WARN software decoding'; ! A decoder probe "" 2>/dev/null && ! A decoder probe "/tmp/overpulse-missing-file" 2>/dev/null && ! A decoder probe "x;id" 2>/dev/null; }
+  t_profile() { A profile status | grep -q 'suggested=' && A profile eco | grep -q 'profile=eco' && A profile auto | grep -q 'profile=auto'; }
   t_report()  { A report && ls "$H"/reports/*.txt; }
   t_cloud() {
     command -v python3 >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || return 0
@@ -859,6 +957,8 @@ cmd_selftest() {
   ck "script has Unix line endings" t_crlf
   ck "hub-ui theme/anim/render/show" t_hub
   ck "input-profile allowlist" t_input
+  ck "decoder capability and safe probe checks" t_decoder
+  ck "profile auto/eco/balanced/turbo scaling" t_profile
   ck "report" t_report
   ck "cloud auth, upload, traversal block" t_cloud
   A cloud stop >/dev/null 2>&1; rm -rf "$T"
@@ -873,6 +973,7 @@ Overpulse OS $AICORE_VERSION ($AICORE_EDITION), powered by AICore - user-space o
   autopilot <name> [-- cmd...] | shell | status | hud [watch [secs]] | trim | budget show|set|check|enforce
   store set-url|list|get|installed|rm | favs list|add|rm|run | input-profile list|show|set|reset
   snapshot create|list|restore | report | hub-ui show|render|open|set|wallpaper | cloud start|stop|status|token
+  decoder [status|probe <path-or-url> [auto|hardware|software]] | profile [status|auto|eco|balanced|turbo]
   install-bins [--shims] | selftest
 $(declare -F plat_cmd_cross86_info >/dev/null && echo "  cross86-info | cross86-run <x86_64_binary> [args...]")
 EOF
@@ -897,6 +998,8 @@ case "$cmd" in
   report)         cmd_report "$@";;
   hub-ui)         cmd_hub_ui "$@";;
   cloud)          cmd_cloud "$@";;
+  decoder)        cmd_decoder "$@";;
+  profile)        cmd_perf_profile "$@";;
   install-bins)   cmd_install_bins "$@";;
   selftest)       cmd_selftest "$@";;
   version|--version) say "Overpulse OS $AICORE_VERSION ($AICORE_EDITION)";;

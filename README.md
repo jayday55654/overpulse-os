@@ -57,15 +57,28 @@ hardware.
   Android init rc file (`overpulse.rc`).
 - **OS Command Router (`~/bin/overpulse`):** user-space subcommands including
   `hud`, `hub-ui`, `hal-detect`, `caps-check`, `sys-guard`, `game-launcher`,
-  `autopilot`, `trim`, and `shell`.
+  `autopilot`, `decoder`, `profile`, `trim`, and `shell`.
 - **Hub UI (`hub-ui/`):** local web control center with live status, logs,
-  telemetry, AI tab and local GGUF model server controls. `overpulse-all-in.sh`
+  telemetry, AI tab, Decoder tab and local GGUF model server controls. Styling
+  is inline/local, with no external CDN dependency. `overpulse-all-in.sh`
   installs it and the launcher in one step.
+- **Low-power scaling:** the Hub UI selects `Eco`, `Balanced`, or `Turbo`
+  automatically from device RAM, CPU cores, and reduced-motion settings, and
+  lets the user choose manually. `Eco` lowers particles and disables blur and
+  3D tilt; `overpulse profile status|auto|eco|balanced|turbo` shows or stores
+  the tier. `overpulse-tier-early.sh` selects the same tiers at early boot.
+- **Decoder:** `overpulse decoder status` and
+  `overpulse decoder probe <path-or-url> [auto|hardware|software]` inspect
+  hardware decode hints and software fallback (`ffprobe` if installed). The Hub
+  Decoder tab provides the same checks safely. Hardware decode depends on
+  vendor codecs; software decode uses CPU and can add heat and battery drain on
+  older phones.
 - **Local Credentials:** stores DeepSeek API configuration in
   `~/.config/overpulse/deepseek.env` with `600` permissions.
-- **Graphics tiers:** `apply-overpulse-tier.sh` (manual `build.prop` mode) and
-  `overpulse-tier-early.sh` (early-boot adaptive profile by Android SDK and
-  RAM) choose safe or Vulkan rendering for old and new phones.
+- **Graphics tiers:** `apply-overpulse-tier.sh` (manual `build.prop` mode with
+  `eco`, `balanced`, `turbo`, and legacy aliases) and `overpulse-tier-early.sh`
+  (early-boot adaptive profile by Android SDK, RAM, and CPU cores) choose the
+  rendering profile for old and new phones.
 
 ## Quick start with only your phone (Termux, user-space)
 

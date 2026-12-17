@@ -206,6 +206,20 @@ tested** (a VM app result is not a real-phone flash result).
       and confirm the display is correct. Record visual glitches or
       mode-specific crashes as `WARN` or `FAIL` with the mode name and device
       details. Skip this check if the app or runner has no such toggle.
+- [ ] **Hub UI display modes and offline styling:** Turn off Wi-Fi/mobile data
+      (or block network), then load the local Hub UI. Confirm styling is local
+      and inline with no CDN/Tailwind request, switch Phone View / Wide Hub
+      View, rotate if supported, and check that tabs, logs, Decoder, and
+      drawers stay usable. Record missing styling, visual glitches, freezes, or
+      mode crashes as `WARN` or `FAIL` with the mode, screen size, and device
+      details.
+- [ ] **Low-power scaling (`Auto`, `Eco`, `Balanced`, `Turbo`):** In the Hub UI
+      Game Hub, check Auto and manually switch each profile. In `Eco` (and on
+      devices with reduced motion or low RAM/cores), confirm particles are
+      reduced, backdrop blur and 3D tilt are simplified, animations stay
+      lightweight, and tabs do not lag. Run `overpulse profile status` and
+      record the suggested tier. Record lag, visual glitches, or crashes as
+      `WARN` or `FAIL` with device RAM/CPU details.
 - [ ] **Rotation & backgrounding:** Rotate the screen (if supported) and
       switch away/back from the app; verify layout and session state remain
       intact. For the Hub UI, the page should load again and the worker should
@@ -224,6 +238,24 @@ tested** (a VM app result is not a real-phone flash result).
       (`overpulse-tier-early.sh`) falls back gracefully without black screens
       or crashes. Record the result for that exact device; do not mark `PASS`
       before you test it.
+
+
+### Decoder checks
+
+- [ ] **Capability inspection:** Run `overpulse decoder status` and open the Hub
+      UI Decoder tab. Confirm it reports `hardware_decode` (`likely` or
+      `unknown`) with evidence, `software_fallback` (`available` or `limited`),
+      codec hints, and the software CPU/battery/heat warning. Hardware decode
+      depends on vendor codecs; Overpulse detection does not add codecs.
+- [ ] **Safe probe:** Probe a short local clip with
+      `overpulse decoder probe <path> auto`, then with `software` mode; also
+      test the Hub Decoder probe form. Test an invalid path and unsafe input
+      (`/tmp/a;id`). Confirm unsafe input is rejected, streams must start with
+      `http://` or `https://`, the probe has a 10-second timeout, and no shell
+      command runs. On older phones, watch heat and battery during software
+      decode. Record crashes, hangs, or unsafe behavior as `FAIL`; record heavy
+      heat or battery drain with software-only decode as `WARN` with device
+      details.
 
 ### Offline-first and local-sync checks (optional apps)
 
@@ -278,6 +310,9 @@ Copy this table into an issue or a file under `reports/` for each phone:
 | Sound | PASS / FAIL / n/a | |
 | Two reboots | PASS / FAIL | |
 | Hub UI /api/status | PASS / FAIL | |
+| Hub UI offline styling / display modes | PASS / WARN / FAIL | |
+| Low-power scaling Auto/Eco/Balanced/Turbo | PASS / WARN / FAIL | |
+| Decoder capability + safe probe | PASS / WARN / FAIL | |
 
 Notes, SELinux denials (`dmesg | grep avc`), boot time:
 ```
