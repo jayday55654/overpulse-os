@@ -105,7 +105,7 @@ mkdir -p "$PAY$IN_SCRIPT_DIR"
 
 for f in aicore-android.sh aicore-pc.sh bgworker.sh start.sh \
          overpulse-autocheck.sh overpulse-startup.sh boot-hook.sh \
-         install.sh uninstall.sh README.md PROBLEMS-AND-FIXES.md SHA256SUMS; do
+         setup.sh install.sh uninstall.sh README.md PROBLEMS-AND-FIXES.md SHA256SUMS; do
   [ -f "$REPO/$f" ] || die "missing repo file: $f"
   cp "$REPO/$f" "$PAY$IN_SCRIPT_DIR/$f"
   if [ "${f##*.}" = "sh" ]; then
@@ -227,6 +227,10 @@ done < <(find "$PAY" -type l | LC_ALL=C sort)
 img_has "$IN_SCRIPT_DIR/boot-hook.sh" || die "boot-hook.sh missing after injection"
 if ! debugfs -R "cat $IN_SCRIPT_DIR/boot-hook.sh" "$TARGET" 2>/dev/null | cmp -s - "$REPO/boot-hook.sh"; then
   die "boot-hook.sh content does not match after injection"
+fi
+img_has "$IN_SCRIPT_DIR/setup.sh" || die "setup.sh missing after injection"
+if ! debugfs -R "cat $IN_SCRIPT_DIR/setup.sh" "$TARGET" 2>/dev/null | cmp -s - "$REPO/setup.sh"; then
+  die "setup.sh content does not match after injection"
 fi
 case "$BOOT_METHOD" in
   systemd*) img_has /etc/systemd/system/overpulse.service || die "systemd unit missing"

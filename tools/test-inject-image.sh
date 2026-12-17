@@ -79,11 +79,13 @@ img_mkdirs "$IMG" /etc/systemd/system/multi-user.target.wants
 img_mkdirs "$IMG" /etc/profile.d
 img_write "$IMG" /etc/os-release "NAME=TinyLinux\nID=tiny"
 bash "$HERE/inject-image.sh" "$IMG" >/dev/null
-for f in boot-hook.sh start.sh bgworker.sh overpulse-autocheck.sh overpulse-startup.sh install.sh uninstall.sh aicore-android.sh aicore-pc.sh README.md PROBLEMS-AND-FIXES.md SHA256SUMS; do
+for f in boot-hook.sh start.sh bgworker.sh overpulse-autocheck.sh overpulse-startup.sh setup.sh install.sh uninstall.sh aicore-android.sh aicore-pc.sh README.md PROBLEMS-AND-FIXES.md SHA256SUMS; do
   expect_has "$IMG" "/opt/overpulse-os/$f"
 done
 expect_mode "$IMG" /opt/overpulse-os/boot-hook.sh 0755
 expect_mode "$IMG" /opt/overpulse-os/start.sh 0755
+expect_mode "$IMG" /opt/overpulse-os/setup.sh 0755
+img_cat "$IMG" /opt/overpulse-os/setup.sh | grep -q 'Overpulse OS v2.5' || fail "injected setup.sh is not v2.5"
 img_has "$IMG" /etc/systemd/system/overpulse.service || fail "systemd unit missing"
 img_cat "$IMG" /etc/systemd/system/overpulse.service | grep -q '^ExecStart=/opt/overpulse-os/boot-hook.sh$' || fail "systemd ExecStart wrong"
 expect_has "$IMG" /etc/systemd/system/multi-user.target.wants/overpulse.service

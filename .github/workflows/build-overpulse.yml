@@ -25,6 +25,9 @@ jobs:
       - name: Check file checksums
         run: sha256sum -c SHA256SUMS
 
+      - name: Verify setup.sh matches canonical v2.5 scripts
+        run: bash tools/check-setup-sync.sh
+
       - name: Build v2.5 user-space .tar.gz archive
         run: |
           set -euo pipefail
@@ -41,6 +44,8 @@ jobs:
           chmod 755 build/overpulse-os-2.5/*.sh
           tar -czf dist/overpulse-os-2.5-user-space.tar.gz -C build overpulse-os-2.5
           tar -tzf dist/overpulse-os-2.5-user-space.tar.gz >/dev/null
+          tar -xOf dist/overpulse-os-2.5-user-space.tar.gz overpulse-os-2.5/setup.sh | grep -q 'Overpulse OS v2.5' \
+            || { echo "archive setup.sh is not v2.5" >&2; exit 1; }
           echo "Built dist/overpulse-os-2.5-user-space.tar.gz"
           ls -lh dist/overpulse-os-2.5-user-space.tar.gz
 
