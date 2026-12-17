@@ -1,0 +1,5 @@
+# Keep Unix line endings so the scripts always run in Termux and Linux
+*.sh   text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+SHA256SUMS text eol=lf
