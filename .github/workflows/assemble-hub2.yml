@@ -47,7 +47,7 @@ jobs:
           sha256sum -c SHA256SUMS
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add hub-ui/index.html boot-hook.sh android-worker.sh overpulse-auto-repair.sh overpulse-all-in.sh tools/inject-image.sh tools/test-inject-image.sh .github/workflows/selftest.yml SHA256SUMS
-          git rm -r -f .parts2 .github/workflows/assemble-hub2.yml
+          git add hub-ui/index.html boot-hook.sh android-worker.sh overpulse-auto-repair.sh overpulse-all-in.sh tools/inject-image.sh tools/test-inject-image.sh SHA256SUMS
+          git rm -r -f .parts2
           git commit -m "Add Android 18 Holographic Hub UI, auto-repair, and sh boot fallback"
           git push
