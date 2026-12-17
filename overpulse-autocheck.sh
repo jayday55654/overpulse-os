@@ -17,9 +17,9 @@ overpulse_autocheck() {
 
   # Not installed yet: prompt once on startup
   if [ ! -f "$state_flag" ]; then
+    local reply=""
     printf "Background worker is not set up. Install guarded always-on mode now? [y/N]: "
     read -r reply
-    touch "$state_flag"
     if [[ "$reply" =~ ^[Yy]$ ]]; then
       local here=""
       here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,10 +28,13 @@ overpulse_autocheck() {
       else
         echo "start.sh not found next to overpulse-autocheck.sh."
       fi
+      touch "$state_flag"
     else
+      touch "$state_flag"
       echo "Skipped. You can enable it later from the OS menu."
     fi
   fi
+  return 0
 }
 
 # Run directly when executed (not when sourced by the startup entrypoint).

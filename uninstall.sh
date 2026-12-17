@@ -8,7 +8,7 @@ rm -f "$HOME/aicore-android.sh" "$HOME/aicore-pc.sh"
 if command -v tmux >/dev/null 2>&1; then tmux kill-session -t bgworker 2>/dev/null || true; fi
 if command -v termux-wake-unlock >/dev/null 2>&1; then termux-wake-unlock >/dev/null 2>&1 || true; fi
 rm -rf "$HOME/overpulse-worker"
-rm -f "$HOME/.termux/boot/overpulse-boot.sh" "$HOME/.local/state/overpulse/worker_prompted" "$HOME/bgworker.log"
+rm -f "$HOME/.termux/boot/overpulse.sh" "$HOME/.termux/boot/overpulse-boot.sh" "$HOME/.local/state/overpulse/worker_prompted" "$HOME/bgworker.log"
 rmdir "$HOME/.termux/boot" 2>/dev/null || true
 if [ -d "$H/cloud" ] && [ -n "$(ls -A "$H/cloud"/* 2>/dev/null)" ]; then
   printf 'Delete your cloud files (photos, saves, files) too? Type YES to delete, anything else keeps them: '; read -r a

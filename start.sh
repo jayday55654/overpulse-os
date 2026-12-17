@@ -9,7 +9,7 @@ WORKER_DIR="$HOME/overpulse-worker"
 SRC="$HERE/bgworker.sh"
 DEST="$WORKER_DIR/bgworker.sh"
 BOOT_DIR="$HOME/.termux/boot"
-BOOT_HOOK="$BOOT_DIR/overpulse-boot.sh"
+BOOT_HOOK="$BOOT_DIR/overpulse.sh"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'start: %s\n' "$*" >&2; exit 1; }
