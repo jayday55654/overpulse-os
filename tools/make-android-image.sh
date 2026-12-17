@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# Build a flashable Android image set from an ARM64 GSI or AOSP system image.
+#
+# Usage:
+#   tools/make-android-image.sh [options] <base-system.img[.xz]>
+#
+# Steps:
+#   1. Unpack .xz input and convert Android sparse input to raw ext4.
+#   2. Check that the image is an Android system image (not a Linux rootfs).
+#   3. Inject Overpulse OS files and init services (unless --no-inject).
+#   4. Check the ext4 filesystem with e2fsck.
+#   5. Write <name>-system.img (Android sparse when img2simg is available),
+#      <name>-vbmeta.img (AVB verity and verification disabled) and optionally
+#      <name>-system.img.xz and <name>-fastboot-bundle.zip.
+#   6. Write <name>-SHA256SUMS and check it.
+#
+# Tools needed: debugfs, e2fsck, blkid, od, xz, sha256sum, python3.
+# Optional: simg2img/img2simg (android-sdk-libsparse-utils or android-platform-tools),
+#           avbtool (AOSP external/avb/avbtool.py or AVBTOOL=/path/to/avbtool.py).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/.." && pwd)"
+
+NAME="overpulse-os-2.5-arm64"
+OUT_DIR="$REPO/dist/android"
+INJECT=1
+MAKE_VBMETA=1
+MAKE_XZ=0
+MAKE_BUNDLE=0
+VBMETA_FLAGS=3
+AVBTOOL="${AVBTOOL:-}"
+BASE=""
+
+die() { printf 'make-android-image: %s\n' "$*" >&2; exit 1; }
+note() { printf 'make-android-image: %s\n' "$*"; }
+
+usage() {
+  cat <<'EOF'
+Usage: tools/make-android-image.sh [options] <base-system.img[.xz]>
+
+Build a flashable Android image set from an ARM64 GSI or AOSP system image.
+
+Options:
+  -o, --out-dir DIR     Output folder (default: dist/android under the repo)
+  -n, --name NAME       File name prefix (default: overpulse-os-2.5-arm64)
+      --no-inject       Do not inject files; the image already contains Overpulse
+      --no-vbmeta       Do not create vbmeta.img
+      --vbmeta-flags N  AVB flags for vbmeta.img (default: 3, disables verity
+                        and verification; same as fastboot --disable-verity
+                        --disable-verification for a stock vbmeta)
+      --xz              Also write <name>-system.img.xz
+      --zip             Also write <name>-fastboot-bundle.zip (images + docs)
+      --avbtool PATH    Path to avbtool or avbtool.py (or set AVBTOOL)
+  -h, --help            Show this help
+
+The base image must be an ext4 Android system image: a GSI system.img or the
+system.img from tools/build-aosp.sh. Raw ext4 and Android sparse ext4 work.
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -o|--out-dir) [ "$#" -ge 2 ] || die "--out-dir needs a value"; OUT_DIR="$2"; shift 2 ;;
+    -n|--name) [ "$#" -ge 2 ] || die "--name needs a value"; NAME="$2"; shift 2 ;;
+    --no-inject) INJECT=0; shift ;;
+    --no-vbmeta) MAKE_VBMETA=0; shift ;;
+    --vbmeta-flags) [ "$#" -ge 2 ] || die "--vbmeta-flags needs a value"; VBMETA_FLAGS="$2"; shift 2 ;;
+    --xz) MAKE_XZ=1; shift ;;
+    --zip) MAKE_BUNDLE=1; shift ;;
+    --avbtool) [ "$#" -ge 2 ] || die "--avbtool needs a value"; AVBTOOL="$2"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) die "unknown option: $1 (try --help)" ;;
+    *) [ -z "$BASE" ] || die "only one base image is allowed"; BASE="$1"; shift ;;
+  esac
+done
+[ -n "$BASE" ] || BASE="${1:-}"
+[ -n "$BASE" ] || { usage >&2; exit 2; }
+[ -f "$BASE" ] || die "base image not found: $BASE"
+case "$NAME" in ''|.|..|*/*) die "invalid --name: '$NAME'" ;; esac
+case "$VBMETA_FLAGS" in ''|*[!0-9]*) die "--vbmeta-flags must be a number" ;; esac
+
+for t in debugfs e2fsck blkid od xz sha256sum python3; do
+  command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"
+done
+if [ "$INJECT" = 1 ]; then
+  [ -f "$HERE/inject-image.sh" ] || die "missing $HERE/inject-image.sh"
+fi
+if [ "$MAKE_VBMETA" = 1 ]; then
+  if [ -z "$AVBTOOL" ]; then
+    AVBTOOL="$(command -v avbtool 2>/dev/null || true)"
+  fi
+  if [ -z "$AVBTOOL" ] || [ ! -f "$AVBTOOL" ]; then
+    die "avbtool not found. Install android-platform-tools or set AVBTOOL=/path/to/avbtool.py (AOSP external/avb/avbtool.py). Use --no-vbmeta to skip."
+  fi
+fi
+avb() {
+  if [ -x "$AVBTOOL" ]; then "$AVBTOOL" "$@"; else python3 "$AVBTOOL" "$@"; fi
+}
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+# 1. Unpack xz input (by magic bytes, not by file name).
+MAGIC="$(od -An -tx1 -N6 "$BASE" | tr -d ' \n')"
+case "$MAGIC" in
+  fd377a585a00*)
+    note "unpacking xz image"
+    xz -dc "$BASE" > "$WORK/base.img" || die "xz could not unpack $BASE"
+    ;;
+  *)
+    cp "$BASE" "$WORK/base.img"
+    ;;
+esac
+
+# Convert an Android sparse ext4 image to raw ext4.
+SMAGIC="$(od -An -tx1 -N4 "$WORK/base.img" | tr -d ' \n')"
+if [ "$SMAGIC" = "3aff26ed" ]; then
+  command -v simg2img >/dev/null 2>&1 || die "base image is Android sparse; install simg2img (package android-sdk-libsparse-utils or android-platform-tools)"
+  note "converting Android sparse image to raw"
+  simg2img "$WORK/base.img" "$WORK/base.raw" || die "simg2img failed"
+  rm -f "$WORK/base.img"
+else
+  mv "$WORK/base.img" "$WORK/base.raw"
+fi
+
+# 2. The base must be an ext4 Android system image.
+FSTYPE="$(blkid -o value -s TYPE "$WORK/base.raw" 2>/dev/null || true)"
+[ "$FSTYPE" = "ext4" ] || die "base filesystem is '${FSTYPE:-unknown}', not ext4. Use an ext4 Android GSI or AOSP system image."
+
+img_has() { debugfs -R "stat $1" "$WORK/base.raw" 2>/dev/null | grep -q '^Inode:'; }
+if img_has /system/build.prop; then
+  IMAGE_LAYOUT="system-as-root (files under /system inside the image)"
+  EXPECT_RC="/system/etc/init/overpulse.rc"
+elif img_has /build.prop || img_has /init.rc; then
+  IMAGE_LAYOUT="legacy system image (image root becomes /system on the device)"
+  EXPECT_RC="/etc/init/overpulse.rc"
+else
+  die "base image is not an Android system image (no /system/build.prop, /build.prop or /init.rc). This tool makes phone system images, not Linux rootfs images."
+fi
+note "Android system image: $IMAGE_LAYOUT"
+
+# 3. Inject Overpulse OS files and the init rc service.
+if [ "$INJECT" = 1 ]; then
+  bash "$HERE/inject-image.sh" "$WORK/base.raw" || die "inject-image.sh failed"
+fi
+img_has "$EXPECT_RC" || die "init rc missing from image: $EXPECT_RC"
+img_has /opt/overpulse-os/boot-hook.sh || img_has /system/opt/overpulse-os/boot-hook.sh \
+  || die "boot-hook.sh missing from image"
+img_has /opt/overpulse-os/hub-ui/index.html || img_has /system/opt/overpulse-os/hub-ui/index.html \
+  || die "hub-ui/index.html missing from image"
+if ! debugfs -R "cat $EXPECT_RC" "$WORK/base.raw" 2>/dev/null | grep -q 'start overpulse'; then
+  die "init rc does not start the overpulse service: $EXPECT_RC"
+fi
+
+# 4. Check the modified ext4 filesystem.
+if ! e2fsck -fn "$WORK/base.raw" > "$WORK/e2fsck.log" 2>&1; then
+  cat "$WORK/e2fsck.log" >&2
+  die "e2fsck found errors in the modified image"
+fi
+
+# 5. Write the system image.
+mkdir -p "$OUT_DIR"
+SYS_OUT="$OUT_DIR/$NAME-system.img"
+OUTPUTS=()
+if command -v img2simg >/dev/null 2>&1; then
+  note "writing Android sparse image: $SYS_OUT"
+  img2simg "$WORK/base.raw" "$SYS_OUT" || die "img2simg failed"
+  if command -v simg2img >/dev/null 2>&1; then
+    simg2img "$SYS_OUT" /dev/null || die "sparse image check failed"
+  fi
+  SYS_FORMAT="Android sparse ext4"
+else
+  note "img2simg not found; writing raw ext4 system image (fastboot accepts raw images)"
+  cp "$WORK/base.raw" "$SYS_OUT"
+  SYS_FORMAT="raw ext4"
+fi
+OUTPUTS+=("$NAME-system.img")
+
+if [ "$MAKE_XZ" = 1 ]; then
+  SYS_XZ="$SYS_OUT.xz"
+  note "compressing system image: $SYS_XZ"
+  xz -T0 -6 -c "$SYS_OUT" > "$SYS_XZ" || die "xz failed"
+  xz -t "$SYS_XZ" || die "xz check failed"
+  OUTPUTS+=("$NAME-system.img.xz")
+fi
+
+# 6. Write vbmeta with verity and verification disabled.
+VBMETA_OUT=""
+if [ "$MAKE_VBMETA" = 1 ]; then
+  VBMETA_OUT="$OUT_DIR/$NAME-vbmeta.img"
+  note "writing vbmeta image (flags $VBMETA_FLAGS): $VBMETA_OUT"
+  avb make_vbmeta_image --flags "$VBMETA_FLAGS" --padding_size 4096 --output "$VBMETA_OUT" >/dev/null \
+    || die "avbtool could not make vbmeta.img"
+  avb verify_image --image "$VBMETA_OUT" >/dev/null || die "avbtool could not verify vbmeta.img"
+  avb info_image --image "$VBMETA_OUT" | grep -Eq "Flags: +$VBMETA_FLAGS\$" \
+    || die "vbmeta.img flags are not $VBMETA_FLAGS"
+  OUTPUTS+=("$NAME-vbmeta.img")
+fi
+
+# 7. Optional fastboot bundle: images, checksums, flashing docs and device tools.
+if [ "$MAKE_BUNDLE" = 1 ]; then
+  BUNDLE="$OUT_DIR/$NAME-fastboot-bundle.zip"
+  B="$WORK/bundle"
+  mkdir -p "$B/tools"
+  cp "$SYS_OUT" "$B/system.img"
+  if [ -n "$VBMETA_OUT" ]; then cp "$VBMETA_OUT" "$B/vbmeta.img"; fi
+  for f in device-check.sh verify-device.sh; do
+    [ -f "$HERE/$f" ] && cp "$HERE/$f" "$B/tools/$f"
+  done
+  [ -f "$REPO/docs/FLASHING.md" ] && cp "$REPO/docs/FLASHING.md" "$B/FLASHING.md"
+  [ -f "$REPO/docs/TESTING.md" ] && cp "$REPO/docs/TESTING.md" "$B/TESTING.md"
+  (
+    cd "$B"
+    find . -type f ! -name SHA256SUMS | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+    sha256sum -c SHA256SUMS >/dev/null
+  ) || die "bundle checksum check failed"
+  python3 - "$B" "$BUNDLE" <<'PY' || die "could not write zip bundle"
+import os
+import sys
+import zipfile
+
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zf:
+    for root, dirs, files in os.walk(src):
+        dirs.sort()
+        for name in sorted(files):
+            full = os.path.join(root, name)
+            zf.write(full, os.path.relpath(full, src))
+PY
+  python3 -c 'import sys, zipfile; assert zipfile.ZipFile(sys.argv[1]).testzip() is None' "$BUNDLE" \
+    || die "fastboot bundle zip is damaged"
+  note "wrote fastboot bundle: $BUNDLE"
+  OUTPUTS+=("$NAME-fastboot-bundle.zip")
+fi
+
+# 8. Checksums for all files written by this run.
+SUMS="$OUT_DIR/$NAME-SHA256SUMS"
+(
+  cd "$OUT_DIR"
+  sha256sum "${OUTPUTS[@]}" > "$NAME-SHA256SUMS"
+  sha256sum -c "$NAME-SHA256SUMS" >/dev/null
+) || die "checksum check failed"
+
+note "system format: $SYS_FORMAT"
+for f in "${OUTPUTS[@]}"; do
+  ls -lh "$OUT_DIR/$f" | awk '{print "make-android-image: output: " $9 " (" $5 ")"}'
+done
+note "checksums: $SUMS"
+note "flash with fastboot; read docs/FLASHING.md or FLASHING.md inside the bundle first."

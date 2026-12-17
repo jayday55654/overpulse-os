@@ -1,0 +1,236 @@
+# Flash Overpulse OS on a real Android phone
+
+This document covers bootloader unlock, fastboot flashing, and restore steps
+for the Overpulse OS Android image set.
+
+> **Read this first.** Flashing replaces your Android `system` partition and
+> erases user data. A wrong image or a wrong command can make the phone refuse
+> to boot. Use a phone you can restore, keep a full stock firmware package for
+> your exact model, and back up your data first. No one but you can test your
+> exact phone model.
+
+## What files you get
+
+The image builders (`tools/make-android-image.sh`, the GitHub Actions workflows
+and `tools/build-aosp.sh`) write a set of partition images, not a full disk
+image:
+
+| File | What it is |
+| --- | --- |
+| `overpulse-os-2.5-arm64-system.img` | Android `system` partition image (sparse ext4, or raw ext4 when `img2simg` is missing) |
+| `overpulse-os-2.5-arm64-system.img.xz` | The same image compressed with xz. Unpack it before flashing: `xz -d file.img.xz` |
+| `overpulse-os-2.5-arm64-vbmeta.img` | Empty AVB metadata with verity and verification disabled (flags 3) |
+| `overpulse-os-2.5-arm64-fastboot-bundle.zip` | The images, `SHA256SUMS`, this guide, `TESTING.md` and the device scripts |
+| `overpulse-os-2.5-arm64-SHA256SUMS` | Checksums for the files above |
+
+Check the checksums before you flash:
+
+```bash
+sha256sum -c overpulse-os-2.5-arm64-SHA256SUMS
+```
+
+AOSP-built images have the name `overpulse-os-2.5-aosp-arm64-*` and use the
+same flashing steps.
+
+## Flash requirements
+
+- 64-bit ARM phone (`arm64-v8a`), Android 8.0 (API 26) or newer.
+- A custom system image works best on a **Project Treble** phone that launched
+  with Android 9 (API 28) or newer. Older phones may boot, or may not. Use the
+  user-space Termux mode on locked or non-Treble phones.
+- Bootloader unlocked. Many carrier-locked phones cannot be unlocked.
+- PC with Android platform-tools (`adb` and `fastboot`).
+- The full stock firmware package for your exact model (to restore).
+- Phone charged above 50 %, USB cable that supports data.
+- The image is `arm64` only. Do not flash it on a 32-bit phone.
+
+## Step 1: Check the phone before flashing
+
+1. On the phone: open **Settings > About phone**, tap **Build number** 7 times
+   to enable Developer options.
+2. Open **Developer options** and turn on **USB debugging** and, if shown,
+   **OEM unlocking**.
+3. Connect the phone to the PC, accept the USB debugging prompt.
+4. Run the check script on the PC:
+
+```bash
+bash tools/device-check.sh --out device-report.txt
+```
+
+It prints the model, Android version, API level, ABI, Treble state, A/B slot,
+dynamic partition state, bootloader lock state, RAM and free space, and marks
+`PASS`, `WARN` or `FAIL`. Fix `FAIL` lines before you go on. If the bootloader
+is locked, read the next step, or use the Termux mode (see the end of this
+file).
+
+## Step 2: Unlock the bootloader
+
+Unlocking **erases all user data**. It also turns off phone-specific
+protections. Exact steps differ per maker.
+
+Common flow:
+
+```bash
+adb reboot bootloader
+fastboot devices
+```
+
+Then use the unlock command for your device:
+
+```bash
+# Most Android 5+ phones:
+fastboot flashing unlock
+
+# Some older phones:
+fastboot oem unlock
+
+# Pixel / Google devices: follow the on-screen volume key prompt.
+```
+
+Maker notes:
+
+- **Xiaomi / Redmi / POCO:** use the Mi Unlock tool and wait for the unlock
+  period. `fastboot flashing unlock` alone does not work.
+- **Samsung:** uses Download mode and Odin, not fastboot. This fastboot guide
+  does not cover Samsung phones. Their bootloader unlock also removes Knox
+  features.
+- **Huawei / Honor:** bootloader unlock codes are not given out any more on
+  most models. Use Termux mode.
+- **Carrier-locked phones:** unlock may be blocked. Use Termux mode.
+- Re-run `fastboot reboot bootloader` and check `ro.boot.flash.locked` is `0`
+  after unlock (or `bash tools/device-check.sh` again).
+
+On phones with a **dynamic partition** layout (Android 10 or newer, `super`
+partition in `device-check.sh` output), the `system` partition is a logical
+partition inside `super`. You must flash from **fastbootd** (user-space
+fastboot). The normal bootloader cannot write it.
+
+## Step 3: Flash the image
+
+Unzip the fastboot bundle first:
+
+```bash
+unzip overpulse-os-2.5-arm64-fastboot-bundle.zip -d overpulse-flash
+cd overpulse-flash
+sha256sum -c SHA256SUMS
+```
+
+### Method A: older phones (single slot or A/B, no dynamic partitions)
+
+```bash
+adb reboot bootloader
+fastboot devices
+fastboot getvar current-slot        # prints a or b on A/B phones; ignore errors on old phones
+fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
+fastboot flash system system.img
+fastboot -w
+fastboot reboot
+```
+
+- `fastboot flash system system.img` writes the **active slot** on A/B phones.
+  To flash the other slot, repeat with `fastboot --set-active=other` or use the
+  explicit partition name from your device guide (for example `system_b`).
+- If `vbmeta` fails with "partition not found", the phone has no vbmeta
+  partition. Skip that line.
+- If the phone has `vbmeta_system` or `vbmeta_vendor` and shows a verity error
+  after reboot, follow your device forum guide for those partitions. Do not
+  flash a vbmeta image made for another phone model.
+- Some old phones need `fastboot erase system` before `fastboot flash system`.
+
+### Method B: newer phones with dynamic partitions
+
+```bash
+adb reboot bootloader
+fastboot devices
+fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
+fastboot reboot fastboot             # enter fastbootd; the phone screen shows fastbootd
+fastboot devices
+fastboot delete-logical-partition product_a    # replace a with your current slot
+fastboot delete-logical-partition product_b    # only if the partition exists
+fastboot flash system system.img
+fastboot -w
+fastboot reboot
+```
+
+- Use `fastboot getvar current-slot` in the bootloader to read the slot
+  (`a` or `b`). On A/B phones some tools accept `system` and pick the active
+  slot; if that fails with "partition not found", use `system_a` or `system_b`.
+- `delete-logical-partition product_*` frees room for a larger system image.
+  The stock `product` partition is gone until you restore stock firmware.
+  Do not delete `system_a` or `system_b`.
+- If flashing stops with "not enough space", delete the other logical
+  partitions you do not need (`product_a`, `product_b`), then flash again.
+- Some Android 14+ phones need a newer platform-tools `fastboot`. Update
+  Android SDK Platform-Tools if `fastboot reboot fastboot` is unknown.
+
+### First boot
+
+- The first boot can take 5 to 15 minutes. Do not interrupt it.
+- Connect the USB cable and check progress on the PC:
+
+```bash
+adb devices
+bash tools/verify-device.sh --out verify-report.txt
+```
+
+`verify-device.sh` checks that Android booted, the init rc and files exist,
+the boot hook finished, and the background worker wrote a heartbeat. See
+`docs/TESTING.md` (or `TESTING.md` in the bundle) for manual checks.
+
+### If the phone does not boot
+
+1. Check the ABI is `arm64-v8a` and that the phone is Treble-compatible.
+2. Check you flashed `vbmeta.img`. Without it, verified boot may reject the
+   changed system partition.
+3. Boot to bootloader or recovery. On A/B phones, try the other slot:
+   `fastboot --set-active=other` then `fastboot reboot`. The old slot may still
+   hold the stock system.
+4. If nothing boots, flash the full stock firmware for your exact model with
+   the maker's tool or `flash-all` script.
+5. For a successful boot with a broken init service (for example SELinux
+   denials), see `TESTING.md` and collect `adb shell dmesg` and
+   `adb logcat -d` before you restore.
+
+## Step 4: Restore stock Android
+
+Keep the stock firmware for your model ready before flashing. Restore methods:
+
+- **Pixel / Google / phones with factory images:** download the factory image
+  for your build, extract it, and run `flash-all.sh` (or `.bat`) in the
+  bootloader. This restores boot, vendor, system, vbmeta and user data.
+- **Phones with fastboot stock firmware:** flash the stock `boot`, `vendor`,
+  `vbmeta` and `system` images for your build with fastboot, or flash the full
+  `super` image on dynamic-partition phones.
+- **Samsung:** use Odin with the stock AP/BL/CP/CSC files for your model.
+- **MediaTek phones:** use SP Flash Tool with the stock scatter firmware.
+- **A/B phones without a stock package:** try switching back to the other slot
+  first (`fastboot --set-active=other`). It only helps if that slot was not
+  overwritten.
+
+## How the image starts Overpulse OS
+
+The image contains:
+
+- `/system/etc/init/overpulse.rc` (or `/etc/init/overpulse.rc` in legacy
+  layout): starts `boot-hook.sh` after `sys.boot_completed=1`, and starts
+  `overpulse-tier-early.sh` at `early-boot`.
+- `/opt/overpulse-os` (GSI injected) or `/system/opt/overpulse-os` (AOSP
+  product): scripts, hub UI and docs.
+
+The boot hook on Android uses `/system/bin/sh` and starts `android-worker.sh`.
+It does not need bash or tmux. HOME is set to `/data/local/tmp` when init
+starts the service root user, so the boot log is
+`/data/local/tmp/overpulse-boot.log` and the worker log is
+`/data/local/tmp/bgworker.log`.
+
+Some phones run SELinux in Enforcing mode and may block a root shell service
+started by init. If `verify-device.sh` reports the service missing or
+restarting, collect `adb shell dmesg | grep avc` and test with your device
+tree or report it in an issue. Do not disable SELinux on a daily phone.
+
+## Option C: no flashing, user-space mode (Termux)
+
+If the bootloader is locked, the phone is 32-bit, or you do not want to change
+the system partition, install Termux and the Termux:Boot app, then copy this
+repo to the phone and run `bash install.sh` (or `bash setup.sh`). This runs in
+`$HOME` with no root and no flashing. The system image is optional.

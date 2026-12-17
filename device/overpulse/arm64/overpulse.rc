@@ -1,0 +1,25 @@
+# Overpulse OS init service for the AOSP product build.
+# Files live in /system/opt/overpulse-os. The service runs after Android boots.
+# It uses /system/bin/sh, so no bash or tmux is needed on the phone.
+
+service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh
+    class late_start
+    user root
+    group root
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    setenv OVERPULSE_ANDROID 1
+    start overpulse
+
+# Early-boot adaptive graphics profile (needs root init support).
+service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-early.sh
+    class late_start
+    user root
+    group root
+    oneshot
+    disabled
+
+on early-boot
+    start overpulse-tier
