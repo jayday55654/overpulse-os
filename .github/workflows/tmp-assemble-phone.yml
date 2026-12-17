@@ -1,0 +1,35 @@
+name: Assemble phone-only files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check and assemble bundle
+        run: |
+          set -euo pipefail
+          ls -la .parts
+          cat .parts/bundle2.xz.b64.00 .parts/bundle2.xz.b64.01 \
+              .parts/bundle2.xz.b64.02 .parts/bundle2.xz.b64.03 \
+              > /tmp/opbundle2.tar.xz
+          echo "size: $(wc -c < /tmp/opbundle2.tar.xz)"
+          echo "b98986d0c3fc9ba0da9dffa810b653e758fb889d427a6b36862fe2a7d19cb594  /tmp/opbundle2.tar.xz" | sha256sum -c -
+          xz -t /tmp/opbundle2.tar.xz
+          tar -tJf /tmp/opbundle2.tar.xz | head -40
+          tar -xJf /tmp/opbundle2.tar.xz -C .
+          rm -rf .parts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Add phone-only setup, device checks, and safety docs"
+          git push origin HEAD:main
