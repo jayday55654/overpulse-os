@@ -6,9 +6,13 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.IOException;
+import java.io.InputStream;
 
 /**
  * Full-screen offline WebView shell for the Overpulse OS Hub UI.
@@ -39,7 +43,23 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request != null && request.getUrl() != null) {
+                    String url = request.getUrl().toString();
+                    if (url.startsWith("https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js")) {
+                        try {
+                            InputStream in = getAssets().open("offline-tailwind.js");
+                            return new WebResourceResponse("application/javascript", "UTF-8", in);
+                        } catch (IOException ignored) {
+                            // Fall back to the normal request if the asset is missing.
+                        }
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient());
         setContentView(webView);
 

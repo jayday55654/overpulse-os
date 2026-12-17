@@ -46,11 +46,13 @@ done
 [ -f "$REPO/launcher/src/com/overpulse/launcher/MainActivity.java" ] \
   || die "missing launcher/src/com/overpulse/launcher/MainActivity.java"
 [ -f "$REPO/hub-ui/index.html" ] || die "missing hub-ui/index.html"
+[ -f "$REPO/hub-ui/offline-tailwind.js" ] || die "missing hub-ui/offline-tailwind.js"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/assets" "$WORK/apk" "$(dirname "$OUT")"
 cp "$REPO/hub-ui/index.html" "$WORK/assets/index.html"
+cp "$REPO/hub-ui/offline-tailwind.js" "$WORK/assets/offline-tailwind.js"
 
 # 1. Link the manifest only. The launcher has no custom resources; it uses
 #    framework theme resources from android.jar.
@@ -75,7 +77,7 @@ mapfile -t CLASS_FILES < <(find "$WORK/classes" -name '*.class' -type f | LC_ALL
 
 # 3. Add classes.dex and the Hub UI asset at the APK root.
 ( cd "$WORK/dex" && zip -q -u "$WORK/apk/base.apk" classes.dex )
-( cd "$WORK" && zip -q -u "$WORK/apk/base.apk" assets/index.html )
+( cd "$WORK" && zip -q -u "$WORK/apk/base.apk" assets/index.html assets/offline-tailwind.js )
 
 # 4. Align and sign with a local debug key.
 "$ZIPALIGN" -f 4 "$WORK/apk/base.apk" "$WORK/apk/aligned.apk"
@@ -99,6 +101,8 @@ printf '%s\n' "$BADGING" | grep -q "launchable-activity: name='com.overpulse.lau
   || die "APK manifest has no android.intent.category.HOME"
 unzip -l "$OUT" | grep -q 'assets/index.html' \
   || die "APK does not bundle assets/index.html"
+unzip -l "$OUT" | grep -q 'assets/offline-tailwind.js' \
+  || die "APK does not bundle assets/offline-tailwind.js"
 
 echo "Built $OUT"
 ls -lh "$OUT"
