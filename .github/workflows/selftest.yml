@@ -25,6 +25,9 @@ jobs:
                    bin/overpulse-hub-ui tools/inject-image.sh \
                    tools/test-inject-image.sh tools/check-setup-sync.sh \
                    tools/check-hub-sync.sh tools/make-android-image.sh \
+                   tools/build-launcher-apk.sh \
+                   tools/inject-launcher-apk.sh tools/make-overpulse-gsi.sh \
+                   tools/test-launcher-apk.sh \
                    tools/test-make-android-image.sh tools/build-aosp.sh \
                    tools/device-check.sh tools/verify-device.sh \
                    tools/check-aosp-product.sh; do
@@ -63,6 +66,9 @@ jobs:
 
       - name: Image injection self-test
         run: bash tools/test-inject-image.sh
+
+      - name: Launcher APK injection self-test
+        run: bash tools/test-launcher-apk.sh
 
       - name: Android image builder self-test
         env:

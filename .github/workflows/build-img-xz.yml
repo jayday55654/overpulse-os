@@ -27,6 +27,22 @@ jobs:
             | base64 -d > "$RUNNER_TEMP/avbtool.py"
           test -s "$RUNNER_TEMP/avbtool.py"
 
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK build tools
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Build Overpulse Launcher APK
+        run: |
+          set -euo pipefail
+          bash tools/build-launcher-apk.sh --out "$RUNNER_TEMP/OverpulseLauncher.apk"
+
       - name: Download base Android system image and build flashable set
         env:
           BASE_IMG_URL: ${{ inputs.base_img_url }}
@@ -39,8 +55,9 @@ jobs:
           esac
           mkdir -p dist
           curl -fSL "$BASE_IMG_URL" -o base-system.img
-          bash tools/make-android-image.sh --xz --zip \
-            --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
+          bash tools/make-overpulse-gsi.sh \
+            --launcher-apk "$RUNNER_TEMP/OverpulseLauncher.apk" \
+            --xz --zip --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
           ls -lh dist
 
       - name: Upload Android image set
