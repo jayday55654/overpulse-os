@@ -1,0 +1,38 @@
+name: Temporary upload v2.5 release assets
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: overpulse-os-2.5-arm64-image-set
+          run-id: 50136920827
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: work
+
+      - name: Verify image and make checksum file
+        run: |
+          set -euo pipefail
+          IMG=work/overpulse-os-2.5-arm64-system.img.xz
+          test -s "$IMG"
+          printf '%s  %s\n' 'f72f8dad31aa39395ba40cc0534b08d5d3658bddfd84d8c4bb83df24ffd23eb2' "$IMG" | sha256sum -c -
+          (cd work && sha256sum overpulse-os-2.5-arm64-system.img.xz > overpulse-os-2.5-arm64-system.img.xz.sha256)
+          ls -lh work/overpulse-os-2.5-arm64-system.img.xz work/overpulse-os-2.5-arm64-system.img.xz.sha256
+
+      - name: Upload image and checksum to draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          base="https://uploads.github.com/repos/${{ github.repository }}/releases/486953360/assets"
+          curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" -H "Accept: application/vnd.github+json" --data-binary @work/overpulse-os-2.5-arm64-system.img.xz "$base?name=overpulse-os-2.5-arm64-system.img.xz" -o /tmp/upload-image.json
+          python3 -c 'import json; d=json.load(open("/tmp/upload-image.json")); print(d["name"], d["size"], d["state"])'
+          curl -fsSL -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: text/plain" -H "Accept: application/vnd.github+json" --data-binary @work/overpulse-os-2.5-arm64-system.img.xz.sha256 "$base?name=overpulse-os-2.5-arm64-system.img.xz.sha256" -o /tmp/upload-sha.json
+          python3 -c 'import json; d=json.load(open("/tmp/upload-sha.json")); print(d["name"], d["size"], d["state"])'
