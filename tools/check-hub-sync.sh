@@ -30,6 +30,5 @@ cmp -s "$TMP/overpulse-hub-ui" "$REPO/bin/overpulse-hub-ui" || fail "embedded la
 
 python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$REPO/hub-ui/server.py"
 bash -n "$REPO/bin/overpulse-hub-ui"
-bash -n "$REPO/bin/overpulse-hub-ui"
 bash -n "$MASTER"
 echo "ok    overpulse-all-in.sh matches hub-ui and bin files"

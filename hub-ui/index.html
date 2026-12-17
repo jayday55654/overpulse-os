@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Overpulse OS v2.5 • Control Center & Game Hub</title>
+  <style>
+    :root {
+      --bg1: #071326; --bg2: #123c52; --accent: #38f2ff; --accent2: #34d399;
+      --glass: rgba(13, 25, 46, 0.68); --border: rgba(125, 249, 255, 0.28);
+      --text: #f4f9ff; --muted: #9db4d2; --tx: 0deg; --ty: 0deg;
+    }
+    body[data-wp="nebula"] { --bg1: #130926; --bg2: #34145c; --accent: #e879f9; --accent2: #38bdf8; }
+    body[data-wp="solar"]  { --bg1: #1d1108; --bg2: #4a2511; --accent: #fbbf24; --accent2: #fb7185; }
+    body[data-wp="mint"]   { --bg1: #061b1a; --bg2: #0f3d38; --accent: #2dd4bf; --accent2: #60a5fa; }
+    body.lite-mode * { animation: none !important; transition: none !important; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 16px; color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 18% 15%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 45%),
+        radial-gradient(circle at 85% 22%, color-mix(in srgb, var(--accent2) 24%, transparent), transparent 50%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+    }
+    .stage { max-width: 580px; margin: 0 auto; perspective: 1100px; }
+    .panel {
+      background: var(--glass); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: 24px; padding: 18px;
+      transform: rotateX(var(--tx)) rotateY(var(--ty));
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+    }
+    body.lite-mode .panel { backdrop-filter: none; transform: none; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+    .pill {
+      font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
+      color: var(--accent); border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+    }
+    h1 { margin: 10px 0 4px; font-size: 22px; }
+    .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .card {
+      background: rgba(6, 13, 26, 0.56); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px; padding: 12px;
+    }
+    .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .val { font-size: 16px; font-weight: 700; color: var(--accent); margin-top: 4px; }
+    button, select {
+      border-radius: 14px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.07); color: var(--text); padding: 10px 12px;
+      font-size: 13px; font-weight: 600;
+    }
+    button { cursor: pointer; }
+    button.active { background: color-mix(in srgb, var(--accent) 25%, transparent); border-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: block; }
+    pre.logstream {
+      margin: 8px 0 0; padding: 10px; border-radius: 12px; max-height: 170px;
+      overflow-y: auto; background: rgba(3, 7, 15, 0.82); font-size: 11px; color: #b8cde8;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .status-note {
+      margin-top: 12px; padding: 9px 12px; border-radius: 12px;
+      background: rgba(3, 7, 15, 0.72); font-size: 12px; color: var(--muted);
+    }
+  </style>
+</head>
+<body data-wp="aurora">
+  <div class="stage">
+    <div class="panel" id="panel">
+      <div class="row">
+        <span class="pill">ANDROID 18 • HOLO 3D</span>
+        <span class="pill" id="guardPill">GUARD: LOADING</span>
+      </div>
+      <h1>Overpulse OS v2.5</h1>
+      <p class="sub">Control Center • Unified Google Play &amp; SteamOS Game Hub • Live Logs &amp; GGUF Runtime</p>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-view="cc">Control Center</button>
+        <button type="button" class="tab-btn" data-view="games">Game Hub</button>
+        <button type="button" class="tab-btn" data-view="ai">AI &amp; Models</button>
+      </div>
+
+      <div class="view active" id="view-cc">
+        <div class="label" style="margin-bottom:8px;">Wallpapers &amp; Backgrounds</div>
+        <div class="grid2" style="margin-bottom:12px;">
+          <button type="button" class="wp-btn active" data-wp="aurora">Aurora Cyan</button>
+          <button type="button" class="wp-btn" data-wp="nebula">Cosmic Nebula</button>
+          <button type="button" class="wp-btn" data-wp="solar">Solar Glass</button>
+          <button type="button" class="wp-btn" data-wp="mint">Holo Mint</button>
+        </div>
+
+        <div class="grid2" style="margin-bottom:12px;">
+          <button type="button" id="liteBtn">3D Holo / 0% Lite</button>
+          <button type="button" id="guardToggleBtn">Toggle Workload Guard</button>
+          <button type="button" id="bootToggleBtn">Toggle Boot Hub Auto-Start</button>
+          <button type="button" id="refreshBtn">Refresh Now</button>
+        </div>
+
+        <div class="grid2">
+          <div class="card"><div class="label">Guard State</div><div class="val" id="guardVal">—</div></div>
+          <div class="card"><div class="label">Boot Hub Auto-Start</div><div class="val" id="bootVal">—</div></div>
+        </div>
+
+        <div class="card" style="margin-top:10px;">
+          <div class="label">Thermal Sensors</div>
+          <div id="thermalList" style="margin-top:6px;font-size:12px;color:var(--muted);">Reading...</div>
+        </div>
+
+        <div class="card" style="margin-top:10px;">
+          <div class="label">Streaming Worker Log (SSE)</div>
+          <pre class="logstream" id="logStream">Connecting to /api/logs/stream...</pre>
+        </div>
+      </div>
+
+      <div class="view" id="view-games">
+        <div class="grid2">
+          <div class="card">
+            <div class="label">Google Play Lane</div>
+            <div class="val">Android Games</div>
+            <p class="sub" style="margin-top:6px;">Launch package IDs via <code>monkey</code> / Shizuku <code>rish</code> under <code>active_workload</code> guard.</p>
+          </div>
+          <div class="card">
+            <div class="label">SteamOS / Deck Lane</div>
+            <div class="val">PC Compatibility</div>
+            <p class="sub" style="margin-top:6px;">Run <code>winlator</code>, <code>box64</code>, or <code>steam</code> through <code>overpulse game-launcher</code>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="view" id="view-ai">
+        <div class="card" style="margin-bottom:10px;">
+          <div class="label">Local GGUF Model (~/.local/share/aicore)</div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <select id="modelSelect" style="flex:1;min-width:180px;">
+              <option value="">Scanning .gguf models...</option>
+            </select>
+            <button type="button" id="startLlamaBtn">Start llama-server</button>
+            <button type="button" id="stopLlamaBtn">Stop</button>
+          </div>
+          <div class="status-note" id="llamaStatus">llama-server: STOPPED</div>
+        </div>
+        <div class="card">
+          <div class="label">Credentials File (Mode 600)</div>
+          <div class="val" style="font-size:13px;">~/.config/overpulse/deepseek.env</div>
+        </div>
+      </div>
+
+      <div class="status-note" id="statusNote">Connected to http://127.0.0.1:8765</div>
+    </div>
+  </div>
+
+  <script>
+    const panel = document.getElementById("panel");
+    const statusNote = document.getElementById("statusNote");
+    const logEl = document.getElementById("logStream");
+    let lite = false;
+    let lastModelsKey = null;
+
+    function storageGet(key, fallback) {
+      try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; }
+    }
+    function storageSet(key, value) {
+      try { localStorage.setItem(key, value); } catch (_) {}
+    }
+
+    const savedWp = storageGet("op_wp", "aurora");
+    function setWp(name) {
+      document.body.setAttribute("data-wp", name);
+      storageSet("op_wp", name);
+      document.querySelectorAll(".wp-btn").forEach(b => b.classList.toggle("active", b.dataset.wp === name));
+      statusNote.textContent = "Wallpaper set to: " + name;
+    }
+    setWp(savedWp);
+
+    document.querySelectorAll(".wp-btn").forEach(b => b.addEventListener("click", () => setWp(b.dataset.wp)));
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+      document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      document.getElementById("view-" + b.dataset.view).classList.add("active");
+    }));
+
+    document.getElementById("liteBtn").addEventListener("click", () => {
+      lite = !lite;
+      document.body.classList.toggle("lite-mode", lite);
+      panel.style.setProperty("--tx", "0deg");
+      panel.style.setProperty("--ty", "0deg");
+      statusNote.textContent = lite ? "0% Lite mode enabled." : "3D Holographic mode enabled.";
+    });
+
+    panel.addEventListener("pointermove", (e) => {
+      if (lite) return;
+      const r = panel.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      panel.style.setProperty("--ty", (nx * 6).toFixed(2) + "deg");
+      panel.style.setProperty("--tx", (-ny * 6).toFixed(2) + "deg");
+    });
+    panel.addEventListener("pointerleave", () => {
+      panel.style.setProperty("--tx", "0deg");
+      panel.style.setProperty("--ty", "0deg");
+    });
+
+    function showLogLines(lines) {
+      if (lines && lines.length) {
+        logEl.textContent = lines.join("\n");
+      } else {
+        logEl.textContent = "(no log lines yet)";
+      }
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function updateModels(models) {
+      const list = Array.isArray(models) ? models : [];
+      const key = list.join("\n");
+      if (key === lastModelsKey) return;
+      lastModelsKey = key;
+
+      const sel = document.getElementById("modelSelect");
+      const prev = sel.value;
+      sel.innerHTML = "";
+      if (list.length) {
+        list.forEach(m => {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m;
+          sel.appendChild(opt);
+        });
+        if (prev && list.includes(prev)) sel.value = prev;
+      } else {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No .gguf in ~/.local/share/aicore";
+        sel.appendChild(opt);
+      }
+    }
+
+    function applyTelemetry(d) {
+      document.getElementById("guardVal").textContent = d.guard_state;
+      document.getElementById("guardPill").textContent = "GUARD: " + d.guard_state;
+      document.getElementById("bootVal").textContent = d.boot_hub_enabled ? "ENABLED" : "OFF";
+      document.getElementById("thermalList").textContent = d.thermals && d.thermals.length
+        ? d.thermals.map(t => `${t.type}: ${t.temp_c}°C`).join(" • ")
+        : "No thermal zones readable";
+
+      updateModels(d.gguf_models);
+
+      document.getElementById("llamaStatus").textContent = d.llama_running
+        ? `llama-server: RUNNING (PID ${d.llama_pid}) on 127.0.0.1:8081`
+        : "llama-server: STOPPED";
+
+      if (d.recent_logs && d.recent_logs.length) {
+        showLogLines(d.recent_logs);
+      }
+    }
+
+    async function postJson(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    async function fetchStatus() {
+      try {
+        const res = await fetch("/api/status", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        applyTelemetry(await res.json());
+      } catch (err) {
+        statusNote.textContent = "Status error: " + err.message;
+      }
+    }
+
+    async function postControl(action) {
+      try {
+        const out = await postJson("/api/control", { action });
+        applyTelemetry(out);
+        statusNote.textContent = "Control updated: " + action;
+      } catch (err) {
+        statusNote.textContent = "Control error: " + err.message;
+      }
+    }
+
+    document.getElementById("guardToggleBtn").addEventListener("click", () => postControl("toggle_guard"));
+    document.getElementById("bootToggleBtn").addEventListener("click", () => postControl("toggle_boot_hub"));
+    document.getElementById("refreshBtn").addEventListener("click", fetchStatus);
+
+    document.getElementById("startLlamaBtn").addEventListener("click", async () => {
+      const model = document.getElementById("modelSelect").value;
+      try {
+        const out = await postJson("/api/llm", { action: "start", model });
+        if (!out.ok) {
+          document.getElementById("llamaStatus").textContent = "Error: " + out.error;
+          if (out.telemetry) applyTelemetry(out.telemetry);
+        } else if (out.telemetry) {
+          applyTelemetry(out.telemetry);
+        }
+      } catch (err) {
+        document.getElementById("llamaStatus").textContent = "Error: " + err.message;
+      }
+    });
+
+    document.getElementById("stopLlamaBtn").addEventListener("click", async () => {
+      try {
+        const out = await postJson("/api/llm", { action: "stop" });
+        if (out.ok && out.telemetry) applyTelemetry(out.telemetry);
+        else if (!out.ok) document.getElementById("llamaStatus").textContent = "Error: " + out.error;
+      } catch (err) {
+        document.getElementById("llamaStatus").textContent = "Error: " + err.message;
+      }
+    });
+
+    let sseRetry = null;
+    function startSSE() {
+      if (!window.EventSource) return;
+      const es = new EventSource("/api/logs/stream");
+      es.onopen = () => { statusNote.textContent = "Live log stream connected."; };
+      es.onmessage = (ev) => {
+        try {
+          const payload = JSON.parse(ev.data);
+          if (Array.isArray(payload.lines)) showLogLines(payload.lines);
+        } catch (_) {}
+      };
+      es.onerror = () => {
+        es.close();
+        if (sseRetry) clearTimeout(sseRetry);
+        sseRetry = setTimeout(startSSE, 4000);
+      };
+    }
+
+    fetchStatus();
+    startSSE();
+    setInterval(fetchStatus, 4000);
+  </script>
+</body>
+</html>
