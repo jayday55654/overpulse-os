@@ -208,9 +208,11 @@ tested** (a VM app result is not a real-phone flash result).
       devices with supported drivers/hardware). Overpulse OS has no built-in
       switch now; record the app or runner name if you test an optional
       third-party feature.
-- [ ] **Fallback check:** On older phones or unsupported GPUs, confirm the OS
-      falls back gracefully without black screens or crashes. Record the
-      result for that exact device; do not mark `PASS` before you test it.
+- [ ] **Fallback check (`overpulse-tier-early.sh`):** On older phones or
+      unsupported GPUs, confirm the early-boot graphics tier profile
+      (`overpulse-tier-early.sh`) falls back gracefully without black screens
+      or crashes. Record the result for that exact device; do not mark `PASS`
+      before you test it.
 
 ### Offline-first and local-sync checks (optional apps)
 
