@@ -1,0 +1,69 @@
+name: Temporary add offline Tailwind CSS asset
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Overpulse OS repo
+        uses: actions/checkout@v4
+      - name: Generate offline Tailwind CSS shim
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tw
+          cat > /tmp/tw/input.css <<'EOF'
+          @tailwind base;
+          @tailwind utilities;
+          :root {
+            color-scheme: dark;
+            --background: #05070d;
+            --foreground: #e8f1ff;
+            --card: #0d1424;
+            --card-foreground: #e8f1ff;
+            --primary: #38bdf8;
+            --primary-foreground: #04111f;
+            --secondary: #172033;
+            --secondary-foreground: #dbeafe;
+            --muted: #111a2e;
+            --muted-foreground: #93a4bf;
+            --accent: #a78bfa;
+            --accent-foreground: #0b1020;
+            --destructive: #ef4444;
+            --border: #26344d;
+            --input: #26344d;
+            --ring: #38bdf8;
+          }
+          .bg-\[var\(--primary\)\]\/15 { background-color: color-mix(in srgb, var(--primary) 15%, transparent); }
+          .bg-\[var\(--primary\)\]\/20 { background-color: color-mix(in srgb, var(--primary) 20%, transparent); }
+          .bg-\[var\(--secondary\)\]\/50 { background-color: color-mix(in srgb, var(--secondary) 50%, transparent); }
+          .bg-\[var\(--secondary\)\]\/60 { background-color: color-mix(in srgb, var(--secondary) 60%, transparent); }
+          .bg-\[var\(--secondary\)\]\/65 { background-color: color-mix(in srgb, var(--secondary) 65%, transparent); }
+          .bg-\[var\(--secondary\)\]\/70 { background-color: color-mix(in srgb, var(--secondary) 70%, transparent); }
+          EOF
+          cat > /tmp/tw/tailwind.config.js <<'EOF'
+          module.exports = {
+            content: ['hub-ui/index.html'],
+            theme: { extend: {} },
+            plugins: [],
+          }
+          EOF
+          npx --yes tailwindcss@3.4.17 -c /tmp/tw/tailwind.config.js -i /tmp/tw/input.css -o /tmp/tw/output.css --minify
+          python3 - <<'PY'
+          import json
+          css = open('/tmp/tw/output.css').read()
+          js = "(function(){var s=document.createElement('style');s.id='overpulse-offline-tailwind';s.textContent=" + json.dumps(css) + ";document.head.appendChild(s);})();\n"
+          open('hub-ui/offline-tailwind.js', 'w').write(js)
+          print('wrote hub-ui/offline-tailwind.js', len(js), 'bytes')
+          PY
+          grep -q -- '--background' hub-ui/offline-tailwind.js
+          grep -q -- 'color-mix' hub-ui/offline-tailwind.js
+      - name: Commit offline Tailwind asset
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hub-ui/offline-tailwind.js
+          git commit -m "Add offline Tailwind CSS shim for the launcher WebView"
+          git push origin HEAD:main
