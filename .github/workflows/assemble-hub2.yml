@@ -1,0 +1,53 @@
+name: Assemble Hub UI v2 files
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble files from parts
+        run: |
+          set -euo pipefail
+          cat .parts2/bundle.b64.* > /tmp/bundle.b64
+          base64 -d /tmp/bundle.b64 > /tmp/bundle.tar.xz
+          tar -tJf /tmp/bundle.tar.xz
+          tar -xJf /tmp/bundle.tar.xz -C .
+          chmod +x boot-hook.sh android-worker.sh overpulse-auto-repair.sh tools/inject-image.sh tools/test-inject-image.sh
+          python3 - <<'PY'
+          from pathlib import Path
+          idx = Path("hub-ui/index.html").read_text()
+          p = Path("overpulse-all-in.sh")
+          m = p.read_text()
+          start = "cat <<'HTMLEOF' > \"$HUB_DIR/index.html\"\n"
+          i = m.index(start) + len(start)
+          j = m.index("\nHTMLEOF\n", i)
+          m = m[:i] + idx.rstrip("\n") + m[j:]
+          old_cp = '  cp "$HUB_DIR/server.py" "$HUB_DIR/index.html" "$REPO_DIR/hub-ui/"\n'
+          if 'AUTO="$HOME_DIR/overpulse-auto-repair.sh"' not in m:
+              new_cp = old_cp + '  AUTO="$HOME_DIR/overpulse-auto-repair.sh"\n  if [ -f "$AUTO" ]; then\n    cp "$AUTO" "$REPO_DIR/overpulse-auto-repair.sh"\n  fi\n'
+              assert old_cp in m
+              m = m.replace(old_cp, new_cp, 1)
+          old_add = '    if [ -f overpulse-all-in.sh ]; then git add overpulse-all-in.sh; fi\n'
+          if 'if [ -f overpulse-auto-repair.sh ]; then git add overpulse-auto-repair.sh; fi' not in m:
+              new_add = old_add + '    if [ -f overpulse-auto-repair.sh ]; then git add overpulse-auto-repair.sh; fi\n'
+              assert old_add in m
+              m = m.replace(old_add, new_add, 1)
+          p.write_text(m)
+          PY
+          bash -n overpulse-all-in.sh
+          sh -n boot-hook.sh
+          sh -n android-worker.sh
+          bash -n overpulse-auto-repair.sh
+          bash -n tools/inject-image.sh
+          bash -n tools/test-inject-image.sh
+          bash tools/check-hub-sync.sh
+          sha256sum -c SHA256SUMS
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hub-ui/index.html boot-hook.sh android-worker.sh overpulse-auto-repair.sh overpulse-all-in.sh tools/inject-image.sh tools/test-inject-image.sh .github/workflows/selftest.yml SHA256SUMS
+          git rm -r -f .parts2 .github/workflows/assemble-hub2.yml
+          git commit -m "Add Android 18 Holographic Hub UI, auto-repair, and sh boot fallback"
+          git push
