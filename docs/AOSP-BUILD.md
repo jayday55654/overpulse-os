@@ -24,7 +24,8 @@ system image compiled by the Android build system.
 > Overpulse OS), and DroidDeck is **not** an Android VM and cannot boot Android
 > system images; it runs a Linux desktop and Steam/Proton games on Android
 > with GPU limits (Adreno 730+ normal; Mali, Xclipse, PowerVR experimental;
-> Adreno 710 unsupported).
+> Adreno 710 unsupported). Only Termux user-space mode and VM apps leave the
+> main Android system untouched. Android emulators cannot flash a real phone.
 
 ## Requirements
 
@@ -74,10 +75,27 @@ Outputs in `dist/aosp/`:
 - `overpulse-os-2.5-aosp-arm64-fastboot-bundle.zip`
 - `overpulse-os-2.5-aosp-arm64-SHA256SUMS`
 
+The target phone must be 64-bit ARM (`arm64-v8a`), Android 8.0 (API 26) or
+newer, with at least 2 GB RAM and 1 GB free storage (4 GB RAM or more is
+better).
+
 Flash these with the steps in `docs/FLASHING.md`. Flashing from a host PC
-needs an unlocked bootloader and erases all data. Back up your files first.
-Termux user-space mode and VM apps leave your main Android system untouched
-(no root, no unlock, no data wipe).
+(Windows, Mac or Linux) with `adb`/`fastboot` needs an unlocked bootloader and
+erases all data. Back up your files first. Android emulators cannot flash a
+real phone. Only Termux user-space mode and VM apps leave your main Android
+system untouched (no root, no unlock, no data wipe).
+
+Optional hardware acceleration (NPU/APU/TPU) is hardware and driver dependent.
+NPU-assisted upscaling or frame generation is not a GPU replacement and is not
+guaranteed. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa, Proton
+and shader pre-caching up to date. TPUs are primarily cloud and edge AI
+hardware, not standard phone or desktop gaming chips. Graphics tier profiles
+exist for older and newer phones, but real-hardware testing is still needed.
+
+Optional app bundles must not overwrite core OS checks. Utilities should use
+local-first storage with a sync queue when Wi-Fi or internet returns (or local
+Wi-Fi transfer such as LocalSend), show clear offline/sync indicators, and
+handle conflicts without losing local edits.
 
 ## Options and environment variables
 

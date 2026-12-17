@@ -17,10 +17,21 @@ Overpulse OS is an AI core gaming OS for Android phones. It runs in three ways:
 no USB cable and no root. See [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md) for the
 steps, backup and recovery.
 
-> **Data wipe safety:** Flashing a phone from a host PC needs an unlocked
-> bootloader and erases all data. Back up your files first. Termux user-space
-> mode and VM apps leave your main Android system untouched (no root, no
-> unlock, no data wipe).
+> **Data wipe safety:** Flashing a phone from a host PC (Windows, Mac or
+> Linux) with `adb`/`fastboot` needs an unlocked bootloader and erases all
+> data. Back up your files first. Android emulators cannot flash a real phone.
+> Only Termux user-space mode and VM apps leave your main Android system
+> untouched (no root, no unlock, no data wipe).
+
+## Hardware requirements
+
+- 64-bit ARM phone (`arm64-v8a`). 32-bit phones are not supported.
+- Android 8.0 (API 26) or newer.
+- At least 2 GB RAM (4 GB or more is better).
+- At least 1 GB free phone storage.
+
+Run `bash tools/device-check.sh` on the phone. It prints `PASS`, `WARN` or
+`FAIL` with a `next:` hint.
 
 Real-phone test steps and the report template are in
 [docs/TESTING.md](docs/TESTING.md).
@@ -99,16 +110,17 @@ Termux user-space mode is the recommended phone-only path.
 
 ## Optional hardware acceleration (NPU / APU / TPU)
 
-- **Not a feature yet:** Overpulse OS does not include NPU-assisted upscaling
-  or frame generation now. Some apps and device runners may offer these
-  features where the chipset, vendor driver and app support them. They are
-  not guaranteed on every phone or PC.
+- **Optional and driver-dependent:** Overpulse OS does not include built-in
+  NPU-assisted upscaling or frame generation now. Some apps and device runners
+  may offer these optional features where the chipset, vendor driver and app
+  support them. They are not a GPU replacement and are not guaranteed on every
+  phone or PC.
 - **Not a GPU replacement:** NPUs do not replace a GPU for raw 3D rendering.
   Gains depend on the chipset, driver, game, latency and power draw. Test each
   device before you rely on them.
-- **Phone APU vs AMD APU:** A phone APU is an AI unit. An AMD APU is a CPU and
-  GPU on one chip. On PC and Linux/Proton setups, keep Vulkan, Mesa, Proton
-  and shader pre-caching up to date.
+- **APU and PC gaming:** A phone APU is an AI unit. An AMD APU is a CPU and
+  GPU on one chip. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa,
+  Proton and shader pre-caching up to date.
 - **TPUs:** Tensor Processing Units (TPUs) are mostly cloud and edge AI
   hardware. They are not a standard gaming accelerator on phones or PCs.
   Pixel Tensor chips include a Google TPU/NPU, but games do not use it for
@@ -119,14 +131,27 @@ Termux user-space mode is the recommended phone-only path.
   phones, but real-hardware testing is still needed (see
   [docs/TESTING.md](docs/TESTING.md)).
 
+## Optional offline-first and local-sync apps (reference/bundling)
+
+Any built-in or optional utility should save data locally on the phone first.
+When Wi-Fi or internet returns, send queued changes with a sync queue. Local
+Wi-Fi transfer (for example LocalSend) is also valid. Show clear offline and
+sync status indicators. When two edits conflict, keep both or ask the user.
+Do not lose local edits.
+
+Do not overwrite core OS checks when you add optional app bundles. Keep
+`tools/device-check.sh`, `tools/verify-device.sh` and `SHA256SUMS` working.
+
 ## Resilience and stress checks
 
 Before you rely on a phone or VM app, run the manual checks in
-[docs/TESTING.md](docs/TESTING.md): network drop and reconnect, rapid Hub UI
-switching, invalid inputs, rotation and backgrounding, hardware baseline vs.
-offload (optional, supported apps only), fallback on older phones, low
-storage, reboot after install, and uninstall with restore. Record `PASS`,
-`WARN` or `FAIL` with your exact phone model and Android version.
+[docs/TESTING.md](docs/TESTING.md): network drop and recovery (offline start,
+mid-session drop with buffered playback where supported, clean reconnect), UI
+stress (rapid menu/drawer switching, invalid inputs such as divide-by-zero,
+rotation and backgrounding), NPU/APU/GPU baseline vs. offload and fallback on
+older or unsupported GPUs, low storage, reboot after install, and uninstall
+with restore. Record `PASS`, `WARN` or `FAIL` with your exact phone model and
+Android version.
 
 ## Flashable image and AOSP build
 
@@ -148,8 +173,9 @@ storage, reboot after install, and uninstall with restore. Record `PASS`,
   After the first boot run `bash tools/verify-device.sh`. Both run without
   root or a PC. For PC-based flashing, add `--adb` to either script.
 
-Flashing is not a phone-only step. It needs a PC with `fastboot`, an unlocked
-bootloader and a USB cable. For no-PC setup use
+Flashing is not a phone-only step. It needs a host PC (Windows, Mac or Linux)
+with `adb`/`fastboot`, an unlocked bootloader and a USB cable. Android
+emulators cannot flash a real phone. For no-PC setup use
 [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md).
 
 Flashing replaces the `system` partition and can erase user data. Keep the

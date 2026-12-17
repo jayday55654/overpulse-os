@@ -5,13 +5,16 @@ for the Overpulse OS Android image set.
 
 > **Phone-only setup (no PC):** if you want to use Overpulse OS on the phone
 > with no computer, do not flash. Follow [PHONE-ONLY.md](PHONE-ONLY.md). The
-> steps on this page need a PC with `adb` and `fastboot` and an unlocked
-> bootloader. Termux user-space mode and VM apps leave your main Android
+> steps on this page need a host PC (Windows, Mac or Linux) with `adb` and
+> `fastboot` and an unlocked bootloader. Android emulators cannot flash a real
+> phone. Only Termux user-space mode and VM apps leave your main Android
 > system untouched (no root, no unlock, no data wipe).
 
-> **Read this first.** Flashing replaces your Android `system` partition and
-> erases user data. A wrong image or a wrong command can make the phone refuse
-> to boot. Use a phone you can restore, keep a full stock firmware package for
+> **Read this first.** Flashing from a host PC (Windows, Mac or Linux) with
+> `adb`/`fastboot` needs an unlocked bootloader and erases all data. It
+> replaces your Android `system` partition. A wrong image or a wrong command
+> can make the phone refuse to boot. Android emulators cannot flash a real
+> phone. Use a phone you can restore, keep a full stock firmware package for
 > your exact model, and back up your data first. No one but you can test your
 > exact phone model.
 
@@ -41,11 +44,13 @@ same flashing steps.
 ## Flash requirements
 
 - 64-bit ARM phone (`arm64-v8a`), Android 8.0 (API 26) or newer.
+- At least 2 GB RAM and 1 GB free phone storage (4 GB RAM or more is better).
 - A custom system image works best on a **Project Treble** phone that launched
   with Android 9 (API 28) or newer. Older phones may boot, or may not. Use the
   user-space Termux mode on locked or non-Treble phones.
 - Bootloader unlocked. Many carrier-locked phones cannot be unlocked.
-- PC with Android platform-tools (`adb` and `fastboot`). Not needed for
+- Host PC (Windows, Mac or Linux) with Android platform-tools (`adb` and
+  `fastboot`). Android emulators cannot flash a real phone. Not needed for
   phone-only user-space mode; see [PHONE-ONLY.md](PHONE-ONLY.md).
 - The full stock firmware package for your exact model (to restore).
 - Phone charged above 50 %, USB cable that supports data.
@@ -274,3 +279,17 @@ VM apps do not flash your phone. Install them only from official sources.
   system images. It runs a Linux desktop and Steam/Proton games on Android.
   GPU limits: Adreno 730 or newer for normal use; Mali, Xclipse and PowerVR
   are experimental; Adreno 710 is not supported.
+
+### Optional apps and hardware acceleration
+
+Do not let optional app bundles overwrite core OS checks. Any built-in or
+optional utility should use local-first storage, queue sync changes when
+Wi-Fi or internet returns (or use local Wi-Fi transfer such as LocalSend),
+show clear offline/sync indicators, and keep local edits on conflict.
+
+NPU-assisted upscaling or frame generation is optional and depends on the
+hardware, vendor driver and app. It is not a GPU replacement and is not
+guaranteed. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa, Proton
+and shader pre-caching up to date. TPUs are primarily cloud and edge AI
+hardware, not standard phone or desktop gaming chips. Graphics tier profiles
+exist for older and newer phones, but real-hardware testing is still needed.

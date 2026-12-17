@@ -8,10 +8,17 @@ Run the tests on at least one **older** phone and one **newer** phone when
 possible. Record real results only. If a phone fails, write the failure and
 the logs in the report.
 
-> **Data wipe safety:** Flashing a phone from a host PC needs an unlocked
-> bootloader and erases all data. Back up your files first. Termux user-space
-> mode and VM apps leave your main Android system untouched (no root, no
-> unlock, no data wipe).
+> **Data wipe safety:** Flashing a phone from a host PC (Windows, Mac or
+> Linux) with `adb`/`fastboot` needs an unlocked bootloader and erases all
+> data. Back up your files first. Android emulators cannot flash a real phone.
+> Only Termux user-space mode and VM apps leave your main Android system
+> untouched (no root, no unlock, no data wipe).
+
+## Hardware requirements (target phone)
+
+- 64-bit ARM phone (`arm64-v8a`). 32-bit phones are not supported.
+- Android 8.0 (API 26) or newer.
+- At least 2 GB RAM and 1 GB free phone storage (4 GB RAM or more is better).
 
 ## Test matrix
 
@@ -65,8 +72,9 @@ steps with the `-aosp-arm64-*` files.
    dynamic partitions and bootloader lock state.
 
 2. **Flash** - follow `docs/FLASHING.md` for the phone's partition layout.
-   Keep the full stock firmware ready. Flashing needs an unlocked bootloader
-   and erases all data.
+   Keep the full stock firmware ready. Flashing from a host PC (Windows, Mac
+   or Linux) with `adb`/`fastboot` needs an unlocked bootloader and erases all
+   data. Android emulators cannot flash a real phone.
 
 3. **First boot** - wait up to 15 minutes. Do not interrupt the first boot.
    Run on the phone in Termux:
@@ -150,48 +158,78 @@ count a VM app run as a real-phone flash test.
 
 ### Hardware acceleration notes
 
-Overpulse OS does not include NPU-assisted upscaling or frame generation now.
-NPUs do not replace a GPU for raw 3D rendering. A phone APU is an AI unit; an
-AMD APU is a CPU and GPU on one chip. TPUs are mostly cloud and edge AI
-hardware, not a standard gaming accelerator on phones or PCs. Apps may not
+NPU-assisted upscaling or frame generation is optional and depends on the
+hardware, vendor driver and app. It is not a GPU replacement and is not
+guaranteed on every phone or PC. NPUs do not replace a GPU for raw 3D
+rendering. A phone APU is an AI unit; an AMD APU is a CPU and GPU on one chip.
+PC and Linux/Proton gaming relies on keeping Vulkan, Mesa, Proton and shader
+pre-caching up to date. TPUs are primarily cloud and edge AI hardware, not
+standard phone or desktop gaming chips. Graphics tier profiles exist for older
+and newer phones, but real-hardware testing is still needed. Apps may not
 access the NPU on all Android versions, and long AI tasks can add heat and
-drain battery.
+drain battery. Overpulse OS has no built-in upscaling or frame-generation
+switch now.
 
 ### Network drop and recovery
 
-- [ ] **Offline start:** Turn Wi-Fi and mobile data off. Open the Hub UI
-      (usually `http://127.0.0.1:8765`) and load `/api/status`. It should show
-      a clear offline message or work locally, not hang or crash.
-- [ ] **Mid-session drop:** Start an optional cloud AI request or a model
-      download, then turn Wi-Fi off. It should show a clear error and offer a
-      retry. Overpulse OS has no video or music streaming buffer; label any
-      third-party streaming app test as an app test, not an OS test.
-- [ ] **Reconnect:** Turn Wi-Fi back on. The Hub UI, worker and download should
-      recover without a full restart or reinstall.
+- [ ] **Offline start:** Launch the environment or app with Wi-Fi and mobile
+      data off. Verify it shows a clear offline message instead of hanging or
+      crashing. For Overpulse OS, open the Hub UI (usually
+      `http://127.0.0.1:8765`) and load `/api/status`; it should show a clear
+      offline message or work locally.
+- [ ] **Mid-session drop:** Start streaming or loading network content, then
+      toggle Wi-Fi off. Confirm buffered playback continues (where supported)
+      and status updates cleanly to offline. Overpulse OS has no built-in
+      streaming buffer; label any third-party streaming app test as an app
+      test. Also test an optional cloud AI request or model download: it should
+      show a clear error and offer a retry.
+- [ ] **Reconnect:** Toggle Wi-Fi back on. Verify the app reconnects without a
+      full restart or lost state. The Hub UI, worker and any download should
+      recover without a reinstall.
 
 ### UI stress and edge cases
 
-- [ ] **Rapid switching:** Open and close Hub UI tabs, the log panel and the AI
-      panel at speed. Confirm no freeze, crash or stuck overlay.
-- [ ] **Invalid inputs:** Test an empty path, a path with spaces, a missing
-      `.exe` or game file, a bad Hub UI port, and a missing model file. Each
-      should show a clear message and not crash.
-- [ ] **Rotation and backgrounding:** Rotate the phone and switch to another
-      app, then return. The Hub UI page should load again and the worker should
+- [ ] **Rapid switching:** Open and close menus, drawers or panels repeatedly
+      at speed (Hub UI tabs, log panel, AI panel, wallpaper drawer). Confirm no
+      freezes, crashes or stuck overlays.
+- [ ] **Invalid inputs:** Test empty fields, unexpected characters, and
+      edge-case math or values (e.g., divide by zero) in bundled utilities;
+      confirm clean error messages instead of crashes. For CLI tools also test
+      an empty path, a path with spaces, a missing `.exe` or game file, a bad
+      Hub UI port, and a missing model file.
+- [ ] **Rotation & backgrounding:** Rotate the screen (if supported) and
+      switch away/back from the app; verify layout and session state remain
+      intact. For the Hub UI, the page should load again and the worker should
       keep running. On Android 12 and newer, Android may stop the worker in the
       background; record `WARN` with device details.
 
 ### NPU / APU / GPU checks
 
-- [ ] **Baseline vs. offload:** Only for third-party runners or games that have
-      an upscaling or offload switch. Overpulse OS has no such switch now.
-      Record the app name, frame pacing, visual glitches, heat and battery
-      drain with the feature off and on (only on devices with supported
-      drivers and hardware).
-- [ ] **Fallback check:** On older phones or phones with weak Vulkan support,
-      confirm the screen renders and Android boots without a black screen or
-      crash. Record the result for that exact device; do not mark `PASS`
-      before you test it.
+- [ ] **Baseline vs. offload:** Record frame pacing, visual glitches, heat and
+      battery drain with optional upscaling/offload off vs. on (only on
+      devices with supported drivers/hardware). Overpulse OS has no built-in
+      switch now; record the app or runner name if you test an optional
+      third-party feature.
+- [ ] **Fallback check:** On older phones or unsupported GPUs, confirm the OS
+      falls back gracefully without black screens or crashes. Record the
+      result for that exact device; do not mark `PASS` before you test it.
+
+### Offline-first and local-sync checks (optional apps)
+
+Any built-in or optional utility should use local-first storage with a sync
+queue when Wi-Fi or internet returns (or local Wi-Fi transfer such as
+LocalSend), show clear offline/sync indicators, and handle conflicts without
+losing local edits. Do not overwrite core OS checks when adding optional app
+bundles.
+
+- [ ] **Local edit offline:** Turn Wi-Fi off, make an edit in an optional
+      utility, and check that it saves locally and shows an offline or
+      pending-sync indicator.
+- [ ] **Sync queue:** Turn Wi-Fi back on and confirm the edit syncs or stays
+      queued with a clear status.
+- [ ] **Conflict handling:** Change the same item on two devices, sync both,
+      and confirm both edits are kept or the user is asked. No local edit
+      should be lost.
 
 ### Extra repo stress checks
 
