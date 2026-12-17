@@ -162,17 +162,21 @@ tested** (a VM app result is not a real-phone flash result).
   or frame generation now. Some apps and device runners may offer these
   features where the chipset, vendor driver, and app support them, but they
   are not guaranteed on every phone or PC.
-- **Not a GPU replacement:** NPUs do not replace a GPU for raw 3D rendering.
-  Gains depend on the chipset, driver, game, latency and power draw.
-- **Phone APU vs AMD APU:** A phone APU is an AI unit. An AMD APU is a CPU and
-  GPU on one chip. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa,
-  Proton and shader pre-caching up to date.
-- **TPUs:** Tensor Processing Units (TPUs) are mostly cloud and edge AI
-  hardware. They are not a standard gaming accelerator on phones or PCs.
-- **Limits:** Apps may not access the NPU on all Android versions. Long AI
-  tasks can add heat and drain battery.
+- **Requires vendor libraries:** NPU use needs vendor libraries and delegates
+  (such as Qualcomm QNN, MediaTek NeuroPilot, or Android NNAPI). A setting
+  alone does nothing, and NPUs do not replace a GPU for raw 3D rendering.
+- **Phone APU vs. AMD APU:** On phones, "APU" often refers to the AI
+  processing unit; on PCs, AMD uses "APU" for its combined CPU+GPU chip. For
+  AMD APU and Linux/Proton setups, keeping Vulkan, Mesa, Proton, and shader
+  pre-caching up to date matters most.
+- **TPU note:** Pixel Tensor chips include a Google TPU/NPU, but games do not
+  use it for 3D rendering. TPUs are not a standard gaming accelerator on
+  phones or PCs.
+- **Permissions, heat & battery limits:** Apps may not have permission to
+  access the NPU on all Android versions. Long AI tasks can add heat and drain
+  battery—test each device.
 - **Testing status:** Graphics tier profiles exist for older and newer
-  phones, but real-hardware testing is still needed.
+  devices, but real-hardware testing is still needed.
 
 ### Network Drop & Recovery (Hub UI on `127.0.0.1`)
 
