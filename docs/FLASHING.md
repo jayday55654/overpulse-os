@@ -287,9 +287,11 @@ optional utility should use local-first storage, queue sync changes when
 Wi-Fi or internet returns (or use local Wi-Fi transfer such as LocalSend),
 show clear offline/sync indicators, and keep local edits on conflict.
 
-NPU-assisted upscaling or frame generation is optional and depends on the
-hardware, vendor driver and app. It is not a GPU replacement and is not
-guaranteed. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa, Proton
-and shader pre-caching up to date. TPUs are primarily cloud and edge AI
-hardware, not standard phone or desktop gaming chips. Graphics tier profiles
-exist for older and newer phones, but real-hardware testing is still needed.
+NPU-assisted upscaling or frame generation is **not a feature yet** in
+Overpulse OS. It depends on the hardware, vendor driver and app, is not a GPU
+replacement, and is not guaranteed. Long AI tasks can add heat and drain
+battery; test each device. PC and Linux/Proton gaming relies on keeping
+Vulkan, Mesa, Proton and shader pre-caching up to date. TPUs are primarily
+cloud and edge AI hardware, not standard phone or desktop gaming chips.
+Graphics tier profiles exist for older and newer phones, but real-hardware
+testing is still needed.

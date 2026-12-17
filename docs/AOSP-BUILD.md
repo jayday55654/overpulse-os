@@ -85,12 +85,14 @@ erases all data. Back up your files first. Android emulators cannot flash a
 real phone. Only Termux user-space mode and VM apps leave your main Android
 system untouched (no root, no unlock, no data wipe).
 
-Optional hardware acceleration (NPU/APU/TPU) is hardware and driver dependent.
-NPU-assisted upscaling or frame generation is not a GPU replacement and is not
-guaranteed. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa, Proton
-and shader pre-caching up to date. TPUs are primarily cloud and edge AI
-hardware, not standard phone or desktop gaming chips. Graphics tier profiles
-exist for older and newer phones, but real-hardware testing is still needed.
+Optional hardware acceleration (NPU/APU/TPU) is **not a feature yet** in
+Overpulse OS and is hardware and driver dependent. NPU-assisted upscaling or
+frame generation is not a GPU replacement and is not guaranteed. Long AI
+tasks can add heat and drain battery; test each device. PC and Linux/Proton
+gaming relies on keeping Vulkan, Mesa, Proton and shader pre-caching up to
+date. TPUs are primarily cloud and edge AI hardware, not standard phone or
+desktop gaming chips. Graphics tier profiles exist for older and newer
+phones, but real-hardware testing is still needed.
 
 Optional app bundles must not overwrite core OS checks. Utilities should use
 local-first storage with a sync queue when Wi-Fi or internet returns (or local

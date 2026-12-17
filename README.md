@@ -23,6 +23,12 @@ steps, backup and recovery.
 > Only Termux user-space mode and VM apps leave your main Android system
 > untouched (no root, no unlock, no data wipe).
 
+**Backup and recovery note:** Back up your data and follow the backup, safe
+exit and recovery steps in [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md) before you
+run `install.sh` or `uninstall.sh`. Background workers and optional VM/runner
+sessions may pause or be reclaimed when idle or backgrounded to save memory and
+battery.
+
 ## Hardware requirements
 
 - 64-bit ARM phone (`arm64-v8a`). 32-bit phones are not supported.
@@ -34,7 +40,9 @@ Run `bash tools/device-check.sh` on the phone. It prints `PASS`, `WARN` or
 `FAIL` with a `next:` hint.
 
 Real-phone test steps and the report template are in
-[docs/TESTING.md](docs/TESTING.md).
+[docs/TESTING.md](docs/TESTING.md). Until those checks pass on a physical
+phone, this release is **ready for real-device testing**, not verified on
+hardware.
 
 ## Android architecture (user-space mode)
 
@@ -146,12 +154,11 @@ Do not overwrite core OS checks when you add optional app bundles. Keep
 
 Before you rely on a phone or VM app, run the manual checks in
 [docs/TESTING.md](docs/TESTING.md): network drop and recovery (offline start,
-mid-session drop with buffered playback where supported, clean reconnect), UI
-stress (rapid menu/drawer switching, invalid inputs such as divide-by-zero,
-rotation and backgrounding), NPU/APU/GPU baseline vs. offload and fallback on
-older or unsupported GPUs, low storage, reboot after install, and uninstall
-with restore. Record `PASS`, `WARN` or `FAIL` with your exact phone model and
-Android version.
+mid-session drop, clean reconnect), UI stress (rapid tab, panel and drawer
+switching, real invalid inputs, rotation and backgrounding), NPU/APU/GPU
+baseline vs. offload and fallback on older or unsupported GPUs, low storage,
+reboot after install, and uninstall with restore. Record `PASS`, `WARN` or
+`FAIL` with your exact phone model and Android version.
 
 ## Flashable image and AOSP build
 

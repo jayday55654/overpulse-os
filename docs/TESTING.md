@@ -8,6 +8,10 @@ Run the tests on at least one **older** phone and one **newer** phone when
 possible. Record real results only. If a phone fails, write the failure and
 the logs in the report.
 
+**Release status:** ready for real-device testing. Do not mark this release as
+fully verified on hardware until the real-phone checks below pass on a
+physical `arm64-v8a` Android 8.0+ phone.
+
 > **Data wipe safety:** Flashing a phone from a host PC (Windows, Mac or
 > Linux) with `adb`/`fastboot` needs an unlocked bootloader and erases all
 > data. Back up your files first. Android emulators cannot flash a real phone.
@@ -194,11 +198,14 @@ tested** (a VM app result is not a real-phone flash result).
 - [ ] **Rapid switching:** Switch Hub UI tabs rapidly, open and close the log
       panel and AI panel, and open and close the wallpaper drawer. Confirm no
       freezes, crashes, or stuck overlays.
-- [ ] **Invalid inputs:** Test empty fields, unexpected characters, and
-      edge-case math or values (e.g., divide by zero) in bundled utilities;
-      confirm clean error messages instead of crashes. For CLI tools also test
-      an empty path, a path with spaces, a missing `.exe` or game file, a bad
-      Hub UI port, and a missing model file.
+- [ ] **Invalid inputs:** Test real invalid inputs: an empty path, a path with
+      spaces, a missing `.exe` or game file, a bad Hub UI port, and a missing
+      model file. Confirm clean error messages instead of crashes.
+- [ ] **Display and graphics modes:** In tested apps or runners that offer
+      display, windowed, fullscreen, or graphics-mode toggles, switch each mode
+      and confirm the display is correct. Record visual glitches or
+      mode-specific crashes as `WARN` or `FAIL` with the mode name and device
+      details. Skip this check if the app or runner has no such toggle.
 - [ ] **Rotation & backgrounding:** Rotate the screen (if supported) and
       switch away/back from the app; verify layout and session state remain
       intact. For the Hub UI, the page should load again and the worker should
