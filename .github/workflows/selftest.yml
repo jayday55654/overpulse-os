@@ -9,6 +9,7 @@ jobs:
         run: |
           bash -n aicore-android.sh
           bash -n aicore-pc.sh
+          bash -n bgworker.sh
           bash -n install.sh
           bash -n uninstall.sh
       - name: Checksums match
