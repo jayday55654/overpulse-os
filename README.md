@@ -97,6 +97,37 @@ sources.
 
 Termux user-space mode is the recommended phone-only path.
 
+## Optional hardware acceleration (NPU / APU / TPU)
+
+- **Not a feature yet:** Overpulse OS does not include NPU-assisted upscaling
+  or frame generation now. Some apps and device runners may offer these
+  features where the chipset, vendor driver and app support them. They are
+  not guaranteed on every phone or PC.
+- **Not a GPU replacement:** NPUs do not replace a GPU for raw 3D rendering.
+  Gains depend on the chipset, driver, game, latency and power draw. Test each
+  device before you rely on them.
+- **Phone APU vs AMD APU:** A phone APU is an AI unit. An AMD APU is a CPU and
+  GPU on one chip. On PC and Linux/Proton setups, keep Vulkan, Mesa, Proton
+  and shader pre-caching up to date.
+- **TPUs:** Tensor Processing Units (TPUs) are mostly cloud and edge AI
+  hardware. They are not a standard gaming accelerator on phones or PCs.
+  Pixel Tensor chips include a Google TPU/NPU, but games do not use it for
+  3D rendering.
+- **Limits:** Apps may not access the NPU on all Android versions. Long AI
+  tasks can add heat and drain battery.
+- **Testing status:** Graphics tier profiles exist for older and newer
+  phones, but real-hardware testing is still needed (see
+  [docs/TESTING.md](docs/TESTING.md)).
+
+## Resilience and stress checks
+
+Before you rely on a phone or VM app, run the manual checks in
+[docs/TESTING.md](docs/TESTING.md): network drop and reconnect, rapid Hub UI
+switching, invalid inputs, rotation and backgrounding, hardware baseline vs.
+offload (optional, supported apps only), fallback on older phones, low
+storage, reboot after install, and uninstall with restore. Record `PASS`,
+`WARN` or `FAIL` with your exact phone model and Android version.
+
 ## Flashable image and AOSP build
 
 - CI workflows `.github/workflows/build-overpulse.yml` and

@@ -142,6 +142,67 @@ Phone-only mode does not flash the phone and does not need a PC or root.
    or newer for normal use; Mali, Xclipse and PowerVR are experimental; Adreno
    710 is not supported. Do not count a VM app run as a real-phone flash test.
 
+## Resilience, stress and hardware checks
+
+Run these manual checks without changing the core scripts. Record `PASS`,
+`WARN` or `FAIL` with your exact device model and Android version. Do not
+count a VM app run as a real-phone flash test.
+
+### Hardware acceleration notes
+
+Overpulse OS does not include NPU-assisted upscaling or frame generation now.
+NPUs do not replace a GPU for raw 3D rendering. A phone APU is an AI unit; an
+AMD APU is a CPU and GPU on one chip. TPUs are mostly cloud and edge AI
+hardware, not a standard gaming accelerator on phones or PCs. Apps may not
+access the NPU on all Android versions, and long AI tasks can add heat and
+drain battery.
+
+### Network drop and recovery
+
+- [ ] **Offline start:** Turn Wi-Fi and mobile data off. Open the Hub UI
+      (usually `http://127.0.0.1:8765`) and load `/api/status`. It should show
+      a clear offline message or work locally, not hang or crash.
+- [ ] **Mid-session drop:** Start an optional cloud AI request or a model
+      download, then turn Wi-Fi off. It should show a clear error and offer a
+      retry. Overpulse OS has no video or music streaming buffer; label any
+      third-party streaming app test as an app test, not an OS test.
+- [ ] **Reconnect:** Turn Wi-Fi back on. The Hub UI, worker and download should
+      recover without a full restart or reinstall.
+
+### UI stress and edge cases
+
+- [ ] **Rapid switching:** Open and close Hub UI tabs, the log panel and the AI
+      panel at speed. Confirm no freeze, crash or stuck overlay.
+- [ ] **Invalid inputs:** Test an empty path, a path with spaces, a missing
+      `.exe` or game file, a bad Hub UI port, and a missing model file. Each
+      should show a clear message and not crash.
+- [ ] **Rotation and backgrounding:** Rotate the phone and switch to another
+      app, then return. The Hub UI page should load again and the worker should
+      keep running. On Android 12 and newer, Android may stop the worker in the
+      background; record `WARN` with device details.
+
+### NPU / APU / GPU checks
+
+- [ ] **Baseline vs. offload:** Only for third-party runners or games that have
+      an upscaling or offload switch. Overpulse OS has no such switch now.
+      Record the app name, frame pacing, visual glitches, heat and battery
+      drain with the feature off and on (only on devices with supported
+      drivers and hardware).
+- [ ] **Fallback check:** On older phones or phones with weak Vulkan support,
+      confirm the screen renders and Android boots without a black screen or
+      crash. Record the result for that exact device; do not mark `PASS`
+      before you test it.
+
+### Extra repo stress checks
+
+- [ ] **Low storage:** Fill phone storage to under 500 MB free, then run
+      `bash tools/device-check.sh`. It should print a `WARN` with a `next:`
+      step.
+- [ ] **Reboot after install:** Reboot the phone. The worker and boot hook must
+      not break Android startup.
+- [ ] **Uninstall and restore:** Run `bash uninstall.sh`, reboot, and confirm
+      the phone is normal. Restore your backup with `docs/PHONE-ONLY.md`.
+
 ## Test report template
 
 Copy this table into an issue or a file under `reports/` for each phone:
