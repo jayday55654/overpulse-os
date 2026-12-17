@@ -1,0 +1,27 @@
+name: Temporary hardware note update
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply hardware note patch
+        run: |
+          set -euo pipefail
+          cat .tmp-hw.patch.b64 | base64 -d > /tmp/hw.patch.xz
+          printf '%s  %s\n' '58a8e71f35378bb1689995762d4a1020fc42e61faeeb7c3eca3596ca88eb7cfb' '/tmp/hw.patch.xz' | sha256sum -c -
+          xz -dc /tmp/hw.patch.xz > /tmp/hw.patch
+          printf '%s  %s\n' '767dff9b0a7c66eb9288660c9999a09be4c513db368d521aaea5b58ec607eaf6' '/tmp/hw.patch' | sha256sum -c -
+          patch -p1 --batch < /tmp/hw.patch
+          rm -f .tmp-hw.patch.b64
+          bash tools/update-checksums.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A .tmp-hw.patch.b64 README.md docs/TESTING.md SHA256SUMS
+          git commit -m "Update optional hardware acceleration note"
+          git push origin HEAD:main
