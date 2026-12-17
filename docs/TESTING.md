@@ -156,19 +156,23 @@ Run these manual checks without changing the core scripts. Record `PASS`,
 `WARN` or `FAIL` with your exact device model and Android version. Do not
 count a VM app run as a real-phone flash test.
 
-### Hardware acceleration notes
+### Optional Hardware Acceleration (NPU / Phone APU / AMD APU / TPU)
 
-NPU-assisted upscaling or frame generation is optional and depends on the
-hardware, vendor driver and app. It is not a GPU replacement and is not
-guaranteed on every phone or PC. NPUs do not replace a GPU for raw 3D
-rendering. A phone APU is an AI unit; an AMD APU is a CPU and GPU on one chip.
-PC and Linux/Proton gaming relies on keeping Vulkan, Mesa, Proton and shader
-pre-caching up to date. TPUs are primarily cloud and edge AI hardware, not
-standard phone or desktop gaming chips. Graphics tier profiles exist for older
-and newer phones, but real-hardware testing is still needed. Apps may not
-access the NPU on all Android versions, and long AI tasks can add heat and
-drain battery. Overpulse OS has no built-in upscaling or frame-generation
-switch now.
+- **Not a feature yet:** Overpulse OS does not include NPU-assisted upscaling
+  or frame generation now. Some apps and device runners may offer these
+  features where the chipset, vendor driver, and app support them, but they
+  are not guaranteed on every phone or PC.
+- **Not a GPU replacement:** NPUs do not replace a GPU for raw 3D rendering.
+  Gains depend on the chipset, driver, game, latency and power draw.
+- **Phone APU vs AMD APU:** A phone APU is an AI unit. An AMD APU is a CPU and
+  GPU on one chip. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa,
+  Proton and shader pre-caching up to date.
+- **TPUs:** Tensor Processing Units (TPUs) are mostly cloud and edge AI
+  hardware. They are not a standard gaming accelerator on phones or PCs.
+- **Limits:** Apps may not access the NPU on all Android versions. Long AI
+  tasks can add heat and drain battery.
+- **Testing status:** Graphics tier profiles exist for older and newer
+  phones, but real-hardware testing is still needed.
 
 ### Network drop and recovery
 

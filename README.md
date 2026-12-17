@@ -108,17 +108,16 @@ sources.
 
 Termux user-space mode is the recommended phone-only path.
 
-## Optional hardware acceleration (NPU / APU / TPU)
+## Optional Hardware Acceleration (NPU / Phone APU / AMD APU / TPU)
 
-- **Optional and driver-dependent:** Overpulse OS does not include built-in
-  NPU-assisted upscaling or frame generation now. Some apps and device runners
-  may offer these optional features where the chipset, vendor driver and app
-  support them. They are not a GPU replacement and are not guaranteed on every
-  phone or PC.
+- **Not a feature yet:** Overpulse OS does not include NPU-assisted upscaling
+  or frame generation now. Some apps and device runners may offer these
+  features where the chipset, vendor driver, and app support them, but they
+  are not guaranteed on every phone or PC.
 - **Not a GPU replacement:** NPUs do not replace a GPU for raw 3D rendering.
   Gains depend on the chipset, driver, game, latency and power draw. Test each
   device before you rely on them.
-- **APU and PC gaming:** A phone APU is an AI unit. An AMD APU is a CPU and
+- **Phone APU vs AMD APU:** A phone APU is an AI unit. An AMD APU is a CPU and
   GPU on one chip. PC and Linux/Proton gaming relies on keeping Vulkan, Mesa,
   Proton and shader pre-caching up to date.
 - **TPUs:** Tensor Processing Units (TPUs) are mostly cloud and edge AI
