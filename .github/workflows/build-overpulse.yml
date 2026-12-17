@@ -59,6 +59,25 @@ jobs:
             | base64 -d > "$RUNNER_TEMP/avbtool.py"
           test -s "$RUNNER_TEMP/avbtool.py"
 
+      - name: Set up JDK 17 for image build
+        if: ${{ inputs.base_img_url != '' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK build tools for image build
+        if: ${{ inputs.base_img_url != '' }}
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Build Overpulse Launcher APK
+        if: ${{ inputs.base_img_url != '' }}
+        run: |
+          set -euo pipefail
+          bash tools/build-launcher-apk.sh --out "$RUNNER_TEMP/OverpulseLauncher.apk"
+
       - name: Build v2.5 ARM64 Android image set
         if: ${{ inputs.base_img_url != '' }}
         env:
@@ -71,8 +90,9 @@ jobs:
             *) echo "base_img_url must start with https://" >&2; exit 1 ;;
           esac
           curl -fSL "$BASE_IMG_URL" -o base-system.img
-          bash tools/make-android-image.sh --xz --zip \
-            --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
+          bash tools/make-overpulse-gsi.sh \
+            --launcher-apk "$RUNNER_TEMP/OverpulseLauncher.apk" \
+            --xz --zip --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
           ls -lh dist
 
       - name: Create and verify release SHA256SUMS
