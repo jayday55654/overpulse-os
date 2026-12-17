@@ -1,0 +1,35 @@
+name: Assemble image tooling files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check and assemble bundle
+        run: |
+          set -euo pipefail
+          ls -la .parts
+          cat .parts/bundle.xz.b64.00 .parts/bundle.xz.b64.01 .parts/bundle.xz.b64.02 \
+              .parts/bundle.xz.b64.03 .parts/bundle.xz.b64.04 .parts/bundle.xz.b64.05 \
+              > /tmp/opbundle.tar.xz
+          echo "size: $(wc -c < /tmp/opbundle.tar.xz)"
+          echo "331b218eeff0f303942981b914c42829a65903670b77d4f8f39966668b28a55c  /tmp/opbundle.tar.xz" | sha256sum -c -
+          xz -t /tmp/opbundle.tar.xz
+          tar -tJf /tmp/opbundle.tar.xz | head -40
+          tar -xJf /tmp/opbundle.tar.xz -C .
+          rm -rf .parts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Add Android image builder, AOSP product tree, flashing and test docs"
+          git push origin HEAD:main
