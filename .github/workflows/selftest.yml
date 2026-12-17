@@ -14,6 +14,7 @@ jobs:
           bash -n overpulse-autocheck.sh
           bash -n overpulse-startup.sh
           bash -n boot-hook.sh
+          bash -n setup.sh
           bash -n install.sh
           bash -n uninstall.sh
           sh -n boot-hook.sh

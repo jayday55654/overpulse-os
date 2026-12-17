@@ -17,7 +17,9 @@ die() { printf 'start: %s\n' "$*" >&2; exit 1; }
 [ -f "$SRC" ] || die "bgworker.sh not found next to start.sh ($HERE)"
 [ "$(id -u)" = 0 ] && say "note: running as root is never needed; files go to $HOME"
 mkdir -p "$WORKER_DIR" || die "cannot create $WORKER_DIR"
-cp "$SRC" "$DEST" || die "cannot copy bgworker.sh to $DEST"
+if [ "$SRC" != "$DEST" ]; then
+  cp "$SRC" "$DEST" || die "cannot copy bgworker.sh to $DEST"
+fi
 chmod 755 "$DEST" || die "cannot make $DEST executable"
 
 if ! command -v tmux >/dev/null 2>&1; then
