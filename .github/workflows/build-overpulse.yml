@@ -1,0 +1,97 @@
+name: Build Overpulse OS v2.5
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      base_img_url:
+        description: "Optional direct HTTPS URL to a base ARM64 .img or .img.xz (GSI or Linux rootfs). Leave empty to build only the .tar.gz archive."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Overpulse OS repo
+        uses: actions/checkout@v4
+
+      - name: Check file checksums
+        run: sha256sum -c SHA256SUMS
+
+      - name: Build v2.5 user-space .tar.gz archive
+        run: |
+          set -euo pipefail
+          rm -rf build dist
+          mkdir -p build/overpulse-os-2.5 dist
+          for f in README.md PROBLEMS-AND-FIXES.md SHA256SUMS \
+                   setup.sh install.sh uninstall.sh \
+                   aicore-android.sh aicore-pc.sh \
+                   bgworker.sh start.sh overpulse-autocheck.sh \
+                   overpulse-startup.sh boot-hook.sh; do
+            [ -f "$f" ] || { echo "missing file: $f" >&2; exit 1; }
+            cp -p "$f" "build/overpulse-os-2.5/$f"
+          done
+          chmod 755 build/overpulse-os-2.5/*.sh
+          tar -czf dist/overpulse-os-2.5-user-space.tar.gz -C build overpulse-os-2.5
+          tar -tzf dist/overpulse-os-2.5-user-space.tar.gz >/dev/null
+          echo "Built dist/overpulse-os-2.5-user-space.tar.gz"
+          ls -lh dist/overpulse-os-2.5-user-space.tar.gz
+
+      - name: Install image tools
+        if: ${{ inputs.base_img_url != '' }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xz-utils curl e2fsprogs util-linux file
+
+      - name: Build v2.5 ARM64 .img.xz from base image
+        if: ${{ inputs.base_img_url != '' }}
+        env:
+          BASE_IMG_URL: ${{ inputs.base_img_url }}
+        run: |
+          set -euo pipefail
+          case "$BASE_IMG_URL" in
+            https://*) ;;
+            *) echo "base_img_url must start with https://" >&2; exit 1 ;;
+          esac
+          curl -fSL "$BASE_IMG_URL" -o base_input
+          if file base_input | grep -qi "XZ compressed"; then
+            xz -dc base_input > base.img
+          else
+            mv base_input base.img
+          fi
+          file base.img
+          # Raw ext4 images are edited offline with debugfs.
+          # Disk images with partitions are mapped with sudo + losetup.
+          sudo bash tools/inject-image.sh base.img
+          xz -T0 -6 -c base.img > dist/overpulse-os-2.5-arm64.img.xz
+          xz -t dist/overpulse-os-2.5-arm64.img.xz
+          echo "Built dist/overpulse-os-2.5-arm64.img.xz"
+          ls -lh dist/overpulse-os-2.5-arm64.img.xz
+
+      - name: Create and verify release SHA256SUMS
+        run: |
+          set -euo pipefail
+          (
+            cd dist
+            sha256sum overpulse-os-2.5-user-space.tar.gz > SHA256SUMS
+            if [ -f overpulse-os-2.5-arm64.img.xz ]; then
+              sha256sum overpulse-os-2.5-arm64.img.xz >> SHA256SUMS
+            fi
+            sha256sum -c SHA256SUMS
+          )
+          cat dist/SHA256SUMS
+
+      - name: Upload v2.5 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: overpulse-os-2.5-artifacts
+          path: dist/*
+          if-no-files-found: error
