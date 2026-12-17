@@ -150,11 +150,11 @@ Phone-only mode does not flash the phone and does not need a PC or root.
    or newer for normal use; Mali, Xclipse and PowerVR are experimental; Adreno
    710 is not supported. Do not count a VM app run as a real-phone flash test.
 
-## Resilience, stress and hardware checks
+## Resilience, Stress & Hardware Checks
 
-Run these manual checks without changing the core scripts. Record `PASS`,
-`WARN` or `FAIL` with your exact device model and Android version. Do not
-count a VM app run as a real-phone flash test.
+Run these manual checks without changing core scripts. Record `PASS`, `WARN`,
+or `FAIL` along with the **exact device model, Android version, and app/runner
+tested** (a VM app result is not a real-phone flash result).
 
 ### Optional Hardware Acceleration (NPU / Phone APU / AMD APU / TPU)
 
@@ -174,28 +174,22 @@ count a VM app run as a real-phone flash test.
 - **Testing status:** Graphics tier profiles exist for older and newer
   phones, but real-hardware testing is still needed.
 
-### Network drop and recovery
+### Network Drop & Recovery (Hub UI on `127.0.0.1`)
 
-- [ ] **Offline start:** Launch the environment or app with Wi-Fi and mobile
-      data off. Verify it shows a clear offline message instead of hanging or
-      crashing. For Overpulse OS, open the Hub UI (usually
-      `http://127.0.0.1:8765`) and load `/api/status`; it should show a clear
-      offline message or work locally.
-- [ ] **Mid-session drop:** Start streaming or loading network content, then
-      toggle Wi-Fi off. Confirm buffered playback continues (where supported)
-      and status updates cleanly to offline. Overpulse OS has no built-in
-      streaming buffer; label any third-party streaming app test as an app
-      test. Also test an optional cloud AI request or model download: it should
-      show a clear error and offer a retry.
-- [ ] **Reconnect:** Toggle Wi-Fi back on. Verify the app reconnects without a
-      full restart or lost state. The Hub UI, worker and any download should
-      recover without a reinstall.
+- [ ] **Offline start:** Turn Wi-Fi and mobile data off, then open the Hub UI
+      on `127.0.0.1`. Local pages and `/api/status` should still load.
+- [ ] **Mid-session drop:** Turn Wi-Fi off during a cloud AI request or a model
+      download. Confirm it shows a clear error and can retry. *(If testing a
+      third-party streaming app inside AndVM or DroidDeck, record it as an app
+      test, not an Overpulse OS test.)*
+- [ ] **Reconnect:** Turn Wi-Fi back on. Confirm the Hub UI, worker, and any
+      interrupted download recover without a full reinstall.
 
-### UI stress and edge cases
+### Hub UI Stress & Real Inputs
 
-- [ ] **Rapid switching:** Open and close menus, drawers or panels repeatedly
-      at speed (Hub UI tabs, log panel, AI panel, wallpaper drawer). Confirm no
-      freezes, crashes or stuck overlays.
+- [ ] **Rapid switching:** Switch Hub UI tabs rapidly, open and close the log
+      panel and AI panel, and open and close the wallpaper drawer. Confirm no
+      freezes, crashes, or stuck overlays.
 - [ ] **Invalid inputs:** Test empty fields, unexpected characters, and
       edge-case math or values (e.g., divide by zero) in bundled utilities;
       confirm clean error messages instead of crashes. For CLI tools also test
