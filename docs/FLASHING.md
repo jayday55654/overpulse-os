@@ -3,6 +3,12 @@
 This document covers bootloader unlock, fastboot flashing, and restore steps
 for the Overpulse OS Android image set.
 
+> **Phone-only setup (no PC):** if you want to use Overpulse OS on the phone
+> with no computer, do not flash. Follow [PHONE-ONLY.md](PHONE-ONLY.md). The
+> steps on this page need a PC with `adb` and `fastboot` and an unlocked
+> bootloader. Termux user-space mode and VM apps leave your main Android
+> system untouched (no root, no unlock, no data wipe).
+
 > **Read this first.** Flashing replaces your Android `system` partition and
 > erases user data. A wrong image or a wrong command can make the phone refuse
 > to boot. Use a phone you can restore, keep a full stock firmware package for
@@ -39,29 +45,41 @@ same flashing steps.
   with Android 9 (API 28) or newer. Older phones may boot, or may not. Use the
   user-space Termux mode on locked or non-Treble phones.
 - Bootloader unlocked. Many carrier-locked phones cannot be unlocked.
-- PC with Android platform-tools (`adb` and `fastboot`).
+- PC with Android platform-tools (`adb` and `fastboot`). Not needed for
+  phone-only user-space mode; see [PHONE-ONLY.md](PHONE-ONLY.md).
 - The full stock firmware package for your exact model (to restore).
 - Phone charged above 50 %, USB cable that supports data.
 - The image is `arm64` only. Do not flash it on a 32-bit phone.
 
 ## Step 1: Check the phone before flashing
 
-1. On the phone: open **Settings > About phone**, tap **Build number** 7 times
-   to enable Developer options.
-2. Open **Developer options** and turn on **USB debugging** and, if shown,
-   **OEM unlocking**.
-3. Connect the phone to the PC, accept the USB debugging prompt.
-4. Run the check script on the PC:
+You can run the check on the phone itself, with no root, no USB cable and no
+PC. Do this first:
+
+1. Install Termux on the phone (see [PHONE-ONLY.md](PHONE-ONLY.md), Step 1).
+2. Put the repo or the fastboot bundle on the phone and open Termux in that
+   folder.
+3. Run:
+
+   ```bash
+   bash tools/device-check.sh --out device-report.txt
+   ```
+
+It prints only the model, Android version, API level, ABI, Treble state, A/B
+slot, dynamic partition state, bootloader lock state, RAM and free space, and
+marks `PASS`, `WARN` or `FAIL` with a `next:` line. Fix `FAIL` lines before you
+go on. If the bootloader is locked, read the next step, or use the Termux mode
+(see the end of this file).
+
+For flashing, also turn on **Developer options** on the phone: open
+**Settings > About phone**, tap **Build number** 7 times, then open
+**Developer options** and turn on **USB debugging** and, if shown,
+**OEM unlocking**. Connect the phone to the PC and accept the USB debugging
+prompt. You can re-run the check from the PC over adb:
 
 ```bash
-bash tools/device-check.sh --out device-report.txt
+bash tools/device-check.sh --adb --out device-report.txt
 ```
-
-It prints the model, Android version, API level, ABI, Treble state, A/B slot,
-dynamic partition state, bootloader lock state, RAM and free space, and marks
-`PASS`, `WARN` or `FAIL`. Fix `FAIL` lines before you go on. If the bootloader
-is locked, read the next step, or use the Termux mode (see the end of this
-file).
 
 ## Step 2: Unlock the bootloader
 
@@ -98,7 +116,7 @@ Maker notes:
   most models. Use Termux mode.
 - **Carrier-locked phones:** unlock may be blocked. Use Termux mode.
 - Re-run `fastboot reboot bootloader` and check `ro.boot.flash.locked` is `0`
-  after unlock (or `bash tools/device-check.sh` again).
+  after unlock (or `bash tools/device-check.sh --adb` again).
 
 On phones with a **dynamic partition** layout (Android 10 or newer, `super`
 partition in `device-check.sh` output), the `system` partition is a logical
@@ -166,11 +184,19 @@ fastboot reboot
 ### First boot
 
 - The first boot can take 5 to 15 minutes. Do not interrupt it.
-- Connect the USB cable and check progress on the PC:
+- Check progress on the phone in Termux (no PC needed):
+
+```bash
+bash tools/verify-device.sh --out verify-report.txt
+```
+
+  On Android 10 and newer, Termux may not read some boot logs. If a log check
+  fails on the phone, connect the USB cable and run the same check from the
+  PC:
 
 ```bash
 adb devices
-bash tools/verify-device.sh --out verify-report.txt
+bash tools/verify-device.sh --adb --out verify-report.txt
 ```
 
 `verify-device.sh` checks that Android booted, the init rc and files exist,
@@ -231,6 +257,20 @@ tree or report it in an issue. Do not disable SELinux on a daily phone.
 ## Option C: no flashing, user-space mode (Termux)
 
 If the bootloader is locked, the phone is 32-bit, or you do not want to change
-the system partition, install Termux and the Termux:Boot app, then copy this
-repo to the phone and run `bash install.sh` (or `bash setup.sh`). This runs in
-`$HOME` with no root and no flashing. The system image is optional.
+the system partition, use the phone-only guide: [PHONE-ONLY.md](PHONE-ONLY.md).
+In short: install Termux and the Termux:Boot app, copy this repo to the phone,
+run `bash tools/device-check.sh`, then `bash install.sh` (or `bash setup.sh`).
+This runs in `$HOME` with no PC, no root and no flashing. The system image is
+optional. The same guide covers backup, safe exit and recovery.
+
+### VM apps (not tested)
+
+VM apps do not flash your phone. Install them only from official sources.
+
+- **AndVM** runs supported Android GSI images as a virtual machine on a
+  phone. It is **not tested** with Overpulse OS. It does not unlock the
+  bootloader or change your main Android system.
+- **DroidDeck** is **not** an Android virtual machine and cannot boot Android
+  system images. It runs a Linux desktop and Steam/Proton games on Android.
+  GPU limits: Adreno 730 or newer for normal use; Mali, Xclipse and PowerVR
+  are experimental; Adreno 710 is not supported.

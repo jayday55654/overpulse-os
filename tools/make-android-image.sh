@@ -211,6 +211,7 @@ if [ "$MAKE_BUNDLE" = 1 ]; then
   done
   [ -f "$REPO/docs/FLASHING.md" ] && cp "$REPO/docs/FLASHING.md" "$B/FLASHING.md"
   [ -f "$REPO/docs/TESTING.md" ] && cp "$REPO/docs/TESTING.md" "$B/TESTING.md"
+  [ -f "$REPO/docs/PHONE-ONLY.md" ] && cp "$REPO/docs/PHONE-ONLY.md" "$B/PHONE-ONLY.md"
   (
     cd "$B"
     find . -type f ! -name SHA256SUMS | sed 's#^\./##' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS

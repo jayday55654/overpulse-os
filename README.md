@@ -13,6 +13,15 @@ Overpulse OS is an AI core gaming OS for Android phones. It runs in three ways:
    `tools/build-aosp.sh` compile the system image from AOSP source. See
    [docs/AOSP-BUILD.md](docs/AOSP-BUILD.md).
 
+**Phone-only setup:** you can do everything on the phone with Termux. No PC,
+no USB cable and no root. See [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md) for the
+steps, backup and recovery.
+
+> **Data wipe safety:** Flashing a phone from a host PC needs an unlocked
+> bootloader and erases all data. Back up your files first. Termux user-space
+> mode and VM apps leave your main Android system untouched (no root, no
+> unlock, no data wipe).
+
 Real-phone test steps and the report template are in
 [docs/TESTING.md](docs/TESTING.md).
 
@@ -39,19 +48,54 @@ Real-phone test steps and the report template are in
   `overpulse-tier-early.sh` (early-boot adaptive profile by Android SDK and
   RAM) choose safe or Vulkan rendering for old and new phones.
 
-## Quick start on Android (Termux, user-space)
+## Quick start with only your phone (Termux, user-space)
 
-```bash
-# From the repo folder on the phone:
-bash install.sh
-# or install the full one-shot bundle (Hub UI, launcher, router):
-bash overpulse-all-in.sh
+1. Back up your phone and install Termux from F-Droid or GitHub. Full steps,
+   Android limits, backup and recovery are in
+   [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md).
+2. In Termux, from the repo folder, check the phone (no root, no PC):
 
-export PATH="$HOME/bin:$PATH"
-overpulse hal-detect
-overpulse sys-guard
-overpulse hud
-```
+   ```bash
+   bash tools/device-check.sh --out ~/device-report.txt
+   ```
+
+   Fix every `FAIL` line before you go on.
+3. Install Overpulse OS:
+
+   ```bash
+   bash install.sh
+   # or the full one-shot bundle (Hub UI, launcher, router):
+   bash overpulse-all-in.sh
+   ```
+4. Run it:
+
+   ```bash
+   export PATH="$HOME/bin:$PATH"
+   overpulse hal-detect
+   overpulse sys-guard
+   overpulse hud
+   overpulse hub-ui show
+   ```
+
+This mode does not change the Android system partition. To stop it, follow
+"Safe exit" in [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md). To remove it, run
+`bash uninstall.sh`.
+
+## Optional VM apps (not tested)
+
+These apps are not part of Overpulse OS. Install them only from official
+sources.
+
+- **AndVM** ([andvm.cn/en](https://andvm.cn/en)) runs supported Android GSI
+  images as a virtual machine on a phone. It is **not tested** with Overpulse
+  OS. Virtual machine apps need a lot of RAM and free storage.
+- **DroidDeck** ([droid-deck.dev](https://droid-deck.dev/)) is **not** an
+  Android virtual machine and cannot boot Android system images. It runs a
+  Linux desktop and Steam/Proton games on Android. GPU limits: Adreno 730 or
+  newer for normal use; Mali, Xclipse and PowerVR are experimental; Adreno 710
+  is not supported.
+
+Termux user-space mode is the recommended phone-only path.
 
 ## Flashable image and AOSP build
 
@@ -69,8 +113,13 @@ overpulse hud
 - `.github/workflows/build-aosp.yml` is a manual workflow for a self-hosted
   runner with enough disk for AOSP. Locally, use `bash tools/build-aosp.sh`
   (Android 14 default, about 250 GB free disk, JDK 17).
-- Before flashing run `bash tools/device-check.sh`; after the first boot run
-  `bash tools/verify-device.sh`. Both work over adb on old and new phones.
+- Run the phone check directly on the phone: `bash tools/device-check.sh`.
+  After the first boot run `bash tools/verify-device.sh`. Both run without
+  root or a PC. For PC-based flashing, add `--adb` to either script.
+
+Flashing is not a phone-only step. It needs a PC with `fastboot`, an unlocked
+bootloader and a USB cable. For no-PC setup use
+[docs/PHONE-ONLY.md](docs/PHONE-ONLY.md).
 
 Flashing replaces the `system` partition and can erase user data. Keep the
 stock firmware for your exact phone model before you flash. The boot and
@@ -89,8 +138,9 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `tools/make-android-image.sh` | Build the flashable Android image set |
 | `tools/build-aosp.sh`, `device/overpulse/arm64/` | AOSP source build |
 | `tools/inject-image.sh` | Inject scripts into an ext4 image |
-| `tools/device-check.sh`, `tools/verify-device.sh` | Real-phone checks over adb |
-| `docs/FLASHING.md` | Bootloader unlock, flashing, restore steps |
+| `tools/device-check.sh`, `tools/verify-device.sh` | Phone checks: run on the phone, or with `--adb` from a PC |
+| `docs/PHONE-ONLY.md` | Use Overpulse OS with only a phone: Termux, backup, safe exit, recovery |
+| `docs/FLASHING.md` | Bootloader unlock, flashing, restore steps (needs a PC) |
 | `docs/AOSP-BUILD.md` | Source build requirements and steps |
 | `docs/TESTING.md` | Old/new phone test matrix and report template |
 | `PROBLEMS-AND-FIXES.md` | Known issues and fixes |

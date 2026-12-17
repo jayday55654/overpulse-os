@@ -8,6 +8,11 @@ Run the tests on at least one **older** phone and one **newer** phone when
 possible. Record real results only. If a phone fails, write the failure and
 the logs in the report.
 
+> **Data wipe safety:** Flashing a phone from a host PC needs an unlocked
+> bootloader and erases all data. Back up your files first. Termux user-space
+> mode and VM apps leave your main Android system untouched (no root, no
+> unlock, no data wipe).
+
 ## Test matrix
 
 | Class | Example stock Android | Partition layout | How to flash | What to watch |
@@ -24,38 +29,56 @@ steps with the `-aosp-arm64-*` files.
 
 ## Tools used in the tests
 
-- `adb` and `fastboot` (Android SDK Platform-Tools) on a PC.
-- `tools/device-check.sh`: runs on the PC, reads phone facts over adb before
-  flashing. Fails on a non-arm64 CPU or API below 26; warns on a locked
-  bootloader, missing Treble, or low RAM/storage.
-- `tools/verify-device.sh`: runs on the PC after the phone boots. Checks
-  `sys.boot_completed`, init rc, boot hook, hub UI files, `init.svc.overpulse`,
-  boot log "boot hook finished", worker heartbeat in `bgworker.log`, graphics
-  tier properties and SELinux denials.
-- `tools/make-android-image.sh --zip`: bundle also contains both scripts and
-  this page, so the phone test can be done from the unzipped bundle.
+- `adb` and `fastboot` (Android SDK Platform-Tools) on a PC, for flashing only.
+- `tools/device-check.sh`: runs on the phone itself in Termux by default (no
+  root, no PC). It prints `PASS`, `WARN` or `FAIL` with a `next:` line. Fails
+  on a non-arm64 CPU or API below 26; warns on low RAM/storage, missing phone
+  tools, or a locked bootloader. Add `--adb` to run it from a PC over adb
+  before flashing.
+- `tools/verify-device.sh`: runs on the phone by default, or with `--adb` from
+  a PC. Checks `sys.boot_completed`, init rc, boot hook, hub UI files,
+  `init.svc.overpulse`, boot log "boot hook finished", worker heartbeat in
+  `bgworker.log`, graphics tier properties and SELinux denials. On a
+  phone-only phone it reports the user-space install files instead.
+- `tools/make-android-image.sh --zip`: bundle also contains both scripts,
+  this page, `FLASHING.md` and `PHONE-ONLY.md`, so the phone test can be done
+  from the unzipped bundle.
 - `tools/test-make-android-image.sh`: CI test for the image builder on tiny
   ext4 images (raw, sparse, xz, non-Android reject, `--no-inject`).
 
 ## Test steps for each phone
 
-1. **Before the flash** - on stock Android, with USB debugging on:
+1. **Before the flash** - on stock Android. Run on the phone in Termux (no
+   PC needed):
 
    ```bash
    bash tools/device-check.sh --out reports/<model>-before.txt
+   ```
+
+   Or run from a PC over adb (enable USB debugging first):
+
+   ```bash
+   bash tools/device-check.sh --adb --out reports/<model>-before.txt
    ```
 
    Keep the report. Note the model, build ID, Android version, API level, slot,
    dynamic partitions and bootloader lock state.
 
 2. **Flash** - follow `docs/FLASHING.md` for the phone's partition layout.
-   Keep the full stock firmware ready.
+   Keep the full stock firmware ready. Flashing needs an unlocked bootloader
+   and erases all data.
 
 3. **First boot** - wait up to 15 minutes. Do not interrupt the first boot.
-   Connect USB and run:
+   Run on the phone in Termux:
 
    ```bash
    bash tools/verify-device.sh --out reports/<model>-after.txt
+   ```
+
+   Or run from a PC over adb:
+
+   ```bash
+   bash tools/verify-device.sh --adb --out reports/<model>-after.txt
    ```
 
    All checks should print `PASS`. Save any `FAIL` or `WARN` lines.
@@ -89,6 +112,35 @@ steps with the `-aosp-arm64-*` files.
    (run `adb root` first if the image is userdebug).
 
 6. **Restore stock Android** after the test, so the phone is usable again.
+
+## Phone-only (user-space) and VM app checks
+
+Phone-only mode does not flash the phone and does not need a PC or root.
+
+1. On stock Android, in Termux in the repo folder, run:
+
+   ```bash
+   bash tools/device-check.sh --out reports/<model>-phone-before.txt
+   ```
+
+2. Back up your files (see `docs/PHONE-ONLY.md`, Step 0), then install:
+
+   ```bash
+   bash install.sh
+   bash overpulse-all-in.sh
+   ```
+
+3. Run `overpulse hal-detect`, `overpulse sys-guard` and `overpulse hub-ui show`.
+   Open the Hub UI address in the phone browser and check `GET /api/status`.
+4. Stop the worker and Hub UI, then run `bash uninstall.sh`. Reboot the phone
+   and check that Android still starts normally. See `docs/PHONE-ONLY.md` for
+   backup, safe exit and recovery steps.
+5. **VM apps:** AndVM runs supported Android GSI images as a virtual machine on
+   a phone. It is **not tested** with Overpulse OS. DroidDeck is **not** an
+   Android virtual machine and cannot boot Android system images; it runs a
+   Linux desktop and Steam/Proton games. GPU limits for DroidDeck: Adreno 730
+   or newer for normal use; Mali, Xclipse and PowerVR are experimental; Adreno
+   710 is not supported. Do not count a VM app run as a real-phone flash test.
 
 ## Test report template
 

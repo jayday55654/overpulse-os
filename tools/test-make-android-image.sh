@@ -81,7 +81,7 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
         for name in zf.namelist():
             out.write(name + "\n")
 PY
-for f in system.img vbmeta.img SHA256SUMS FLASHING.md TESTING.md tools/device-check.sh tools/verify-device.sh; do
+for f in system.img vbmeta.img SHA256SUMS FLASHING.md TESTING.md PHONE-ONLY.md tools/device-check.sh tools/verify-device.sh; do
   grep -qx "$f" "$TMP/zip.list" || fail "fastboot bundle missing $f"
 done
 mkdir -p "$TMP/bundle"
