@@ -1,0 +1,96 @@
+name: Build Standalone Overpulse OS (.img.xz)
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_img_url:
+        description: "Direct URL to a base ARM64 .img or .img.xz (GSI or Linux rootfs)"
+        required: true
+        type: string
+
+jobs:
+  build-img-xz:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Overpulse OS repo
+        uses: actions/checkout@v4
+
+      - name: Install image and compression tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xz-utils curl e2fsprogs util-linux
+
+      - name: Download and extract base ARM64 image
+        env:
+          BASE_IMG_URL: ${{ inputs.base_img_url }}
+        run: |
+          set -euo pipefail
+          case "$BASE_IMG_URL" in
+            https://*) ;;
+            *) echo "base_img_url must start with https://" >&2; exit 1 ;;
+          esac
+          curl -fSL "$BASE_IMG_URL" -o base_input
+          if file base_input | grep -qi "XZ compressed"; then
+            mv base_input base.img.xz
+            xz -d base.img.xz
+          else
+            mv base_input base.img
+          fi
+          file base.img
+
+      - name: Inject Overpulse OS scripts into partition
+        run: |
+          set -euo pipefail
+          mkdir -p /mnt/overpulse
+          # Attach the image and scan for partitions. A raw ext4 image has no
+          # partition table; a GPT/MBR image gets loop partitions like /dev/loop0p1.
+          LOOP="$(sudo losetup --find --show --partscan base.img)"
+          cleanup() {
+            sudo umount /mnt/overpulse 2>/dev/null || true
+            sudo losetup -d "$LOOP" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          sleep 1
+
+          ROOTDEV=""
+          for p in "${LOOP}"p*; do
+            [ -b "$p" ] || continue
+            if [ "$(sudo blkid -o value -s TYPE "$p" || true)" = "ext4" ]; then
+              ROOTDEV="$p"
+              break
+            fi
+          done
+          if [ -z "$ROOTDEV" ] && [ "$(sudo blkid -o value -s TYPE "$LOOP" || true)" = "ext4" ]; then
+            ROOTDEV="$LOOP"
+          fi
+          [ -n "$ROOTDEV" ] || { echo "no ext4 root partition found in base.img" >&2; exit 1; }
+
+          sudo mount -o rw "$ROOTDEV" /mnt/overpulse
+          sudo mkdir -p /mnt/overpulse/opt/overpulse-os
+          for f in aicore-android.sh aicore-pc.sh bgworker.sh start.sh overpulse-autocheck.sh overpulse-startup.sh install.sh uninstall.sh SHA256SUMS; do
+            [ -f "$f" ] || { echo "missing expected repo file: $f" >&2; exit 1; }
+            sudo cp -f "$f" /mnt/overpulse/opt/overpulse-os/
+            if [ "${f##*.}" = "sh" ]; then
+              sudo sed -i 's/\r$//' "/mnt/overpulse/opt/overpulse-os/$f"
+              sudo chmod +x "/mnt/overpulse/opt/overpulse-os/$f"
+            fi
+          done
+
+          sync
+          sudo umount /mnt/overpulse
+          sudo losetup -d "$LOOP"
+          trap - EXIT
+
+      - name: Compress final standalone .img.xz
+        run: |
+          set -euo pipefail
+          xz -T0 -6 -c base.img > overpulse-os-2.4.0-arm64.img.xz
+          xz -t overpulse-os-2.4.0-arm64.img.xz
+          ls -lh overpulse-os-2.4.0-arm64.img.xz
+
+      - name: Upload .img.xz artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: overpulse-os-2.4.0-arm64-img-xz
+          path: overpulse-os-2.4.0-arm64.img.xz
