@@ -1,0 +1,47 @@
+name: Build Overpulse OS from AOSP source
+
+on:
+  workflow_dispatch:
+    inputs:
+      aosp_tag:
+        description: "AOSP manifest tag or branch"
+        required: false
+        type: string
+        default: "android-14.0.0_r1"
+      variant:
+        description: "Build variant: userdebug or user"
+        required: false
+        type: choice
+        default: "userdebug"
+        options:
+          - userdebug
+          - user
+
+permissions:
+  contents: read
+
+jobs:
+  build-aosp:
+    # AOSP needs about 250-400 GB disk. GitHub-hosted runners are too small.
+    # Register a self-hosted Linux x64 runner with the label "aosp".
+    runs-on: [self-hosted, linux, x64, aosp]
+    timeout-minutes: 1440
+    steps:
+      - name: Checkout Overpulse OS repo
+        uses: actions/checkout@v4
+
+      - name: Build and pack AOSP system image
+        env:
+          AOSP_TAG: ${{ inputs.aosp_tag }}
+          AOSP_VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          bash tools/build-aosp.sh
+          ls -lh dist/aosp
+
+      - name: Upload AOSP image set
+        uses: actions/upload-artifact@v4
+        with:
+          name: overpulse-os-2.5-aosp-arm64
+          path: dist/aosp/*
+          if-no-files-found: error
