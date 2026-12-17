@@ -1,60 +1,51 @@
-name: Build Standalone Overpulse OS (.img.xz)
+name: Build Overpulse OS Android image set from a GSI
 
 on:
   workflow_dispatch:
     inputs:
       base_img_url:
-        description: "Direct URL to a base ARM64 .img or .img.xz (GSI or Linux rootfs)"
+        description: "Direct HTTPS URL to an ARM64 Android GSI/AOSP system image (.img or .img.xz)"
         required: true
         type: string
 
+permissions:
+  contents: read
+
 jobs:
-  build-img-xz:
+  build-image:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Overpulse OS repo
         uses: actions/checkout@v4
 
-      - name: Install image and compression tools
+      - name: Install Android image tools
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y xz-utils curl e2fsprogs util-linux file
+          sudo apt-get install -y xz-utils curl e2fsprogs util-linux file python3 android-sdk-libsparse-utils
+          curl -fsSL "https://android.googlesource.com/platform/external/avb/+/refs/tags/android-14.0.0_r1/avbtool.py?format=TEXT" \
+            | base64 -d > "$RUNNER_TEMP/avbtool.py"
+          test -s "$RUNNER_TEMP/avbtool.py"
 
-      - name: Download and extract base ARM64 image
+      - name: Download base Android system image and build flashable set
         env:
           BASE_IMG_URL: ${{ inputs.base_img_url }}
+          AVBTOOL: ${{ runner.temp }}/avbtool.py
         run: |
           set -euo pipefail
           case "$BASE_IMG_URL" in
             https://*) ;;
             *) echo "base_img_url must start with https://" >&2; exit 1 ;;
           esac
-          curl -fSL "$BASE_IMG_URL" -o base_input
-          if file base_input | grep -qi "XZ compressed"; then
-            mv base_input base.img.xz
-            xz -d base.img.xz
-          else
-            mv base_input base.img
-          fi
-          file base.img
+          mkdir -p dist
+          curl -fSL "$BASE_IMG_URL" -o base-system.img
+          bash tools/make-android-image.sh --xz --zip \
+            --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
+          ls -lh dist
 
-      - name: Inject Overpulse OS and enable boot startup
-        run: |
-          set -euo pipefail
-          # Raw ext4 images (for example GSI system.img) are edited offline with
-          # debugfs. Disk images with partitions are mapped with sudo + losetup.
-          sudo bash tools/inject-image.sh base.img
-
-      - name: Compress final standalone .img.xz
-        run: |
-          set -euo pipefail
-          xz -T0 -6 -c base.img > overpulse-os-2.4.0-arm64.img.xz
-          xz -t overpulse-os-2.4.0-arm64.img.xz
-          ls -lh overpulse-os-2.4.0-arm64.img.xz
-
-      - name: Upload .img.xz artifact
+      - name: Upload Android image set
         uses: actions/upload-artifact@v4
         with:
-          name: overpulse-os-2.4.0-arm64-img-xz
-          path: overpulse-os-2.4.0-arm64.img.xz
+          name: overpulse-os-2.5-arm64-image-set
+          path: dist/*
+          if-no-files-found: error
