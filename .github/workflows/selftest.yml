@@ -19,6 +19,7 @@ jobs:
           bash -n uninstall.sh
           bash -n overpulse-all-in.sh
           bash -n overpulse-auto-repair.sh
+          bash -n apply-overpulse-tier.sh
           bash -n bin/overpulse-hub-ui
           sh -n boot-hook.sh
           sh -n android-worker.sh
