@@ -195,24 +195,26 @@ overpulse_autocheck() {
     return 0
   fi
 
-  # Not installed yet: prompt once on startup
-  if [ ! -f "$state_flag" ]; then
+  # Not installed yet: prompt once, and only in an interactive terminal.
+  if [ ! -f "$state_flag" ] && [ -t 0 ]; then
     local reply=""
     printf "Background worker is not set up. Install guarded always-on mode now? [y/N]: "
-    read -r reply
-    if [[ "$reply" =~ ^[Yy]$ ]]; then
-      local here=""
-      here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-      if [ -f "$here/start.sh" ]; then
-        bash "$here/start.sh"
-      else
-        echo "start.sh not found next to overpulse-autocheck.sh."
-      fi
-      touch "$state_flag"
-    else
-      touch "$state_flag"
-      echo "Skipped. You can enable it later from the OS menu."
-    fi
+    read -r reply || reply=""
+    case "$reply" in
+      [Yy]*)
+        local here=""
+        here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+        if [ -f "$here/start.sh" ]; then
+          bash "$here/start.sh"
+        else
+          echo "start.sh not found next to overpulse-autocheck.sh."
+        fi
+        ;;
+      *)
+        echo "Skipped. You can enable it later from the OS menu."
+        ;;
+    esac
+    touch "$state_flag"
   fi
   return 0
 }
@@ -234,6 +236,8 @@ overpulse_autocheck
 __OP_STARTUP__
 
 for f in bgworker.sh start.sh overpulse-autocheck.sh overpulse-startup.sh; do
+  tr -d '\r' < "$OVERPULSE_DIR/$f" > "$OVERPULSE_DIR/$f.tmp" || die "cannot normalize line endings for $f"
+  mv "$OVERPULSE_DIR/$f.tmp" "$OVERPULSE_DIR/$f" || die "cannot replace $OVERPULSE_DIR/$f"
   chmod 755 "$OVERPULSE_DIR/$f" || die "cannot set +x on $OVERPULSE_DIR/$f"
   bash -n "$OVERPULSE_DIR/$f" || die "syntax check failed for $f"
 done
