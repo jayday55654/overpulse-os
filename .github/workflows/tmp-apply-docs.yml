@@ -1,0 +1,25 @@
+name: Temporary docs patch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply docs patch
+        run: |
+          set -euo pipefail
+          base64 -d .tmp-docs.patch.b64 > /tmp/docs.patch
+          printf '%s  %s\n' '1817b70b4a88c99c52ca5b6d24356cec137637bf49d03045dedd78c8f6bbb97c' '/tmp/docs.patch' | sha256sum -c -
+          git apply --verbose /tmp/docs.patch
+          rm -f .tmp-docs.patch.b64
+          bash tools/update-checksums.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A .tmp-docs.patch.b64 README.md docs/FLASHING.md docs/TESTING.md docs/AOSP-BUILD.md SHA256SUMS
+          git commit -m "Update safety, hardware, offline-first and manual checks docs"
+          git push origin HEAD:main
