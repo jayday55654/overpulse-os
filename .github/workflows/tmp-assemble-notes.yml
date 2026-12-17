@@ -13,7 +13,7 @@ jobs:
       - name: Assemble and push notes
         run: |
           set -euo pipefail
-          base64 -d .parts/notes.b64.* > /tmp/notes.tar.xz
+          cat .parts/notes.b64.* | base64 -d > /tmp/notes.tar.xz
           printf '%s  %s\n' '73e4b53a9d6564805eee6e9e070749ec0b10f85e63547bb0d03d0d5895b0fe13' '/tmp/notes.tar.xz' | sha256sum -c -
           tar -xJf /tmp/notes.tar.xz
           rm -rf .parts
