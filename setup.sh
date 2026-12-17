@@ -1,23 +1,29 @@
 #!/usr/bin/env bash
-# Overpulse OS — Safe, Error-Resilient User-Space Setup
+# Overpulse OS v2.5 — Readable, Error-Safe User-Space Runtime Setup
 # Runs strictly in $HOME / $PREFIX: no root, no sudo, no system partition changes.
-# Installs the guarded worker and startup scripts under ~/overpulse-worker,
-# registers the Termux:Boot hook, adds Termux:Widget shortcuts, and starts the
-# detached "bgworker" tmux session.
+# Installs the canonical worker and startup scripts in ~/overpulse-worker, adds the
+# user-space command router at ~/bin/overpulse, registers the Termux:Boot hook,
+# adds Termux:Widget shortcuts, prepares ~/.config/overpulse/deepseek.env (mode 600),
+# and starts the detached "bgworker" tmux session.
 set -Eeuo pipefail
 umask 022
 
-log() { printf '[setup] %s\n' "$*"; }
-die() { printf '[setup] ERROR: %s\n' "$*" >&2; exit 1; }
-on_err() { printf '[setup] ERROR: command failed at line %s: %s\n' "$LINENO" "$BASH_COMMAND" >&2; }
+log() { printf '[overpulse] %s\n' "$*"; }
+fail() { printf '[overpulse] ERROR: %s\n' "$*" >&2; exit 1; }
+on_err() { printf '[overpulse] ERROR: command failed at line %s: %s\n' "$LINENO" "$BASH_COMMAND" >&2; }
 trap on_err ERR
 
-[ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set or does not exist"
-[ "$(id -u)" = 0 ] && log "note: running as root is not needed; files go to $HOME"
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || fail "HOME is missing or not a directory"
 
+# Canonical user-space paths. Do not override these: the boot hook, shortcuts,
+# command router, and guard files use the same fixed paths.
 OVERPULSE_DIR="$HOME/overpulse-worker"
+BIN_DIR="$HOME/bin"
 STATE_DIR="$HOME/.local/state/overpulse"
 AICORE_DIR="$HOME/.local/state/aicore"
+AI_DATA_DIR="$HOME/.local/share/aicore"
+CONFIG_DIR="$HOME/.config/overpulse"
+ENV_FILE="$CONFIG_DIR/deepseek.env"
 BOOT_DIR="$HOME/.termux/boot"
 SHORTCUT_DIR="$HOME/.shortcuts"
 LOG_FILE="$HOME/bgworker.log"
@@ -28,25 +34,40 @@ if [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ] || [ -d "$HOME/.
   IS_TERMUX=1
 fi
 
-mkdir -p "$OVERPULSE_DIR" "$STATE_DIR" "$AICORE_DIR" || die "cannot create user-space folders under $HOME"
-if [ "$IS_TERMUX" = 1 ]; then
-  mkdir -p "$BOOT_DIR" "$SHORTCUT_DIR" || die "cannot create Termux user-space folders under $HOME"
-fi
+ensure_dirs() {
+  mkdir -p "$OVERPULSE_DIR" "$HOME/overpulse-check" "$BIN_DIR" "$STATE_DIR" \
+    "$AICORE_DIR" "$AI_DATA_DIR" "$CONFIG_DIR" \
+    || fail "cannot create user-space folders under $HOME"
+  if [ "$IS_TERMUX" = 1 ]; then
+    mkdir -p "$BOOT_DIR" "$SHORTCUT_DIR" || fail "cannot create Termux user-space folders under $HOME"
+  fi
+}
 
-# Install tmux without root. On Termux, pkg writes only inside $PREFIX.
-if ! command -v tmux >/dev/null 2>&1; then
+ensure_tmux() {
+  command -v bash >/dev/null 2>&1 || fail "bash is required"
+  if command -v tmux >/dev/null 2>&1; then
+    return 0
+  fi
   if command -v pkg >/dev/null 2>&1; then
     log "installing tmux with pkg"
-    pkg install -y tmux || die "pkg could not install tmux"
+    pkg install -y tmux || fail "pkg could not install tmux"
   else
-    die "tmux is not installed. Install tmux, then run this setup again."
+    fail "tmux is not installed. Install tmux, then run this setup again."
   fi
-fi
-command -v bash >/dev/null 2>&1 || die "bash is required"
-command -v tmux >/dev/null 2>&1 || die "tmux is still not available"
+  command -v tmux >/dev/null 2>&1 || fail "tmux is still not available"
+}
 
-# Guarded background worker: canonical paths and guard files:
-#   $HOME/overpulse-check/overpulse.lock and ~/.local/state/aicore/active_workload
+ensure_credentials() {
+  if [ ! -f "$ENV_FILE" ]; then
+    ( umask 077; printf '# Overpulse local credentials. Keep this file private (mode 600).\n# DEEPSEEK_API_KEY=\n' > "$ENV_FILE" ) \
+      || fail "cannot create $ENV_FILE"
+  fi
+  chmod 600 "$ENV_FILE" || fail "cannot set mode 600 on $ENV_FILE"
+}
+
+write_bgworker() {
+  # Guarded background worker: canonical paths and guard files:
+  #   $HOME/overpulse-check/overpulse.lock and ~/.local/state/aicore/active_workload
 cat > "$OVERPULSE_DIR/bgworker.sh" <<'__OP_BGWORKER__'
 #!/usr/bin/env bash
 # Termux Always-On Background Worker for Overpulse OS / AICore (v2.4.0-android)
@@ -112,7 +133,9 @@ else
   echo "Started detached tmux session '$SESSION_NAME'. Logging to $LOG_FILE"
 fi
 __OP_BGWORKER__
+}
 
+write_start() {
 cat > "$OVERPULSE_DIR/start.sh" <<'__OP_START__'
 #!/usr/bin/env bash
 # Overpulse OS worker starter: copies bgworker.sh into ~/overpulse-worker, starts it,
@@ -176,7 +199,9 @@ else
   bash "$DEST" || die "could not start the background worker"
 fi
 __OP_START__
+}
 
+write_autocheck() {
 cat > "$OVERPULSE_DIR/overpulse-autocheck.sh" <<'__OP_AUTOCHECK__'
 #!/usr/bin/env bash
 # Overpulse OS startup check. User-space only: no root, no OS changes.
@@ -224,31 +249,132 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   overpulse_autocheck "$@"
 fi
 __OP_AUTOCHECK__
+}
 
+write_startup() {
 cat > "$OVERPULSE_DIR/overpulse-startup.sh" <<'__OP_STARTUP__'
 #!/usr/bin/env bash
 # Overpulse OS main startup entrypoint. User-space only: no root, no OS changes.
 # Hook it from an interactive shell startup file (for example ~/.bashrc) or Termux:Boot:
 #   . "$HOME/overpulse-os/overpulse-startup.sh"
 OP_STARTUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$HOME/.config/overpulse/deepseek.env" ]; then
+  . "$HOME/.config/overpulse/deepseek.env"
+fi
 . "$OP_STARTUP_DIR/overpulse-autocheck.sh"
 overpulse_autocheck
 __OP_STARTUP__
+}
 
-for f in bgworker.sh start.sh overpulse-autocheck.sh overpulse-startup.sh; do
-  tr -d '\r' < "$OVERPULSE_DIR/$f" > "$OVERPULSE_DIR/$f.tmp" || die "cannot normalize line endings for $f"
-  mv "$OVERPULSE_DIR/$f.tmp" "$OVERPULSE_DIR/$f" || die "cannot replace $OVERPULSE_DIR/$f"
-  chmod 755 "$OVERPULSE_DIR/$f" || die "cannot set +x on $OVERPULSE_DIR/$f"
-  bash -n "$OVERPULSE_DIR/$f" || die "syntax check failed for $f"
-done
+write_cli() {
+cat > "$BIN_DIR/overpulse" <<'__OP_CLI__'
+#!/usr/bin/env bash
+# Overpulse OS v2.5 user-space command router
+set -u
 
-# Termux:Widget one-tap launchers (user space only).
-if [ "$IS_TERMUX" = 1 ]; then
-  cat > "$SHORTCUT_DIR/overpulse-start.sh" <<'EOF'
+WORK_DIR="$HOME/overpulse-worker"
+LOCK_FILE="$HOME/overpulse-check/overpulse.lock"
+AI_STATE_DIR="$HOME/.local/state/aicore"
+AI_DATA_DIR="$HOME/.local/share/aicore"
+BUSY_FILE="$AI_STATE_DIR/active_workload"
+LOG_FILE="$HOME/bgworker.log"
+ENV_FILE="$HOME/.config/overpulse/deepseek.env"
+
+mkdir -p "$WORK_DIR" "$AI_STATE_DIR" "$AI_DATA_DIR" "$(dirname "$BUSY_FILE")" "$(dirname "$LOG_FILE")" \
+  || { echo "overpulse: cannot create user-space folders under $HOME" >&2; exit 1; }
+
+cmd="${1:-hud}"
+shift 2>/dev/null || true
+
+case "$cmd" in
+  hal-detect)
+    arch="$(uname -m 2>/dev/null || echo unknown)"
+    ram_kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+    printf 'ARCH=%s\nRAM_MB=%s\n' "$arch" "$(( ${ram_kb:-0} / 1024 ))" > "$AI_STATE_DIR/hal.env"
+    cat "$AI_STATE_DIR/hal.env"
+    ;;
+  caps-check)
+    llm="no"
+    if command -v llama-cli >/dev/null 2>&1 || command -v llama-server >/dev/null 2>&1; then
+      llm="yes"
+    fi
+    printf 'LLAMA_CPP=%s\n' "$llm" > "$AI_STATE_DIR/caps.env"
+    cat "$AI_STATE_DIR/caps.env"
+    ;;
+  sys-guard)
+    avail_kb="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+    state="CLEAR"
+    [ -f "$LOCK_FILE" ] && state="LOCKED"
+    [ -f "$BUSY_FILE" ] && state="BUSY"
+    printf '%s | FREE_RAM_MB=%s | GUARD=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      "$(( ${avail_kb:-0} / 1024 ))" "$state" | tee -a "$AI_STATE_DIR/sys-guard.log"
+    ;;
+  game-launcher|autopilot)
+    if [ "$#" -eq 0 ]; then
+      echo "usage: overpulse $cmd <command> [args...]" >&2
+      exit 1
+    fi
+    : > "$BUSY_FILE"
+    trap 'rm -f "$BUSY_FILE"' EXIT INT TERM
+    "$@"
+    ;;
+  trim)
+    if [ -f "$LOG_FILE" ] && [ "$(wc -l < "$LOG_FILE")" -gt 500 ]; then
+      tail -n 500 "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
+    fi
+    rm -f "$LOCK_FILE" 2>/dev/null || true
+    echo "Trimmed logs and cleared lock."
+    ;;
+  shell)
+    [ -f "$ENV_FILE" ] && . "$ENV_FILE"
+    [ -f "$AI_STATE_DIR/hal.env" ] && . "$AI_STATE_DIR/hal.env"
+    [ -f "$AI_STATE_DIR/caps.env" ] && . "$AI_STATE_DIR/caps.env"
+    exec "${SHELL:-bash}" -l
+    ;;
+  hud|hub-ui)
+    echo "=== OVERPULSE OS v2.5 ==="
+    if [ -f "$AI_STATE_DIR/hal.env" ]; then cat "$AI_STATE_DIR/hal.env"; else echo "ARCH=$(uname -m)"; fi
+    if [ -f "$BUSY_FILE" ]; then echo "WORKLOAD=ACTIVE"; else echo "WORKLOAD=IDLE"; fi
+    [ -f "$LOG_FILE" ] && tail -n 5 "$LOG_FILE" || true
+    ;;
+  help|-h|--help)
+    echo "Usage: overpulse {hud|hub-ui|hal-detect|caps-check|sys-guard|game-launcher|autopilot|trim|shell}"
+    ;;
+  *)
+    # Keep the full AICore command set available from the existing engine.
+    if [ -n "${PREFIX:-}" ] && [ -x "$PREFIX/bin/aicore" ]; then
+      exec "$PREFIX/bin/aicore" "$cmd" "$@"
+    fi
+    if [ -x "$HOME/.local/bin/aicore" ]; then
+      exec "$HOME/.local/bin/aicore" "$cmd" "$@"
+    fi
+    echo "Usage: overpulse {hud|hub-ui|hal-detect|caps-check|sys-guard|game-launcher|autopilot|trim|shell}" >&2
+    exit 1
+    ;;
+esac
+__OP_CLI__
+}
+
+finalize_scripts() {
+  for f in bgworker.sh start.sh overpulse-autocheck.sh overpulse-startup.sh; do
+    tr -d '\r' < "$OVERPULSE_DIR/$f" > "$OVERPULSE_DIR/$f.tmp" || fail "cannot normalize line endings for $f"
+    mv "$OVERPULSE_DIR/$f.tmp" "$OVERPULSE_DIR/$f" || fail "cannot replace $OVERPULSE_DIR/$f"
+    chmod 755 "$OVERPULSE_DIR/$f" || fail "cannot set +x on $OVERPULSE_DIR/$f"
+    bash -n "$OVERPULSE_DIR/$f" || fail "syntax check failed for $f"
+  done
+  tr -d '\r' < "$BIN_DIR/overpulse" > "$BIN_DIR/overpulse.tmp" || fail "cannot normalize line endings for overpulse"
+  mv "$BIN_DIR/overpulse.tmp" "$BIN_DIR/overpulse" || fail "cannot replace $BIN_DIR/overpulse"
+  chmod 755 "$BIN_DIR/overpulse" || fail "cannot set +x on $BIN_DIR/overpulse"
+  bash -n "$BIN_DIR/overpulse" || fail "syntax check failed for overpulse"
+}
+
+write_shortcuts() {
+  if [ "$IS_TERMUX" = 1 ]; then
+    cat > "$SHORTCUT_DIR/overpulse-start.sh" <<'EOF'
 #!/usr/bin/env bash
 exec bash "$HOME/overpulse-worker/start.sh"
 EOF
-  cat > "$SHORTCUT_DIR/overpulse-status.sh" <<'EOF'
+    cat > "$SHORTCUT_DIR/overpulse-status.sh" <<'EOF'
 #!/usr/bin/env bash
 if command -v tmux >/dev/null 2>&1 && tmux has-session -t bgworker 2>/dev/null; then
   printf '%s\n' "bgworker: running"
@@ -259,25 +385,49 @@ if [ -f "$HOME/bgworker.log" ]; then
   tail -n 10 "$HOME/bgworker.log"
 fi
 EOF
-  chmod 755 "$SHORTCUT_DIR/overpulse-start.sh" "$SHORTCUT_DIR/overpulse-status.sh" || die "cannot set +x on shortcuts"
-fi
+    chmod 755 "$SHORTCUT_DIR/overpulse-start.sh" "$SHORTCUT_DIR/overpulse-status.sh" || fail "cannot set +x on shortcuts"
+  fi
+}
 
-log "starting guarded worker"
-bash "$OVERPULSE_DIR/start.sh" || die "worker start failed"
+start_worker() {
+  log "starting guarded worker"
+  bash "$OVERPULSE_DIR/start.sh" || fail "worker start failed"
 
-if ! tmux has-session -t bgworker 2>/dev/null; then
-  die "tmux session 'bgworker' did not start"
-fi
-touch "$PROMPT_FLAG" || die "cannot write $PROMPT_FLAG"
-bash "$OVERPULSE_DIR/overpulse-startup.sh" </dev/null >/dev/null 2>&1 || true
+  if ! tmux has-session -t bgworker 2>/dev/null; then
+    fail "tmux session 'bgworker' did not start"
+  fi
+  : > "$PROMPT_FLAG" || fail "cannot write $PROMPT_FLAG"
+  bash "$OVERPULSE_DIR/overpulse-startup.sh" </dev/null >/dev/null 2>&1 || true
+}
 
-log "done"
-log "  worker: $OVERPULSE_DIR"
-log "  guards: $HOME/overpulse-check/overpulse.lock and $AICORE_DIR/active_workload"
-log "  log: $LOG_FILE (capped at 500 lines)"
-if [ -f "$BOOT_DIR/overpulse.sh" ]; then
-  log "  boot hook: $BOOT_DIR/overpulse.sh (needs the Termux:Boot app)"
-fi
-if [ "$IS_TERMUX" = 1 ]; then
-  log "  shortcuts: $SHORTCUT_DIR/overpulse-start.sh and overpulse-status.sh (Termux:Widget)"
-fi
+main() {
+  if [ "$(id -u)" = 0 ]; then
+    log "note: running as root is not needed; files go to $HOME"
+  fi
+  ensure_dirs
+  ensure_tmux
+  write_bgworker
+  write_start
+  write_autocheck
+  write_startup
+  write_cli
+  ensure_credentials
+  finalize_scripts
+  write_shortcuts
+  start_worker
+
+  log "Ready in $OVERPULSE_DIR"
+  log "  CLI: $BIN_DIR/overpulse"
+  log "  config: $ENV_FILE (mode 600)"
+  log "  guards: $HOME/overpulse-check/overpulse.lock and $AICORE_DIR/active_workload"
+  log "  log: $LOG_FILE (capped at 500 lines)"
+  if [ -f "$BOOT_DIR/overpulse.sh" ]; then
+    log "  boot hook: $BOOT_DIR/overpulse.sh (needs the Termux:Boot app)"
+  fi
+  if [ "$IS_TERMUX" = 1 ]; then
+    log "  shortcuts: $SHORTCUT_DIR/overpulse-start.sh and overpulse-status.sh (Termux:Widget)"
+  fi
+  log "  add PATH if needed: export PATH=\"$BIN_DIR:\$PATH\""
+}
+
+main "$@"
