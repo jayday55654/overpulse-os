@@ -63,6 +63,7 @@ IN_SCRIPT_DIR="/opt/overpulse-os"
 DEV_SCRIPT_DIR="/opt/overpulse-os"
 BOOT_METHOD=""
 INIT_RC=""
+ANDROID_FALLBACK=""
 
 if img_has /system/build.prop || img_has /build.prop || img_has /init.rc; then
   if img_has /system/build.prop; then
@@ -95,7 +96,13 @@ MISSING_DEPS=""
 [ -n "$BASH_FOUND" ] || MISSING_DEPS="$MISSING_DEPS bash"
 [ -n "$TMUX_FOUND" ] || MISSING_DEPS="$MISSING_DEPS tmux"
 if [ -n "$MISSING_DEPS" ]; then
-  die "missing required boot dependencies:$MISSING_DEPS. The base image must include bash and tmux so the boot hook can start Overpulse OS. Add them to the base image and run again."
+  case "$BOOT_METHOD" in
+    android-init*)
+      ANDROID_FALLBACK=1
+      echo "inject-image: no bash/tmux in image; using Android sh fallback worker" ;;
+    *)
+      die "missing required boot dependencies:$MISSING_DEPS. The base image must include bash and tmux so the boot hook can start Overpulse OS. Add them to the base image and run again." ;;
+  esac
 fi
 
 # Build a staging tree with the scripts and boot registration files.
@@ -115,6 +122,27 @@ for f in aicore-android.sh aicore-pc.sh bgworker.sh start.sh \
     chmod 644 "$PAY$IN_SCRIPT_DIR/$f"
   fi
 done
+
+if [ -f "$REPO/android-worker.sh" ]; then
+  cp "$REPO/android-worker.sh" "$PAY$IN_SCRIPT_DIR/android-worker.sh"
+  sed -i 's/\r$//' "$PAY$IN_SCRIPT_DIR/android-worker.sh"
+  chmod 755 "$PAY$IN_SCRIPT_DIR/android-worker.sh"
+fi
+for f in overpulse-all-in.sh overpulse-auto-repair.sh bin/overpulse-hub-ui; do
+  [ -f "$REPO/$f" ] || continue
+  base="${f##*/}"
+  cp "$REPO/$f" "$PAY$IN_SCRIPT_DIR/$base"
+  sed -i 's/\r$//' "$PAY$IN_SCRIPT_DIR/$base"
+  chmod 755 "$PAY$IN_SCRIPT_DIR/$base"
+done
+if [ -d "$REPO/hub-ui" ]; then
+  mkdir -p "$PAY$IN_SCRIPT_DIR/hub-ui"
+  for f in server.py index.html; do
+    [ -f "$REPO/hub-ui/$f" ] || continue
+    cp "$REPO/hub-ui/$f" "$PAY$IN_SCRIPT_DIR/hub-ui/$f"
+    chmod 644 "$PAY$IN_SCRIPT_DIR/hub-ui/$f"
+  done
+fi
 
 profile_d() {
   mkdir -p "$PAY/etc/profile.d"
@@ -187,6 +215,7 @@ service overpulse /system/bin/sh $DEV_SCRIPT_DIR/boot-hook.sh
     disabled
 
 on property:sys.boot_completed=1
+    setenv OVERPULSE_ANDROID 1
     start overpulse
 EOF
     chmod 644 "$PAY$INIT_RC"
@@ -232,6 +261,12 @@ img_has "$IN_SCRIPT_DIR/setup.sh" || die "setup.sh missing after injection"
 if ! debugfs -R "cat $IN_SCRIPT_DIR/setup.sh" "$TARGET" 2>/dev/null | cmp -s - "$REPO/setup.sh"; then
   die "setup.sh content does not match after injection"
 fi
+if [ -f "$REPO/android-worker.sh" ]; then
+  img_has "$IN_SCRIPT_DIR/android-worker.sh" || die "android-worker.sh missing after injection"
+fi
+if [ -f "$REPO/hub-ui/index.html" ]; then
+  img_has "$IN_SCRIPT_DIR/hub-ui/index.html" || die "hub-ui/index.html missing after injection"
+fi
 case "$BOOT_METHOD" in
   systemd*) img_has /etc/systemd/system/overpulse.service || die "systemd unit missing"
             img_has /etc/systemd/system/multi-user.target.wants/overpulse.service || die "systemd enable link missing" ;;
@@ -242,4 +277,4 @@ esac
 echo "Injected Overpulse OS into $IMG"
 echo "  scripts: $IN_SCRIPT_DIR"
 echo "  boot startup: $BOOT_METHOD"
-echo "  boot dependencies: bash=$BASH_FOUND tmux=$TMUX_FOUND"
+echo "  boot dependencies: bash=${BASH_FOUND:-none} tmux=${TMUX_FOUND:-none}${ANDROID_FALLBACK:+ (Android sh fallback)}"

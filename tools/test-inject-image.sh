@@ -82,6 +82,11 @@ bash "$HERE/inject-image.sh" "$IMG" >/dev/null
 for f in boot-hook.sh start.sh bgworker.sh overpulse-autocheck.sh overpulse-startup.sh setup.sh install.sh uninstall.sh aicore-android.sh aicore-pc.sh README.md PROBLEMS-AND-FIXES.md SHA256SUMS; do
   expect_has "$IMG" "/opt/overpulse-os/$f"
 done
+expect_has "$IMG" /opt/overpulse-os/android-worker.sh
+expect_has "$IMG" /opt/overpulse-os/hub-ui/server.py
+expect_has "$IMG" /opt/overpulse-os/hub-ui/index.html
+expect_has "$IMG" /opt/overpulse-os/overpulse-all-in.sh
+expect_has "$IMG" /opt/overpulse-os/overpulse-auto-repair.sh
 expect_mode "$IMG" /opt/overpulse-os/boot-hook.sh 0755
 expect_mode "$IMG" /opt/overpulse-os/start.sh 0755
 expect_mode "$IMG" /opt/overpulse-os/setup.sh 0755
@@ -155,4 +160,32 @@ grep -q -- '-s bgworker' "$TMP/home/tmux-called" || fail "boot hook did not star
 grep -q 'boot hook finished' "$TMP/home/boot.log" || fail "boot hook did not finish"
 ok "boot hook: installed worker and started bgworker session"
 
-echo "result: 5 passed, 0 failed"
+# --- Test 6: Android GSI without bash/tmux uses sh fallback ----------
+IMG6="$TMP/android-nodeps.img"
+new_img "$IMG6"
+img_mkdirs "$IMG6" /etc/init
+img_write "$IMG6" /build.prop "ro.build.id=TESTGSI"
+bash "$HERE/inject-image.sh" "$IMG6" > "$TMP/nodeps.out" 2>&1 || fail "Android image without bash/tmux was rejected: $(cat "$TMP/nodeps.out")"
+grep -q 'Android sh fallback' "$TMP/nodeps.out" || fail "Android fallback was not reported"
+expect_has "$IMG6" /opt/overpulse-os/android-worker.sh
+expect_has "$IMG6" /opt/overpulse-os/boot-hook.sh
+expect_has "$IMG6" /etc/init/overpulse.rc
+img_cat "$IMG6" /etc/init/overpulse.rc | grep -q 'setenv OVERPULSE_ANDROID 1' || fail "Android rc missing fallback env"
+img_cat "$IMG6" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android fallback service wrong"
+ok "android gsi without bash/tmux: injected with sh fallback"
+
+# --- Test 7: boot hook Android fallback smoke test -------------------
+mkdir -p "$TMP/home2"
+OVERPULSE_FORCE_ANDROID=1 HOME="$TMP/home2" OVERPULSE_BOOT_LOG="$TMP/home2/boot.log" sh "$REPO/boot-hook.sh"
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  [ -f "$TMP/home2/bgworker.log" ] && break
+  sleep 0.2
+done
+grep -q 'boot hook finished (Android sh fallback' "$TMP/home2/boot.log" || fail "boot hook did not use Android fallback"
+grep -q '\[OK\] Guarded background heartbeat' "$TMP/home2/bgworker.log" || fail "android worker did not write heartbeat"
+WPID="$(cat "$TMP/home2/overpulse-check/android-worker.pid" 2>/dev/null || true)"
+[ -n "$WPID" ] || fail "android worker pid missing"
+kill "$WPID" 2>/dev/null || true
+ok "android boot hook fallback: started sh worker without bash/tmux"
+
+echo "result: 7 passed, 0 failed"
