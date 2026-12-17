@@ -87,6 +87,8 @@ expect_has "$IMG" /opt/overpulse-os/hub-ui/server.py
 expect_has "$IMG" /opt/overpulse-os/hub-ui/index.html
 expect_has "$IMG" /opt/overpulse-os/overpulse-all-in.sh
 expect_has "$IMG" /opt/overpulse-os/overpulse-auto-repair.sh
+expect_has "$IMG" /opt/overpulse-os/apply-overpulse-tier.sh
+expect_mode "$IMG" /opt/overpulse-os/apply-overpulse-tier.sh 0755
 expect_mode "$IMG" /opt/overpulse-os/boot-hook.sh 0755
 expect_mode "$IMG" /opt/overpulse-os/start.sh 0755
 expect_mode "$IMG" /opt/overpulse-os/setup.sh 0755
@@ -188,4 +190,28 @@ WPID="$(cat "$TMP/home2/overpulse-check/android-worker.pid" 2>/dev/null || true)
 kill "$WPID" 2>/dev/null || true
 ok "android boot hook fallback: started sh worker without bash/tmux"
 
-echo "result: 7 passed, 0 failed"
+# --- Test 8: graphics tier profiles on build.prop --------------------
+PROP="$TMP/build.prop"
+printf 'ro.build.id=TEST\ndebug.hwui.renderer=opengl\n' > "$PROP"
+cp "$PROP" "$TMP/build.prop.orig"
+bash "$REPO/apply-overpulse-tier.sh" "$PROP" universal >/dev/null
+grep -qx 'debug.hwui.renderer=skiagl' "$PROP" || fail "universal renderer wrong"
+grep -qx 'debug.sf.latch_unsignaled=1' "$PROP" || fail "universal latch_unsignaled wrong"
+grep -qx 'debug.sf.auto_latch_unsignaled=0' "$PROP" || fail "universal auto_latch_unsignaled wrong"
+grep -qx 'debug.sf.disable_backpressure=0' "$PROP" || fail "universal disable_backpressure wrong"
+grep -qx 'ro.surface_flinger.use_content_detection_for_refresh_rate=true' "$PROP" || fail "universal refresh rate prop wrong"
+cmp -s "$TMP/build.prop.orig" "${PROP}.bak" || fail "universal backup is not the original file"
+bash "$REPO/apply-overpulse-tier.sh" "$PROP" performance >/dev/null
+grep -qx 'debug.hwui.renderer=skiavk' "$PROP" || fail "performance renderer wrong"
+grep -qx 'debug.renderengine.backend=skiavkthreaded' "$PROP" || fail "performance backend wrong"
+grep -qx 'debug.sf.auto_latch_unsignaled=1' "$PROP" || fail "performance auto_latch_unsignaled wrong"
+grep -qx 'debug.sf.disable_backpressure=1' "$PROP" || fail "performance disable_backpressure wrong"
+grep -qx 'ro.surface_flinger.use_content_detection_for_refresh_rate=false' "$PROP" || fail "performance refresh rate prop wrong"
+cmp -s "$TMP/build.prop.orig" "${PROP}.bak" || fail "backup changed on second run"
+if bash "$REPO/apply-overpulse-tier.sh" "$PROP" bogus > "$TMP/bad-tier.out" 2>&1; then
+  fail "unknown tier mode was accepted"
+fi
+grep -q 'Unknown mode: bogus' "$TMP/bad-tier.out" || fail "unclear unknown-mode error"
+ok "graphics tier: universal and performance build.prop profiles work"
+
+echo "result: 8 passed, 0 failed"
