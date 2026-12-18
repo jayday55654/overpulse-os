@@ -1,0 +1,57 @@
+name: Publish Overpulse OS v2.5 release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run ID that holds overpulse-os-2.5-artifacts"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          gh run download "$RUN_ID" -n overpulse-os-2.5-artifacts -D dist
+          ls -lh dist
+          test -s dist/overpulse-os-2.5-arm64-system.img.xz
+
+      - name: Verify and write image checksum
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum overpulse-os-2.5-arm64-system.img.xz > overpulse-os-2.5-arm64-system.img.xz.sha256
+          cat overpulse-os-2.5-arm64-system.img.xz.sha256
+          sha256sum -c overpulse-os-2.5-arm64-system.img.xz.sha256
+          stat -c '%s' overpulse-os-2.5-arm64-system.img.xz
+
+      - name: Upload image and checksum to release v2.5
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release upload v2.5 \
+            dist/overpulse-os-2.5-arm64-system.img.xz \
+            dist/overpulse-os-2.5-arm64-system.img.xz.sha256 \
+            --clobber
+
+      - name: Verify release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view v2.5 --json assets --jq '.assets[] | [.name, .size, .digest] | @tsv'
