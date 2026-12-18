@@ -37,6 +37,8 @@ jobs:
           sh -n overpulse-tier-early.sh
           sh -n boot-hook.sh
           sh -n android-worker.sh
+          sh -n bin/overpulse-hub-scan
+          sh -n bin/overpulse-supervisor
           python3 -c 'import ast; ast.parse(open("hub-ui/server.py", encoding="utf-8").read())'
 
       - name: Checksums match
@@ -57,6 +59,8 @@ jobs:
           AOSP_DIR="$RUNNER_TEMP/aosp-stage" bash tools/build-aosp.sh --stage-only
           test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse.rc"
           test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/boot-hook.sh"
+          test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/overpulse-hub-scan"
+          test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/overpulse-supervisor"
           test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/hub-ui/index.html"
 
       - name: PC edition self-test
