@@ -1,0 +1,41 @@
+name: Apply integration patch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch and run checks
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, lzma
+          from pathlib import Path
+          wf = Path('.github/workflows/tmp-integrate-scan-supervisor.yml').read_text().splitlines()
+          start = next(i for i, l in enumerate(wf) if l.strip() == 'PATCH_B64: |') + 1
+          end = next(i for i in range(start, len(wf)) if wf[i].strip() == 'run: |')
+          b64 = ''.join(l.strip() for l in wf[start:end])
+          patch = lzma.decompress(base64.b64decode(b64)).decode()
+          sections = patch.split('diff -ruN ')
+          kept = [sections[0]] + [s for s in sections[1:] if 'patchbase/.github/workflows/selftest.yml' not in s.splitlines()[0]]
+          Path('/tmp/apply.patch').write_text('diff -ruN '.join(kept))
+          PY
+          patch -p1 --batch --forward < /tmp/apply.patch
+          chmod +x bin/overpulse-hub-scan bin/overpulse-supervisor
+          bash tools/update-checksums.sh
+          bash tools/check-hub-sync.sh
+          bash tools/check-aosp-product.sh
+          bash tools/check-setup-sync.sh
+          sha256sum -c SHA256SUMS
+          bash aicore-android.sh selftest
+          bash aicore-pc.sh selftest
+          sh -n bin/overpulse-hub-scan
+          sh -n bin/overpulse-supervisor
+          bash -n tools/build-launcher-apk.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md aicore-android.sh aicore-pc.sh SHA256SUMS bin/overpulse-hub-scan bin/overpulse-supervisor device/overpulse/arm64/overpulse_arm64.mk docs/TESTING.md hub-ui/index.html hub-ui/server.py launcher/AndroidManifest.xml launcher/res/xml/network_security_config.xml overpulse-all-in.sh setup.sh tools/build-aosp.sh tools/build-launcher-apk.sh tools/check-aosp-product.sh tools/check-hub-sync.sh tools/inject-image.sh tools/test-inject-image.sh
+          git commit -m "Add game scanner, crash supervisor, decoder hints, and Hub API integration"
+          git push origin HEAD:main
