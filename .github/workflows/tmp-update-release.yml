@@ -19,12 +19,14 @@ jobs:
           repository: jayday55654/overpulse-os
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Verify artifact checksum
+      - name: Verify artifact checksum and create sha256 asset
         run: |
           set -euo pipefail
           ls -lh dist
-          (cd dist && sha256sum -c overpulse-os-2.5-arm64-system.img.xz.sha256)
-          cat dist/overpulse-os-2.5-arm64-system.img.xz.sha256
+          cd dist
+          sha256sum -c SHA256SUMS
+          sha256sum overpulse-os-2.5-arm64-system.img.xz > overpulse-os-2.5-arm64-system.img.xz.sha256
+          cat overpulse-os-2.5-arm64-system.img.xz.sha256
 
       - name: Verify launcher and early tier file inside image
         run: |
@@ -33,10 +35,15 @@ jobs:
           sudo apt-get install -y xz-utils e2fsprogs util-linux android-sdk-libsparse-utils
           xz -dk -c dist/overpulse-os-2.5-arm64-system.img.xz > "$RUNNER_TEMP/system.img"
           sudo chmod 644 "$RUNNER_TEMP/system.img"
-          debugfs -R "cat /opt/overpulse-os/overpulse-tier-early.sh" "$RUNNER_TEMP/system.img" > "$RUNNER_TEMP/early.sh"
-          grep -q 'SDK_VER" -ge 33' "$RUNNER_TEMP/early.sh"
-          debugfs -R "ls /system/priv-app/OverpulseLauncher" "$RUNNER_TEMP/system.img" | grep -q OverpulseLauncher.apk
-          rm -f "$RUNNER_TEMP/system.img"
+          IMG="$RUNNER_TEMP/system.img"
+          if file "$IMG" | grep -q 'Android sparse image'; then
+            simg2img "$IMG" "$RUNNER_TEMP/system.raw"
+            IMG="$RUNNER_TEMP/system.raw"
+          fi
+          debugfs -R "cat /opt/overpulse-os/overpulse-tier-early.sh" "$IMG" > "$RUNNER_TEMP/early.sh"
+          grep -q 'SDK_VER\" -ge 33' "$RUNNER_TEMP/early.sh"
+          debugfs -R "ls /system/priv-app/OverpulseLauncher" "$IMG" | grep -q OverpulseLauncher.apk
+          rm -f "$RUNNER_TEMP/system.img" "$RUNNER_TEMP/system.raw"
 
       - name: Update release assets
         env:
