@@ -44,7 +44,8 @@ jobs:
           chmod 755 build/overpulse-os-2.5/*.sh
           tar -czf dist/overpulse-os-2.5-user-space.tar.gz -C build overpulse-os-2.5
           tar -tzf dist/overpulse-os-2.5-user-space.tar.gz >/dev/null
-          tar -xOf dist/overpulse-os-2.5-user-space.tar.gz overpulse-os-2.5/setup.sh | grep -q 'Overpulse OS v2.5' \
+          tar -xOf dist/overpulse-os-2.5-user-space.tar.gz overpulse-os-2.5/setup.sh > "$RUNNER_TEMP/setup-check.sh"
+          grep -q 'Overpulse OS v2.5' "$RUNNER_TEMP/setup-check.sh" \
             || { echo "archive setup.sh is not v2.5" >&2; exit 1; }
           echo "Built dist/overpulse-os-2.5-user-space.tar.gz"
           ls -lh dist/overpulse-os-2.5-user-space.tar.gz
