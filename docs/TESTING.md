@@ -257,6 +257,22 @@ tested** (a VM app result is not a real-phone flash result).
       heat or battery drain with software-only decode as `WARN` with device
       details.
 
+### Game catalog and supervisor checks
+
+- [ ] **Game scan:** Put a test `.exe` in `~/overpulse-games/` and install at
+      least one game package. Run `overpulse games scan` and
+      `overpulse games status`, then press "Scan Android / PC Games" in the Hub
+      UI Game Hub. Confirm `~/.local/state/aicore/hub-catalog.json` is valid
+      JSON and lists the Android and PC entries. Confirm a missing folder or
+      missing `cmd`/`dumpsys` does not crash the scan. Test an app name with
+      spaces or quotes. No root permission should be requested.
+- [ ] **Crash supervisor:** Run
+      `overpulse supervise --max 2 --window 60 --delay 0 sh -c 'exit 7'` and
+      confirm it exits with code 7 after 3 runs (one start plus two restarts)
+      and writes "Too many crashes" in
+      `~/.local/state/aicore/supervisor.log`. Confirm a command that exits 0
+      stops immediately and is not restarted.
+
 ### Offline-first and local-sync checks (optional apps)
 
 Any built-in or optional utility should use local-first storage with a sync

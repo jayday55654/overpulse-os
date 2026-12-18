@@ -3,6 +3,7 @@ import glob
 import http.server
 import json
 import os
+import platform
 import re
 import shutil
 import signal
@@ -27,6 +28,8 @@ LLAMA_PORT = 8081
 MAX_BODY = 65536
 RESERVED_PORTS = (45157, 45158)
 DECODER_TIMEOUT = 10
+GAMES_SCAN_TIMEOUT = 15
+GAME_CATALOG_FILE = STATE_DIR / "hub-catalog.json"
 
 
 def guard_busy():
@@ -124,12 +127,28 @@ def collect_decoder_capabilities():
             if len(codecs) >= 24:
                 break
     video_devs = sorted(glob.glob("/dev/video*"))[:4]
+    dri_devs = sorted(glob.glob("/dev/dri/*"))[:4]
+    egl_hint = ""
+    if shutil.which("getprop"):
+        try:
+            egl_proc = subprocess.run(
+                ["getprop", "ro.hardware.egl"],
+                capture_output=True, text=True, timeout=2, check=False,
+            )
+            egl_hint = (egl_proc.stdout or "").strip()[:80]
+        except (OSError, subprocess.SubprocessError):
+            egl_hint = ""
     evidence = []
     if codec_files:
         evidence.append("codec config: " + ", ".join(codec_files[:3]))
     if video_devs:
         evidence.append("video devices: " + ", ".join(video_devs))
+    if dri_devs:
+        evidence.append("dri devices: " + ", ".join(dri_devs))
+    if egl_hint:
+        evidence.append("egl: " + egl_hint)
     hardware_decode = "likely" if evidence else "unknown"
+    decode_mode = "hardware-capable" if evidence else "software-fallback"
     software_tools = [
         name for name in tools
         if name in ("ffmpeg", "ffprobe", "mpv", "vlc", "gst-discoverer-1.0")
@@ -145,8 +164,11 @@ def collect_decoder_capabilities():
     return {
         "ok": True,
         "source": "live",
+        "arch": platform.machine() or "unknown",
+        "decode_mode": decode_mode,
+        "npu_apu_tpu_accel": "not a feature yet",
         "hardware_decode": hardware_decode,
-        "hardware_evidence": "; ".join(evidence) if evidence else "No Android media codec config or video device hints found.",
+        "hardware_evidence": "; ".join(evidence) if evidence else "No Android media codec config, video/DRI device, or EGL hint found.",
         "software_fallback": software_fallback,
         "software_tools": tools,
         "codecs": codecs[:24],
@@ -224,6 +246,99 @@ def probe_decoder(payload):
     return result
 
 
+def find_games_scanner():
+    candidates = []
+    override = os.environ.get("OVERPULSE_HUB_SCAN", "").strip()
+    if override:
+        candidates.append(Path(override))
+    candidates.extend([
+        HUB_ROOT.parent / "bin" / "overpulse-hub-scan",
+        HUB_ROOT.parent.parent / "bin" / "overpulse-hub-scan",
+        HUB_ROOT.parent / "overpulse-hub-scan",
+        Path.home() / "bin" / "overpulse-hub-scan",
+        Path("/opt/overpulse-os/overpulse-hub-scan"),
+    ])
+    found = shutil.which("overpulse-hub-scan")
+    if found:
+        candidates.append(Path(found))
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def _read_games_catalog():
+    if not GAME_CATALOG_FILE.is_file():
+        return None
+    try:
+        data = json.loads(GAME_CATALOG_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("games"), list):
+        return None
+    return data
+
+
+def collect_games_catalog():
+    data = _read_games_catalog()
+    if data is None:
+        return {
+            "ok": True,
+            "source": "empty",
+            "catalog_path": str(GAME_CATALOG_FILE),
+            "pc_runner_ready": False,
+            "games": [],
+            "note": "No game catalog yet. Run a scan to index Android and PC games.",
+        }
+    return {
+        "ok": True,
+        "source": "cache",
+        "catalog_path": str(GAME_CATALOG_FILE),
+        "pc_runner_ready": bool(data.get("pc_runner_ready", False)),
+        "games": data.get("games", []),
+    }
+
+
+def scan_games_catalog():
+    scanner = find_games_scanner()
+    if scanner is None:
+        return {
+            "ok": False,
+            "error": "Game scanner not found. Install bin/overpulse-hub-scan or set OVERPULSE_HUB_SCAN.",
+        }
+    env = os.environ.copy()
+    env.setdefault("OVERPULSE_STATE_DIR", str(STATE_DIR))
+    env.setdefault("OVERPULSE_CATALOG", str(GAME_CATALOG_FILE))
+    try:
+        proc = subprocess.run(
+            ["sh", str(scanner)],
+            capture_output=True, text=True, timeout=GAMES_SCAN_TIMEOUT,
+            check=False, env=env,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"Game scan timed out after {GAMES_SCAN_TIMEOUT}s"}
+    except OSError as error:
+        return {"ok": False, "error": f"Could not run game scanner: {error}"}
+    if proc.returncode != 0:
+        lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+        return {"ok": False, "error": (lines[-1] if lines else "Game scan failed")[:300]}
+    data = _read_games_catalog()
+    if data is None:
+        return {"ok": False, "error": "Game scanner did not write a valid catalog"}
+    result = {
+        "ok": True,
+        "source": "scan",
+        "catalog_path": str(GAME_CATALOG_FILE),
+        "pc_runner_ready": bool(data.get("pc_runner_ready", False)),
+        "games": data.get("games", []),
+        "scanned_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    return result
+
+
 def collect_telemetry():
     thermals = []
     for zone in sorted(glob.glob("/sys/class/thermal/thermal_zone*/temp")):
@@ -278,6 +393,10 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/decoder":
             self._send_json(200, collect_decoder_capabilities())
+            return
+
+        if parsed.path == "/api/games":
+            self._send_json(200, collect_games_catalog())
             return
 
         if parsed.path == "/api/logs/stream":
@@ -356,6 +475,18 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(200 if result.get("ok") else 400, result)
             else:
                 self._send_json(400, {"ok": False, "error": "Unknown decoder action"})
+            return
+
+        if parsed.path == "/api/games":
+            action = str(body.get("action", "scan") or "scan").lower()
+            if action == "scan":
+                result = scan_games_catalog()
+            elif action in ("status", "list"):
+                result = collect_games_catalog()
+            else:
+                self._send_json(400, {"ok": False, "error": "Unknown games action"})
+                return
+            self._send_json(200 if result.get("ok") else 500, result)
             return
 
         if parsed.path == "/api/llm":

@@ -57,7 +57,7 @@ hardware.
   Android init rc file (`overpulse.rc`).
 - **OS Command Router (`~/bin/overpulse`):** user-space subcommands including
   `hud`, `hub-ui`, `hal-detect`, `caps-check`, `sys-guard`, `game-launcher`,
-  `autopilot`, `decoder`, `profile`, `trim`, and `shell`.
+  `autopilot`, `decoder`, `profile`, `games`, `supervise`, `trim`, and `shell`.
 - **Hub UI (`hub-ui/`):** local web control center with live status, logs,
   telemetry, AI tab, Decoder tab and local GGUF model server controls. Styling
   is inline/local, with no external CDN dependency. `overpulse-all-in.sh`
@@ -72,7 +72,22 @@ hardware.
   hardware decode hints and software fallback (`ffprobe` if installed). The Hub
   Decoder tab provides the same checks safely. Hardware decode depends on
   vendor codecs; software decode uses CPU and can add heat and battery drain on
-  older phones.
+  older phones. Status also reports `arch`, `decode_mode`
+  (`hardware-capable` or `software-fallback`), `/dev/dri` and EGL hints, and
+  `npu_apu_tpu_accel: not a feature yet`.
+- **Game catalog scanner:** `bin/overpulse-hub-scan` (also
+  `overpulse games scan` and `overpulse games status`) writes
+  `~/.local/state/aicore/hub-catalog.json` from Android `category=GAME`
+  packages and `~/overpulse-games/**/*.exe` files. Set `OVERPULSE_PC_GAMES_DIR`
+  or `OVERPULSE_PC_RUNNER` to change the PC folder or runner. The Hub UI Game
+  Hub button "Scan Android / PC Games" calls `/api/games`. It runs without
+  root and only writes inside the Overpulse state directory.
+- **Crash supervisor:** `bin/overpulse-supervisor` (also
+  `overpulse supervise [--max N] [--window SEC] [--delay SEC] <command>`) runs
+  a command, restarts a failed one, and stops after too many crashes in the
+  window so it never makes an infinite restart loop. It does not restart on a
+  clean exit or signal stop (137/143), and logs to
+  `~/.local/state/aicore/supervisor.log`.
 - **Local Credentials:** stores DeepSeek API configuration in
   `~/.config/overpulse/deepseek.env` with `600` permissions.
 - **Graphics tiers:** `apply-overpulse-tier.sh` (manual `build.prop` mode with
@@ -212,6 +227,7 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `boot-hook.sh`, `android-worker.sh`, `bgworker.sh`, `start.sh` | Worker and boot startup |
 | `overpulse-tier-early.sh`, `apply-overpulse-tier.sh` | Graphics tier profiles |
 | `hub-ui/`, `bin/overpulse-hub-ui` | Hub UI server, page and launcher |
+| `bin/overpulse-hub-scan`, `bin/overpulse-supervisor` | Game catalog scanner and bounded crash supervisor |
 | `tools/make-android-image.sh` | Build the flashable Android image set |
 | `tools/build-aosp.sh`, `device/overpulse/arm64/` | AOSP source build |
 | `tools/inject-image.sh` | Inject scripts into an ext4 image |

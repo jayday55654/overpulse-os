@@ -43,6 +43,8 @@ for t in javac keytool zip unzip; do
 done
 
 [ -f "$REPO/launcher/AndroidManifest.xml" ] || die "missing launcher/AndroidManifest.xml"
+[ -f "$REPO/launcher/res/xml/network_security_config.xml" ] \
+  || die "missing launcher/res/xml/network_security_config.xml"
 [ -f "$REPO/launcher/src/com/overpulse/launcher/MainActivity.java" ] \
   || die "missing launcher/src/com/overpulse/launcher/MainActivity.java"
 [ -f "$REPO/hub-ui/index.html" ] || die "missing hub-ui/index.html"
@@ -62,11 +64,12 @@ mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/assets" "$WORK/apk" "$(dirname "$OUT
 cp "$REPO/hub-ui/index.html" "$WORK/assets/index.html"
 cp "$REPO/hub-ui/offline-tailwind.js" "$WORK/assets/offline-tailwind.js"
 
-# 1. Link the manifest only. The launcher has no custom resources; it uses
-#    framework theme resources from android.jar.
+# 1. Compile the localhost network security config and link the manifest.
+"$AAPT2" compile --dir "$REPO/launcher/res" -o "$WORK/res.zip"
 "$AAPT2" link \
   -o "$WORK/apk/base.apk" \
   --manifest "$REPO/launcher/AndroidManifest.xml" \
+  -R "$WORK/res.zip" \
   -I "$ANDROID_JAR" \
   --min-sdk-version 26 \
   --target-sdk-version 28 \
@@ -112,6 +115,11 @@ printf '%s\n' "$BADGING" | grep -q "application: label='OVERPULSE'" \
 "$AAPT2" dump xmltree "$OUT" --file AndroidManifest.xml \
   | grep -q 'android.intent.category.DEFAULT' \
   || die "APK manifest has no android.intent.category.DEFAULT"
+"$AAPT2" dump xmltree "$OUT" --file AndroidManifest.xml \
+  | grep -q 'networkSecurityConfig' \
+  || die "APK manifest is missing networkSecurityConfig"
+unzip -l "$OUT" | grep -q 'res/xml/network_security_config.xml' \
+  || die "APK does not bundle network_security_config.xml"
 unzip -l "$OUT" | grep -q 'assets/index.html' \
   || die "APK does not bundle assets/index.html"
 unzip -l "$OUT" | grep -q 'assets/offline-tailwind.js' \

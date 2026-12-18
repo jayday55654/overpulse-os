@@ -27,6 +27,7 @@ import glob
 import http.server
 import json
 import os
+import platform
 import re
 import shutil
 import signal
@@ -51,6 +52,8 @@ LLAMA_PORT = 8081
 MAX_BODY = 65536
 RESERVED_PORTS = (45157, 45158)
 DECODER_TIMEOUT = 10
+GAMES_SCAN_TIMEOUT = 15
+GAME_CATALOG_FILE = STATE_DIR / "hub-catalog.json"
 
 
 def guard_busy():
@@ -148,12 +151,28 @@ def collect_decoder_capabilities():
             if len(codecs) >= 24:
                 break
     video_devs = sorted(glob.glob("/dev/video*"))[:4]
+    dri_devs = sorted(glob.glob("/dev/dri/*"))[:4]
+    egl_hint = ""
+    if shutil.which("getprop"):
+        try:
+            egl_proc = subprocess.run(
+                ["getprop", "ro.hardware.egl"],
+                capture_output=True, text=True, timeout=2, check=False,
+            )
+            egl_hint = (egl_proc.stdout or "").strip()[:80]
+        except (OSError, subprocess.SubprocessError):
+            egl_hint = ""
     evidence = []
     if codec_files:
         evidence.append("codec config: " + ", ".join(codec_files[:3]))
     if video_devs:
         evidence.append("video devices: " + ", ".join(video_devs))
+    if dri_devs:
+        evidence.append("dri devices: " + ", ".join(dri_devs))
+    if egl_hint:
+        evidence.append("egl: " + egl_hint)
     hardware_decode = "likely" if evidence else "unknown"
+    decode_mode = "hardware-capable" if evidence else "software-fallback"
     software_tools = [
         name for name in tools
         if name in ("ffmpeg", "ffprobe", "mpv", "vlc", "gst-discoverer-1.0")
@@ -169,8 +188,11 @@ def collect_decoder_capabilities():
     return {
         "ok": True,
         "source": "live",
+        "arch": platform.machine() or "unknown",
+        "decode_mode": decode_mode,
+        "npu_apu_tpu_accel": "not a feature yet",
         "hardware_decode": hardware_decode,
-        "hardware_evidence": "; ".join(evidence) if evidence else "No Android media codec config or video device hints found.",
+        "hardware_evidence": "; ".join(evidence) if evidence else "No Android media codec config, video/DRI device, or EGL hint found.",
         "software_fallback": software_fallback,
         "software_tools": tools,
         "codecs": codecs[:24],
@@ -248,6 +270,99 @@ def probe_decoder(payload):
     return result
 
 
+def find_games_scanner():
+    candidates = []
+    override = os.environ.get("OVERPULSE_HUB_SCAN", "").strip()
+    if override:
+        candidates.append(Path(override))
+    candidates.extend([
+        HUB_ROOT.parent / "bin" / "overpulse-hub-scan",
+        HUB_ROOT.parent.parent / "bin" / "overpulse-hub-scan",
+        HUB_ROOT.parent / "overpulse-hub-scan",
+        Path.home() / "bin" / "overpulse-hub-scan",
+        Path("/opt/overpulse-os/overpulse-hub-scan"),
+    ])
+    found = shutil.which("overpulse-hub-scan")
+    if found:
+        candidates.append(Path(found))
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def _read_games_catalog():
+    if not GAME_CATALOG_FILE.is_file():
+        return None
+    try:
+        data = json.loads(GAME_CATALOG_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("games"), list):
+        return None
+    return data
+
+
+def collect_games_catalog():
+    data = _read_games_catalog()
+    if data is None:
+        return {
+            "ok": True,
+            "source": "empty",
+            "catalog_path": str(GAME_CATALOG_FILE),
+            "pc_runner_ready": False,
+            "games": [],
+            "note": "No game catalog yet. Run a scan to index Android and PC games.",
+        }
+    return {
+        "ok": True,
+        "source": "cache",
+        "catalog_path": str(GAME_CATALOG_FILE),
+        "pc_runner_ready": bool(data.get("pc_runner_ready", False)),
+        "games": data.get("games", []),
+    }
+
+
+def scan_games_catalog():
+    scanner = find_games_scanner()
+    if scanner is None:
+        return {
+            "ok": False,
+            "error": "Game scanner not found. Install bin/overpulse-hub-scan or set OVERPULSE_HUB_SCAN.",
+        }
+    env = os.environ.copy()
+    env.setdefault("OVERPULSE_STATE_DIR", str(STATE_DIR))
+    env.setdefault("OVERPULSE_CATALOG", str(GAME_CATALOG_FILE))
+    try:
+        proc = subprocess.run(
+            ["sh", str(scanner)],
+            capture_output=True, text=True, timeout=GAMES_SCAN_TIMEOUT,
+            check=False, env=env,
+        )
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"Game scan timed out after {GAMES_SCAN_TIMEOUT}s"}
+    except OSError as error:
+        return {"ok": False, "error": f"Could not run game scanner: {error}"}
+    if proc.returncode != 0:
+        lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+        return {"ok": False, "error": (lines[-1] if lines else "Game scan failed")[:300]}
+    data = _read_games_catalog()
+    if data is None:
+        return {"ok": False, "error": "Game scanner did not write a valid catalog"}
+    result = {
+        "ok": True,
+        "source": "scan",
+        "catalog_path": str(GAME_CATALOG_FILE),
+        "pc_runner_ready": bool(data.get("pc_runner_ready", False)),
+        "games": data.get("games", []),
+        "scanned_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    return result
+
+
 def collect_telemetry():
     thermals = []
     for zone in sorted(glob.glob("/sys/class/thermal/thermal_zone*/temp")):
@@ -302,6 +417,10 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/decoder":
             self._send_json(200, collect_decoder_capabilities())
+            return
+
+        if parsed.path == "/api/games":
+            self._send_json(200, collect_games_catalog())
             return
 
         if parsed.path == "/api/logs/stream":
@@ -380,6 +499,18 @@ class OverpulseHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(200 if result.get("ok") else 400, result)
             else:
                 self._send_json(400, {"ok": False, "error": "Unknown decoder action"})
+            return
+
+        if parsed.path == "/api/games":
+            action = str(body.get("action", "scan") or "scan").lower()
+            if action == "scan":
+                result = scan_games_catalog()
+            elif action in ("status", "list"):
+                result = collect_games_catalog()
+            else:
+                self._send_json(400, {"ok": False, "error": "Unknown games action"})
+                return
+            self._send_json(200 if result.get("ok") else 500, result)
             return
 
         if parsed.path == "/api/llm":
@@ -1098,9 +1229,14 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
                 SteamOS / Proton / Winlator
               </button>
             </div>
-            <button id="btnToggleAddGame" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
-              + Add Play / SteamOS Game
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnScanGames" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
+                Scan Android / PC Games
+              </button>
+              <button id="btnToggleAddGame" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
+                + Add Play / SteamOS Game
+              </button>
+            </div>
           </div>
 
           <!-- Add Game Form (Hidden by Default) -->
@@ -1511,6 +1647,9 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         reducedMotion: false,
         decoder: {
           source: "none",
+          arch: "",
+          decode_mode: "unknown",
+          npu_apu_tpu_accel: "not a feature yet",
           hardware_decode: "unknown",
           hardware_evidence: "No probe yet.",
           software_fallback: "unknown",
@@ -1664,6 +1803,9 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         return {
           ok: true,
           source: "demo",
+          arch: "browser",
+          decode_mode: "unknown",
+          npu_apu_tpu_accel: "not a feature yet",
           hardware_decode: "unknown",
           hardware_evidence: "Live hardware codec config needs the local Hub server (python3) on the phone or VM.",
           software_fallback: codecs.length ? "available (browser media pipeline)" : "unknown",
@@ -1680,12 +1822,14 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         const d = state.decoder;
         const hw = String(d.hardware_decode || "unknown");
         const sw = String(d.software_fallback || "unknown");
-        el("decoderModeBadge").textContent = "Source: " + (d.source || "local") + " • HW: " + hw;
+        el("decoderModeBadge").textContent = "Source: " + (d.source || "local") + " • HW: " + hw + (d.decode_mode ? " • " + d.decode_mode : "");
         el("decoderHw").textContent = hw;
-        el("decoderHwEvidence").textContent = d.hardware_evidence || "No hardware codec hints found.";
+        const archText = d.arch ? "Arch: " + d.arch + ". " : "";
+        el("decoderHwEvidence").textContent = archText + (d.hardware_evidence || "No hardware codec hints found.");
         el("decoderSw").textContent = sw;
         const tools = Array.isArray(d.software_tools) ? d.software_tools : [];
-        el("decoderSwTools").textContent = tools.length ? "Tools: " + tools.join(", ") : "No local decode tools found.";
+        const npuText = d.npu_apu_tpu_accel ? " NPU/APU/TPU: " + d.npu_apu_tpu_accel + "." : "";
+        el("decoderSwTools").textContent = (tools.length ? "Tools: " + tools.join(", ") : "No local decode tools found.") + npuText;
         const codecs = Array.isArray(d.codecs) ? d.codecs : [];
         el("decoderCodecs").textContent = codecs.length ? codecs.slice(0, 12).join("\n") : "No codec hints found.";
         const warns = Array.isArray(d.warnings) ? d.warnings : [];
@@ -2096,6 +2240,57 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         });
       });
 
+      function mapScannedGame(g, idx) {
+        const isPc = g && g.type === "pc-native";
+        const title = String((g && g.title) || "Unknown game");
+        const target = String((g && g.target) || "");
+        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
+        return {
+          id: "scan-" + (isPc ? "pc" : "android") + "-" + slug + "-" + idx,
+          title,
+          platform: isPc ? "steamos" : "play",
+          engine: isPc ? "PC game (scanned)" : "Android app (scanned)",
+          cmd: target,
+          badge: isPc ? "PC" : "ANDROID",
+          gradient: isPc
+            ? "linear-gradient(135deg, #4f46e5, #0ea5e9)"
+            : "linear-gradient(135deg, #059669, #0f766e)"
+        };
+      }
+
+      function mergeScannedGames(games) {
+        const mapped = (Array.isArray(games) ? games : []).map(mapScannedGame);
+        state.games = mapped.concat(state.games.filter((g) => !String(g.id).startsWith("scan-")));
+        return mapped.length;
+      }
+
+      async function scanGames() {
+        try {
+          const out = await opPostJson("/api/games", { action: "scan" });
+          if (!out || out.ok === false) throw new Error((out && out.error) || "scan failed");
+          const count = mergeScannedGames(out.games);
+          state.logs.push(nowIso() + " [OK] Game scan found " + count + " item(s)");
+          syncUI();
+          showToast("Game scan found " + count + " item(s)");
+        } catch (err) {
+          state.logs.push(nowIso() + " [SKIP] Game scan unavailable: " + err.message);
+          showToast("Game scan needs the local Hub server");
+        }
+      }
+
+      async function loadCachedGames() {
+        try {
+          const res = await fetch("/api/games", { cache: "no-store" });
+          if (!res.ok) return;
+          const out = await res.json();
+          if (out && out.ok && Array.isArray(out.games) && out.games.length) {
+            mergeScannedGames(out.games);
+            syncUI();
+          }
+        } catch (_) {}
+      }
+
+      el("btnScanGames").addEventListener("click", scanGames);
       el("btnToggleAddGame").addEventListener("click", () => el("addGameForm").classList.toggle("hidden"));
       el("btnCancelAddGame").addEventListener("click", () => el("addGameForm").classList.add("hidden"));
       el("addGameForm").addEventListener("submit", (e) => {
@@ -2472,6 +2667,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       updateClock();
       drawHolo();
       inspectDecoder(true);
+      loadCachedGames();
       opFetchStatus();
       opStartSSE();
       setInterval(opFetchStatus, 4000);
@@ -2526,6 +2722,167 @@ SHEOF
 chmod +x "$BIN_DIR/overpulse-hub-ui"
 bash -n "$BIN_DIR/overpulse-hub-ui"
 
+echo "=== [2b/4] Installing Game Scanner + Crash Supervisor ==="
+cat <<'HSCANEOF' > "$BIN_DIR/overpulse-hub-scan"
+#!/system/bin/sh
+# Overpulse OS game library scanner.
+# Indexes Android game packages and PC .exe files into a small JSON catalog.
+# Writes only inside the Overpulse state directory. No root is needed.
+
+HOME_DIR="${HOME:-/data/overpulse}"
+STATE_DIR="${OVERPULSE_STATE_DIR:-$HOME_DIR/.local/state/aicore}"
+CATALOG="${OVERPULSE_CATALOG:-$STATE_DIR/hub-catalog.json}"
+PC_GAMES_DIR="${OVERPULSE_PC_GAMES_DIR:-$HOME_DIR/overpulse-games}"
+if [ -n "${OVERPULSE_PC_RUNNER:-}" ]; then
+    PC_RUNNER="$OVERPULSE_PC_RUNNER"
+elif command -v overpulse-pc-run >/dev/null 2>&1; then
+    PC_RUNNER="$(command -v overpulse-pc-run)"
+else
+    PC_RUNNER="$HOME_DIR/.local/bin/overpulse-pc-run"
+fi
+
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+mkdir -p "$PC_GAMES_DIR" 2>/dev/null || true
+
+json_escape() {
+    printf '%s' "$1" | tr '\n\r\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+PC_READY="false"
+[ -x "$PC_RUNNER" ] && PC_READY="true"
+
+TMP="${CATALOG}.tmp.$$"
+trap 'rm -f "$TMP"' EXIT HUP INT TERM
+COUNT=0
+
+{
+    echo "{"
+    echo "  \"pc_runner_ready\": ${PC_READY},"
+    echo "  \"games\": ["
+    FIRST=1
+
+    for exe in "$PC_GAMES_DIR"/*.exe "$PC_GAMES_DIR"/*/*.exe; do
+        [ -f "$exe" ] || continue
+        NAME="$(json_escape "$(basename "$exe" .exe)")"
+        TARGET="$(json_escape "$exe")"
+        RUNNER="$(json_escape "$PC_RUNNER")"
+        [ "$FIRST" -eq 0 ] && echo ","
+        printf '    {"title":"%s","type":"pc-native","target":"%s","runner":"%s"}' \
+            "$NAME" "$TARGET" "$RUNNER"
+        FIRST=0
+        COUNT=$((COUNT + 1))
+    done
+
+    if command -v cmd >/dev/null 2>&1 && command -v dumpsys >/dev/null 2>&1; then
+        for pkg in $(cmd package list packages -3 2>/dev/null | cut -d: -f2); do
+            case "$pkg" in ''|*[!A-Za-z0-9._]*) continue ;; esac
+            IS_GAME="$(dumpsys package "$pkg" 2>/dev/null | grep -c "category=GAME" || true)"
+            if [ "${IS_GAME:-0}" -gt 0 ]; then
+                PKG_ESC="$(json_escape "$pkg")"
+                [ "$FIRST" -eq 0 ] && echo ","
+                printf '    {"title":"%s","type":"android-native","target":"%s","runner":"monkey"}' \
+                    "$PKG_ESC" "$PKG_ESC"
+                FIRST=0
+                COUNT=$((COUNT + 1))
+            fi
+        done
+    fi
+
+    echo ""
+    echo "  ]"
+    echo "}"
+} > "$TMP" 2>/dev/null || {
+    echo "overpulse-hub-scan: cannot write catalog: $CATALOG" >&2
+    exit 1
+}
+
+mv "$TMP" "$CATALOG" || exit 1
+chmod 0664 "$CATALOG" 2>/dev/null || true
+trap - EXIT HUP INT TERM
+echo "catalog=$CATALOG games=$COUNT pc_runner_ready=$PC_READY"
+HSCANEOF
+chmod +x "$BIN_DIR/overpulse-hub-scan"
+sh -n "$BIN_DIR/overpulse-hub-scan"
+
+cat <<'HSUPEOF' > "$BIN_DIR/overpulse-supervisor"
+#!/system/bin/sh
+# Lightweight crash-recovery supervisor for Overpulse OS.
+# Restarts a failed command, but stops after too many crashes in one window so
+# it can never create an infinite rapid restart loop.
+
+HOME_DIR="${HOME:-/data/overpulse}"
+STATE_DIR="${OVERPULSE_STATE_DIR:-$HOME_DIR/.local/state/aicore}"
+LOG_FILE="${OVERPULSE_SUPERVISOR_LOG:-$STATE_DIR/supervisor.log}"
+MAX_RESTARTS="${OVERPULSE_SUPERVISOR_MAX:-5}"
+WINDOW_SEC="${OVERPULSE_SUPERVISOR_WINDOW:-60}"
+DELAY_SEC="${OVERPULSE_SUPERVISOR_DELAY:-2}"
+
+usage() {
+    echo "usage: overpulse-supervisor [--max N] [--window SEC] [--delay SEC] <command> [args...]" >&2
+}
+
+is_uint() {
+    case "${1:-}" in ''|*[!0-9]*) return 1 ;; esac
+    return 0
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --max) [ "$#" -ge 2 ] || { usage; exit 2; }; MAX_RESTARTS="$2"; shift 2 ;;
+        --window) [ "$#" -ge 2 ] || { usage; exit 2; }; WINDOW_SEC="$2"; shift 2 ;;
+        --delay) [ "$#" -ge 2 ] || { usage; exit 2; }; DELAY_SEC="$2"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; break ;;
+        -*) echo "overpulse-supervisor: unknown option: $1" >&2; usage; exit 2 ;;
+        *) break ;;
+    esac
+done
+
+[ "$#" -gt 0 ] || { usage; exit 2; }
+for n in "$MAX_RESTARTS" "$WINDOW_SEC" "$DELAY_SEC"; do
+    is_uint "$n" || { echo "overpulse-supervisor: numeric option needed" >&2; exit 2; }
+done
+
+mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+
+log() {
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo now) [SUPERVISOR] $1" >> "$LOG_FILE" 2>/dev/null || true
+}
+
+RESTART_COUNT=0
+WINDOW_START="$(date +%s 2>/dev/null || echo 0)"
+is_uint "$WINDOW_START" || WINDOW_START=0
+
+log "Starting supervised command: $*"
+while :; do
+    "$@"
+    EXIT_CODE=$?
+    log "Process exited with code ${EXIT_CODE}"
+
+    if [ "$EXIT_CODE" -eq 0 ] || [ "$EXIT_CODE" -eq 143 ] || [ "$EXIT_CODE" -eq 137 ]; then
+        exit "$EXIT_CODE"
+    fi
+
+    NOW="$(date +%s 2>/dev/null || echo 0)"
+    is_uint "$NOW" || NOW=0
+    if [ "$WINDOW_START" -gt 0 ] && [ "$NOW" -gt 0 ] && [ $((NOW - WINDOW_START)) -gt "$WINDOW_SEC" ]; then
+        RESTART_COUNT=0
+        WINDOW_START="$NOW"
+    fi
+
+    RESTART_COUNT=$((RESTART_COUNT + 1))
+    if [ "$RESTART_COUNT" -gt "$MAX_RESTARTS" ]; then
+        log "Too many crashes (${MAX_RESTARTS}) within ${WINDOW_SEC}s; halting restart loop."
+        exit "$EXIT_CODE"
+    fi
+
+    log "Restarting (${RESTART_COUNT}/${MAX_RESTARTS}) in ${DELAY_SEC}s..."
+    sleep "$DELAY_SEC"
+done
+HSUPEOF
+chmod +x "$BIN_DIR/overpulse-supervisor"
+sh -n "$BIN_DIR/overpulse-supervisor"
+
 echo "=== [3/4] Routing hub-ui Inside ~/bin/overpulse ==="
 if [ ! -f "$ROUTER" ]; then
   cat <<'RTR' > "$ROUTER"
@@ -2548,7 +2905,7 @@ case "$cmd" in
       exec "$HOME/.local/bin/aicore" "$cmd" "$@"
     fi
     echo "overpulse: $cmd needs the AICore engine (run install.sh first)" >&2
-    echo "Usage: overpulse {hub-ui|hud|decoder|profile}" >&2
+    echo "Usage: overpulse {hub-ui|hud|decoder|profile|games|supervise}" >&2
     exit 1
     ;;
 esac
@@ -2590,6 +2947,8 @@ if [ -d "$REPO_DIR/.git" ]; then
   mkdir -p "$REPO_DIR/bin" "$REPO_DIR/hub-ui"
   cp "$ROUTER" "$REPO_DIR/bin/overpulse"
   cp "$BIN_DIR/overpulse-hub-ui" "$REPO_DIR/bin/overpulse-hub-ui"
+  cp "$BIN_DIR/overpulse-hub-scan" "$REPO_DIR/bin/overpulse-hub-scan"
+  cp "$BIN_DIR/overpulse-supervisor" "$REPO_DIR/bin/overpulse-supervisor"
   cp "$HUB_DIR/server.py" "$HUB_DIR/index.html" "$REPO_DIR/hub-ui/"
   AUTO="$HOME_DIR/overpulse-auto-repair.sh"
   if [ -f "$AUTO" ]; then
@@ -2600,7 +2959,7 @@ if [ -d "$REPO_DIR/.git" ]; then
   fi
   (
     cd "$REPO_DIR"
-    git add bin/overpulse bin/overpulse-hub-ui hub-ui/server.py hub-ui/index.html
+    git add bin/overpulse bin/overpulse-hub-ui bin/overpulse-hub-scan bin/overpulse-supervisor hub-ui/server.py hub-ui/index.html
     if [ -f overpulse-all-in.sh ]; then git add overpulse-all-in.sh; fi
     if [ -f overpulse-auto-repair.sh ]; then git add overpulse-auto-repair.sh; fi
     if git diff --cached --quiet; then

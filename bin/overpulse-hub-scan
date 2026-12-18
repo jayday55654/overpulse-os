@@ -1,0 +1,76 @@
+#!/system/bin/sh
+# Overpulse OS game library scanner.
+# Indexes Android game packages and PC .exe files into a small JSON catalog.
+# Writes only inside the Overpulse state directory. No root is needed.
+
+HOME_DIR="${HOME:-/data/overpulse}"
+STATE_DIR="${OVERPULSE_STATE_DIR:-$HOME_DIR/.local/state/aicore}"
+CATALOG="${OVERPULSE_CATALOG:-$STATE_DIR/hub-catalog.json}"
+PC_GAMES_DIR="${OVERPULSE_PC_GAMES_DIR:-$HOME_DIR/overpulse-games}"
+if [ -n "${OVERPULSE_PC_RUNNER:-}" ]; then
+    PC_RUNNER="$OVERPULSE_PC_RUNNER"
+elif command -v overpulse-pc-run >/dev/null 2>&1; then
+    PC_RUNNER="$(command -v overpulse-pc-run)"
+else
+    PC_RUNNER="$HOME_DIR/.local/bin/overpulse-pc-run"
+fi
+
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+mkdir -p "$PC_GAMES_DIR" 2>/dev/null || true
+
+json_escape() {
+    printf '%s' "$1" | tr '\n\r\t' '   ' | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+PC_READY="false"
+[ -x "$PC_RUNNER" ] && PC_READY="true"
+
+TMP="${CATALOG}.tmp.$$"
+trap 'rm -f "$TMP"' EXIT HUP INT TERM
+COUNT=0
+
+{
+    echo "{"
+    echo "  \"pc_runner_ready\": ${PC_READY},"
+    echo "  \"games\": ["
+    FIRST=1
+
+    for exe in "$PC_GAMES_DIR"/*.exe "$PC_GAMES_DIR"/*/*.exe; do
+        [ -f "$exe" ] || continue
+        NAME="$(json_escape "$(basename "$exe" .exe)")"
+        TARGET="$(json_escape "$exe")"
+        RUNNER="$(json_escape "$PC_RUNNER")"
+        [ "$FIRST" -eq 0 ] && echo ","
+        printf '    {"title":"%s","type":"pc-native","target":"%s","runner":"%s"}' \
+            "$NAME" "$TARGET" "$RUNNER"
+        FIRST=0
+        COUNT=$((COUNT + 1))
+    done
+
+    if command -v cmd >/dev/null 2>&1 && command -v dumpsys >/dev/null 2>&1; then
+        for pkg in $(cmd package list packages -3 2>/dev/null | cut -d: -f2); do
+            case "$pkg" in ''|*[!A-Za-z0-9._]*) continue ;; esac
+            IS_GAME="$(dumpsys package "$pkg" 2>/dev/null | grep -c "category=GAME" || true)"
+            if [ "${IS_GAME:-0}" -gt 0 ]; then
+                PKG_ESC="$(json_escape "$pkg")"
+                [ "$FIRST" -eq 0 ] && echo ","
+                printf '    {"title":"%s","type":"android-native","target":"%s","runner":"monkey"}' \
+                    "$PKG_ESC" "$PKG_ESC"
+                FIRST=0
+                COUNT=$((COUNT + 1))
+            fi
+        done
+    fi
+
+    echo ""
+    echo "  ]"
+    echo "}"
+} > "$TMP" 2>/dev/null || {
+    echo "overpulse-hub-scan: cannot write catalog: $CATALOG" >&2
+    exit 1
+}
+
+mv "$TMP" "$CATALOG" || exit 1
+chmod 0664 "$CATALOG" 2>/dev/null || true
+trap - EXIT HUP INT TERM
+echo "catalog=$CATALOG games=$COUNT pc_runner_ready=$PC_READY"

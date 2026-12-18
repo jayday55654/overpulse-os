@@ -30,6 +30,8 @@ while IFS= read -r rel; do
   case "$rel" in
     overpulse.rc) src="$REPO/device/overpulse/arm64/overpulse.rc" ;;
     overpulse-os/overpulse-hub-ui) src="$REPO/bin/overpulse-hub-ui" ;;
+    overpulse-os/overpulse-hub-scan) src="$REPO/bin/overpulse-hub-scan" ;;
+    overpulse-os/overpulse-supervisor) src="$REPO/bin/overpulse-supervisor" ;;
     overpulse-os/hub-ui/*) src="$REPO/hub-ui/${rel#overpulse-os/hub-ui/}" ;;
     overpulse-os/*) src="$REPO/${rel#overpulse-os/}" ;;
     *) fail "unknown prebuilt path in product mk: $rel" ;;

@@ -86,6 +86,8 @@ expect_has "$IMG" /opt/overpulse-os/android-worker.sh
 expect_has "$IMG" /opt/overpulse-os/hub-ui/server.py
 expect_has "$IMG" /opt/overpulse-os/hub-ui/index.html
 expect_has "$IMG" /opt/overpulse-os/overpulse-all-in.sh
+expect_has "$IMG" /opt/overpulse-os/overpulse-hub-scan
+expect_has "$IMG" /opt/overpulse-os/overpulse-supervisor
 expect_has "$IMG" /opt/overpulse-os/overpulse-auto-repair.sh
 expect_has "$IMG" /opt/overpulse-os/apply-overpulse-tier.sh
 expect_mode "$IMG" /opt/overpulse-os/apply-overpulse-tier.sh 0755
@@ -132,6 +134,8 @@ img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-early.sh' || fail "Android early tier service wrong"
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'start overpulse-tier' || fail "Android early tier action missing"
 expect_has "$IMG3" /opt/overpulse-os/overpulse-tier-early.sh
+expect_has "$IMG3" /opt/overpulse-os/overpulse-hub-scan
+expect_has "$IMG3" /opt/overpulse-os/overpulse-supervisor
 ok "android image: init rc registered with /system paths"
 
 # --- Test 4: missing bash/tmux is rejected before injection ----------

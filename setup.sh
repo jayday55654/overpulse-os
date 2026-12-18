@@ -338,7 +338,7 @@ case "$cmd" in
     [ -f "$LOG_FILE" ] && tail -n 5 "$LOG_FILE" || true
     ;;
   help|-h|--help)
-    echo "Usage: overpulse {hud|hub-ui|hal-detect|caps-check|sys-guard|game-launcher|autopilot|decoder|profile|trim|shell}"
+    echo "Usage: overpulse {hud|hub-ui|hal-detect|caps-check|sys-guard|game-launcher|autopilot|decoder|profile|games|supervise|trim|shell}"
     ;;
   *)
     # Keep the full AICore command set available from the existing engine.
@@ -348,7 +348,7 @@ case "$cmd" in
     if [ -x "$HOME/.local/bin/aicore" ]; then
       exec "$HOME/.local/bin/aicore" "$cmd" "$@"
     fi
-    echo "Usage: overpulse {hud|hub-ui|hal-detect|caps-check|sys-guard|game-launcher|autopilot|decoder|profile|trim|shell}" >&2
+    echo "Usage: overpulse {hud|hub-ui|hal-detect|caps-check|sys-guard|game-launcher|autopilot|decoder|profile|games|supervise|trim|shell}" >&2
     exit 1
     ;;
 esac

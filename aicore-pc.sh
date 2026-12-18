@@ -777,6 +777,42 @@ cmd_cloud() {
   esac
 }
 
+# ============================ GAME CATALOG / SUPERVISOR ============================
+overpulse_find_tool() {
+  local n=$1 p
+  if [ -n "${OVERPULSE_TOOL_DIR:-}" ] && [ -f "$OVERPULSE_TOOL_DIR/$n" ]; then echo "$OVERPULSE_TOOL_DIR/$n"; return 0; fi
+  for p in "$(dirname "$SELF")/$n" "$(dirname "$SELF")/bin/$n" "/opt/overpulse-os/$n" "$HOME/bin/$n" "$HOME/overpulse-worker/bin/$n"; do
+    [ -f "$p" ] && { echo "$p"; return 0; }
+  done
+  command -v "$n" 2>/dev/null || return 1
+}
+
+cmd_games() {
+  local a=${1:-status} tool catalog out
+  catalog="${OVERPULSE_CATALOG:-$HOME/.local/state/aicore/hub-catalog.json}"
+  tool=$(overpulse_find_tool overpulse-hub-scan 2>/dev/null || true)
+  case "$a" in
+    scan)
+      [ -n "$tool" ] || die "overpulse-hub-scan not found (install Overpulse OS scripts or set OVERPULSE_TOOL_DIR)"
+      out=$(sh "$tool" 2>&1) || die "game scan failed: $out"
+      say "$out"
+      ;;
+    status|list)
+      [ -f "$catalog" ] || die "no game catalog yet: run 'overpulse games scan'"
+      cat "$catalog"
+      ;;
+    *) die "usage: games scan | status";;
+  esac
+}
+
+cmd_supervise() {
+  local tool
+  [ "$#" -gt 0 ] || die "usage: supervise [--max N] [--window SEC] [--delay SEC] <command> [args...]"
+  tool=$(overpulse_find_tool overpulse-supervisor 2>/dev/null || true)
+  [ -n "$tool" ] || die "overpulse-supervisor not found (install Overpulse OS scripts or set OVERPULSE_TOOL_DIR)"
+  exec sh "$tool" "$@"
+}
+
 # ============================ DECODER / SCALING ============================
 cmd_perf_profile() {
   local a=${1:-status} mem_kb cores sdk hint
@@ -807,8 +843,10 @@ cmd_perf_profile() {
 
 cmd_decoder() {
   local action=${1:-status}; shift || true
-  local t files="" codecs="" tools="" devs="" evidence="" hw="unknown" sw="limited" kind
+  local t arch egl files="" codecs="" tools="" devs="" evidence="" hw="unknown" sw="limited" mode kind
   local warning="WARN software decoding uses CPU; on older phones it can add heat and drain battery. Test short clips first."
+  arch=$(uname -m 2>/dev/null || echo unknown)
+  egl=$(getprop ro.hardware.egl 2>/dev/null || true)
   for t in ffmpeg ffprobe mpv vlc gst-discoverer-1.0 mediainfo; do
     command -v "$t" >/dev/null 2>&1 && tools="${tools:+$tools }$t"
   done
@@ -822,17 +860,20 @@ cmd_decoder() {
       codecs=$(grep -hoE '(OMX|c2)\.[A-Za-z0-9_.-]+' "$t" 2>/dev/null | awk '!seen[$0]++' | head -n 12 | paste -sd, - 2>/dev/null || true)
     fi
   done
-  for t in /dev/video*; do
+  for t in /dev/video* /dev/dri/*; do
     [ -e "$t" ] || continue
     devs="${devs:+$devs }$t"
   done
-  [ -n "$files$devs" ] && hw="likely"
+  [ -n "$files$devs$egl" ] && hw="likely"
+  mode="software-fallback"; [ "$hw" = likely ] && mode="hardware-capable"
   [ -n "$files" ] && evidence="codec_config=$files"
-  [ -n "$devs" ] && evidence="${evidence:+$evidence; }video_devices=$devs"
+  [ -n "$devs" ] && evidence="${evidence:+$evidence; }devices=$devs"
+  [ -n "$egl" ] && evidence="${evidence:+$evidence; }egl=$egl"
   [ -n "$evidence" ] || evidence="none"
   case "$action" in
     status|caps|inspect)
       say "=== Overpulse Decoder Capabilities ==="
+      say "arch=$arch decode_mode=$mode npu_apu_tpu_accel=not a feature yet"
       say "hardware_decode=$hw"
       say "hardware_evidence=$evidence"
       say "software_fallback=$sw"
@@ -880,7 +921,7 @@ cmd_install_bins() {
   printf '#!/usr/bin/env bash\nexec "%s/aicore" "$@"\n' "$d" >"$d/overpulse"; chmod 755 "$d/overpulse"
   cloud_write_py
   if [ "${1:-}" = "--shims" ]; then
-    local s; for s in hal-detect caps-check sys-guard vnput-router game-launcher autopilot shell status hud trim store favs input-profile budget snapshot report hub-ui cloud decoder profile selftest; do
+    local s; for s in hal-detect caps-check sys-guard vnput-router game-launcher autopilot shell status hud trim store favs input-profile budget snapshot report hub-ui cloud decoder profile games supervise selftest; do
       printf '#!/usr/bin/env bash\nexec "%s/aicore" %s "$@"\n' "$d" "$s" >"$d/aicore-$s"; chmod 755 "$d/aicore-$s"; done
   fi
   say "installed: $d/overpulse  (also available as: aicore)"
@@ -922,7 +963,13 @@ cmd_selftest() {
   t_crlf()     { ! grep -q "$(printf '\r')" "$SELF"; }
   t_hub()     { ! A hub-ui set theme=evil && A hub-ui set theme=cyan anim=scan && A hub-ui render && [ -s "$H/hub/index.html" ] && A hub-ui show; }
   t_input()   { A input-profile set c1 INPUT_LAYOUT=wasd && ! A input-profile set c1 LD_PRELOAD=x && grep -q 'INPUT_LAYOUT=wasd' "$H/input/c1.env"; }
-  t_decoder() { A decoder status | grep -q 'hardware_decode=' && A decoder status | grep -q 'WARN software decoding'; ! A decoder probe "" 2>/dev/null && ! A decoder probe "/tmp/overpulse-missing-file" 2>/dev/null && ! A decoder probe "x;id" 2>/dev/null; }
+  t_decoder() { A decoder status | grep -q 'hardware_decode=' && A decoder status | grep -q 'decode_mode=' && A decoder status | grep -q 'not a feature yet' && A decoder status | grep -q 'WARN software decoding'; ! A decoder probe "" 2>/dev/null && ! A decoder probe "/tmp/overpulse-missing-file" 2>/dev/null && ! A decoder probe "x;id" 2>/dev/null; }
+  t_games()   { mkdir -p "$T/gamein" "$H/state"; : > "$T/gamein/Test Game.exe"
+                OVERPULSE_STATE_DIR="$H/state" OVERPULSE_CATALOG="$H/state/hub-catalog.json" OVERPULSE_PC_GAMES_DIR="$T/gamein" A games scan | grep -q 'games=' &&
+                [ -s "$H/state/hub-catalog.json" ] && OVERPULSE_STATE_DIR="$H/state" OVERPULSE_CATALOG="$H/state/hub-catalog.json" A games status | grep -q 'pc-native'; }
+  t_supervise(){ printf '#!/bin/sh\necho run >> "%s"\nexit 7\n' "$T/sup-count" > "$T/sup-fail.sh"
+                OVERPULSE_STATE_DIR="$H/state" A supervise --max 2 --window 60 --delay 0 sh "$T/sup-fail.sh" >/dev/null 2>&1; local rc=$?
+                [ "$rc" = 7 ] && [ "$(grep -c '^run$' "$T/sup-count")" = 3 ] && grep -q 'Too many crashes' "$H/state/supervisor.log"; }
   t_profile() { A profile status | grep -q 'suggested=' && A profile eco | grep -q 'profile=eco' && A profile auto | grep -q 'profile=auto'; }
   t_report()  { A report && ls "$H"/reports/*.txt; }
   t_cloud() {
@@ -958,6 +1005,8 @@ cmd_selftest() {
   ck "hub-ui theme/anim/render/show" t_hub
   ck "input-profile allowlist" t_input
   ck "decoder capability and safe probe checks" t_decoder
+  ck "game catalog scan and status" t_games
+  ck "crash supervisor bounded restart" t_supervise
   ck "profile auto/eco/balanced/turbo scaling" t_profile
   ck "report" t_report
   ck "cloud auth, upload, traversal block" t_cloud
@@ -974,6 +1023,7 @@ Overpulse OS $AICORE_VERSION ($AICORE_EDITION), powered by AICore - user-space o
   store set-url|list|get|installed|rm | favs list|add|rm|run | input-profile list|show|set|reset
   snapshot create|list|restore | report | hub-ui show|render|open|set|wallpaper | cloud start|stop|status|token
   decoder [status|probe <path-or-url> [auto|hardware|software]] | profile [status|auto|eco|balanced|turbo]
+  games scan|status | supervise [--max N] [--window SEC] [--delay SEC] <command> [args...]
   install-bins [--shims] | selftest
 $(declare -F plat_cmd_cross86_info >/dev/null && echo "  cross86-info | cross86-run <x86_64_binary> [args...]")
 EOF
@@ -1000,6 +1050,8 @@ case "$cmd" in
   cloud)          cmd_cloud "$@";;
   decoder)        cmd_decoder "$@";;
   profile)        cmd_perf_profile "$@";;
+  games)          cmd_games "$@";;
+  supervise)      cmd_supervise "$@";;
   install-bins)   cmd_install_bins "$@";;
   selftest)       cmd_selftest "$@";;
   version|--version) say "Overpulse OS $AICORE_VERSION ($AICORE_EDITION)";;

@@ -128,7 +128,7 @@ if [ -f "$REPO/android-worker.sh" ]; then
   sed -i 's/\r$//' "$PAY$IN_SCRIPT_DIR/android-worker.sh"
   chmod 755 "$PAY$IN_SCRIPT_DIR/android-worker.sh"
 fi
-for f in overpulse-all-in.sh overpulse-auto-repair.sh apply-overpulse-tier.sh overpulse-tier-early.sh bin/overpulse-hub-ui; do
+for f in overpulse-all-in.sh overpulse-auto-repair.sh apply-overpulse-tier.sh overpulse-tier-early.sh bin/overpulse-hub-ui bin/overpulse-hub-scan bin/overpulse-supervisor; do
   [ -f "$REPO/$f" ] || continue
   base="${f##*/}"
   cp "$REPO/$f" "$PAY$IN_SCRIPT_DIR/$base"
@@ -280,6 +280,12 @@ if [ -f "$REPO/apply-overpulse-tier.sh" ]; then
 fi
 if [ -f "$REPO/overpulse-tier-early.sh" ]; then
   img_has "$IN_SCRIPT_DIR/overpulse-tier-early.sh" || die "overpulse-tier-early.sh missing after injection"
+fi
+if [ -f "$REPO/bin/overpulse-hub-scan" ]; then
+  img_has "$IN_SCRIPT_DIR/overpulse-hub-scan" || die "overpulse-hub-scan missing after injection"
+fi
+if [ -f "$REPO/bin/overpulse-supervisor" ]; then
+  img_has "$IN_SCRIPT_DIR/overpulse-supervisor" || die "overpulse-supervisor missing after injection"
 fi
 if [ -f "$REPO/hub-ui/index.html" ]; then
   img_has "$IN_SCRIPT_DIR/hub-ui/index.html" || die "hub-ui/index.html missing after injection"

@@ -107,6 +107,8 @@ stage_device_tree() {
     cp "$REPO/$f" "$pre/overpulse-os/$f" || die "cannot stage $f"
   done
   cp "$REPO/bin/overpulse-hub-ui" "$pre/overpulse-os/overpulse-hub-ui" || die "cannot stage hub launcher"
+  cp "$REPO/bin/overpulse-hub-scan" "$pre/overpulse-os/overpulse-hub-scan" || die "cannot stage hub scanner"
+  cp "$REPO/bin/overpulse-supervisor" "$pre/overpulse-os/overpulse-supervisor" || die "cannot stage crash supervisor"
   cp "$REPO/hub-ui/server.py" "$REPO/hub-ui/index.html" "$pre/overpulse-os/hub-ui/" || die "cannot stage hub-ui"
   note "staged device tree and payload in $dst"
 }

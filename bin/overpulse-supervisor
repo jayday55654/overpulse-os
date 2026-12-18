@@ -1,0 +1,74 @@
+#!/system/bin/sh
+# Lightweight crash-recovery supervisor for Overpulse OS.
+# Restarts a failed command, but stops after too many crashes in one window so
+# it can never create an infinite rapid restart loop.
+
+HOME_DIR="${HOME:-/data/overpulse}"
+STATE_DIR="${OVERPULSE_STATE_DIR:-$HOME_DIR/.local/state/aicore}"
+LOG_FILE="${OVERPULSE_SUPERVISOR_LOG:-$STATE_DIR/supervisor.log}"
+MAX_RESTARTS="${OVERPULSE_SUPERVISOR_MAX:-5}"
+WINDOW_SEC="${OVERPULSE_SUPERVISOR_WINDOW:-60}"
+DELAY_SEC="${OVERPULSE_SUPERVISOR_DELAY:-2}"
+
+usage() {
+    echo "usage: overpulse-supervisor [--max N] [--window SEC] [--delay SEC] <command> [args...]" >&2
+}
+
+is_uint() {
+    case "${1:-}" in ''|*[!0-9]*) return 1 ;; esac
+    return 0
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --max) [ "$#" -ge 2 ] || { usage; exit 2; }; MAX_RESTARTS="$2"; shift 2 ;;
+        --window) [ "$#" -ge 2 ] || { usage; exit 2; }; WINDOW_SEC="$2"; shift 2 ;;
+        --delay) [ "$#" -ge 2 ] || { usage; exit 2; }; DELAY_SEC="$2"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; break ;;
+        -*) echo "overpulse-supervisor: unknown option: $1" >&2; usage; exit 2 ;;
+        *) break ;;
+    esac
+done
+
+[ "$#" -gt 0 ] || { usage; exit 2; }
+for n in "$MAX_RESTARTS" "$WINDOW_SEC" "$DELAY_SEC"; do
+    is_uint "$n" || { echo "overpulse-supervisor: numeric option needed" >&2; exit 2; }
+done
+
+mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+
+log() {
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo now) [SUPERVISOR] $1" >> "$LOG_FILE" 2>/dev/null || true
+}
+
+RESTART_COUNT=0
+WINDOW_START="$(date +%s 2>/dev/null || echo 0)"
+is_uint "$WINDOW_START" || WINDOW_START=0
+
+log "Starting supervised command: $*"
+while :; do
+    "$@"
+    EXIT_CODE=$?
+    log "Process exited with code ${EXIT_CODE}"
+
+    if [ "$EXIT_CODE" -eq 0 ] || [ "$EXIT_CODE" -eq 143 ] || [ "$EXIT_CODE" -eq 137 ]; then
+        exit "$EXIT_CODE"
+    fi
+
+    NOW="$(date +%s 2>/dev/null || echo 0)"
+    is_uint "$NOW" || NOW=0
+    if [ "$WINDOW_START" -gt 0 ] && [ "$NOW" -gt 0 ] && [ $((NOW - WINDOW_START)) -gt "$WINDOW_SEC" ]; then
+        RESTART_COUNT=0
+        WINDOW_START="$NOW"
+    fi
+
+    RESTART_COUNT=$((RESTART_COUNT + 1))
+    if [ "$RESTART_COUNT" -gt "$MAX_RESTARTS" ]; then
+        log "Too many crashes (${MAX_RESTARTS}) within ${WINDOW_SEC}s; halting restart loop."
+        exit "$EXIT_CODE"
+    fi
+
+    log "Restarting (${RESTART_COUNT}/${MAX_RESTARTS}) in ${DELAY_SEC}s..."
+    sleep "$DELAY_SEC"
+done

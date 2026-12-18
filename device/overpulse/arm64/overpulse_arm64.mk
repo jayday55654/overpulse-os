@@ -33,6 +33,8 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-auto-repair.sh:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-auto-repair.sh \
     $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-autocheck.sh:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-autocheck.sh \
     $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-hub-ui:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-hub-ui \
+    $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-hub-scan:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-hub-scan \
+    $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-supervisor:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-supervisor \
     $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-startup.sh:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-startup.sh \
     $(LOCAL_PATH)/prebuilt/overpulse-os/overpulse-tier-early.sh:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/overpulse-tier-early.sh \
     $(LOCAL_PATH)/prebuilt/overpulse-os/PROBLEMS-AND-FIXES.md:$(TARGET_COPY_OUT_SYSTEM)/opt/overpulse-os/PROBLEMS-AND-FIXES.md \

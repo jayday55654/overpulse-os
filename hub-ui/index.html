@@ -603,9 +603,14 @@
                 SteamOS / Proton / Winlator
               </button>
             </div>
-            <button id="btnToggleAddGame" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
-              + Add Play / SteamOS Game
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnScanGames" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
+                Scan Android / PC Games
+              </button>
+              <button id="btnToggleAddGame" type="button" class="px-4 py-2 rounded-full text-xs font-semibold bg-[var(--secondary)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">
+                + Add Play / SteamOS Game
+              </button>
+            </div>
           </div>
 
           <!-- Add Game Form (Hidden by Default) -->
@@ -1016,6 +1021,9 @@
         reducedMotion: false,
         decoder: {
           source: "none",
+          arch: "",
+          decode_mode: "unknown",
+          npu_apu_tpu_accel: "not a feature yet",
           hardware_decode: "unknown",
           hardware_evidence: "No probe yet.",
           software_fallback: "unknown",
@@ -1169,6 +1177,9 @@
         return {
           ok: true,
           source: "demo",
+          arch: "browser",
+          decode_mode: "unknown",
+          npu_apu_tpu_accel: "not a feature yet",
           hardware_decode: "unknown",
           hardware_evidence: "Live hardware codec config needs the local Hub server (python3) on the phone or VM.",
           software_fallback: codecs.length ? "available (browser media pipeline)" : "unknown",
@@ -1185,12 +1196,14 @@
         const d = state.decoder;
         const hw = String(d.hardware_decode || "unknown");
         const sw = String(d.software_fallback || "unknown");
-        el("decoderModeBadge").textContent = "Source: " + (d.source || "local") + " • HW: " + hw;
+        el("decoderModeBadge").textContent = "Source: " + (d.source || "local") + " • HW: " + hw + (d.decode_mode ? " • " + d.decode_mode : "");
         el("decoderHw").textContent = hw;
-        el("decoderHwEvidence").textContent = d.hardware_evidence || "No hardware codec hints found.";
+        const archText = d.arch ? "Arch: " + d.arch + ". " : "";
+        el("decoderHwEvidence").textContent = archText + (d.hardware_evidence || "No hardware codec hints found.");
         el("decoderSw").textContent = sw;
         const tools = Array.isArray(d.software_tools) ? d.software_tools : [];
-        el("decoderSwTools").textContent = tools.length ? "Tools: " + tools.join(", ") : "No local decode tools found.";
+        const npuText = d.npu_apu_tpu_accel ? " NPU/APU/TPU: " + d.npu_apu_tpu_accel + "." : "";
+        el("decoderSwTools").textContent = (tools.length ? "Tools: " + tools.join(", ") : "No local decode tools found.") + npuText;
         const codecs = Array.isArray(d.codecs) ? d.codecs : [];
         el("decoderCodecs").textContent = codecs.length ? codecs.slice(0, 12).join("\n") : "No codec hints found.";
         const warns = Array.isArray(d.warnings) ? d.warnings : [];
@@ -1601,6 +1614,57 @@
         });
       });
 
+      function mapScannedGame(g, idx) {
+        const isPc = g && g.type === "pc-native";
+        const title = String((g && g.title) || "Unknown game");
+        const target = String((g && g.target) || "");
+        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
+        return {
+          id: "scan-" + (isPc ? "pc" : "android") + "-" + slug + "-" + idx,
+          title,
+          platform: isPc ? "steamos" : "play",
+          engine: isPc ? "PC game (scanned)" : "Android app (scanned)",
+          cmd: target,
+          badge: isPc ? "PC" : "ANDROID",
+          gradient: isPc
+            ? "linear-gradient(135deg, #4f46e5, #0ea5e9)"
+            : "linear-gradient(135deg, #059669, #0f766e)"
+        };
+      }
+
+      function mergeScannedGames(games) {
+        const mapped = (Array.isArray(games) ? games : []).map(mapScannedGame);
+        state.games = mapped.concat(state.games.filter((g) => !String(g.id).startsWith("scan-")));
+        return mapped.length;
+      }
+
+      async function scanGames() {
+        try {
+          const out = await opPostJson("/api/games", { action: "scan" });
+          if (!out || out.ok === false) throw new Error((out && out.error) || "scan failed");
+          const count = mergeScannedGames(out.games);
+          state.logs.push(nowIso() + " [OK] Game scan found " + count + " item(s)");
+          syncUI();
+          showToast("Game scan found " + count + " item(s)");
+        } catch (err) {
+          state.logs.push(nowIso() + " [SKIP] Game scan unavailable: " + err.message);
+          showToast("Game scan needs the local Hub server");
+        }
+      }
+
+      async function loadCachedGames() {
+        try {
+          const res = await fetch("/api/games", { cache: "no-store" });
+          if (!res.ok) return;
+          const out = await res.json();
+          if (out && out.ok && Array.isArray(out.games) && out.games.length) {
+            mergeScannedGames(out.games);
+            syncUI();
+          }
+        } catch (_) {}
+      }
+
+      el("btnScanGames").addEventListener("click", scanGames);
       el("btnToggleAddGame").addEventListener("click", () => el("addGameForm").classList.toggle("hidden"));
       el("btnCancelAddGame").addEventListener("click", () => el("addGameForm").classList.add("hidden"));
       el("addGameForm").addEventListener("submit", (e) => {
@@ -1977,6 +2041,7 @@
       updateClock();
       drawHolo();
       inspectDecoder(true);
+      loadCachedGames();
       opFetchStatus();
       opStartSSE();
       setInterval(opFetchStatus, 4000);
