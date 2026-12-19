@@ -1,0 +1,31 @@
+{
+  "schema": "overpulse-ai-slots-v1",
+  "endpoint": "http://127.0.0.1:8081/v1",
+  "active_slot": "fast",
+  "slots": {
+    "fast": {
+      "label": "Gemma 4 Edge (Lock Screen & Guard)",
+      "model_file": "gemma-4-e4b-q4_k_m.gguf",
+      "ctx_size": 4096,
+      "threads": 4
+    },
+    "vision": {
+      "label": "Qwen 3.5 Multimodal (Camera / OCR)",
+      "model_file": "qwen3.5-4b-q4_k_m.gguf",
+      "ctx_size": 4096,
+      "threads": 4
+    },
+    "coder": {
+      "label": "Coding / Reasoning Slot",
+      "model_file": "qwen3.8-27b-q4_k_m.gguf",
+      "ctx_size": 8192,
+      "threads": 6
+    },
+    "command": {
+      "label": "Ultron Command Center (Agentic Routing)",
+      "model_file": "qwen3.5-4b-q4_k_m.gguf",
+      "ctx_size": 8192,
+      "threads": 4
+    }
+  }
+}

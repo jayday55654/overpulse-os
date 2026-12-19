@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# Overpulse OS Optimizer.
+# Cleans stray state, prunes old temporary files and backups, fixes CLI modes,
+# and writes atomic optimizer state. It never deletes active config data and
+# pauses while the workload lock is active. No root is needed.
+set -euo pipefail
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'EOF'
+Usage: overpulse-optimize [options]
+
+Options:
+  --once              Run one optimization cycle (default).
+  --loop <seconds>    Run cycles forever (or up to --max-cycles) with a delay.
+  --max-cycles <n>    Stop after n cycles. 0 means no limit.
+  --keep-backups <n>  Keep the newest n optimizer backup folders (minimum 1).
+  --dry-run           Report planned actions without writing state or deleting.
+  --strict            Exit 1 when warnings are found.
+  -h, --help          Show this help and exit without writing files.
+
+It writes one JSON result per cycle. A workload lock defers the cycle.
+EOF
+  exit 0
+fi
+
+USER_HOME="${HOME:-/data/local/tmp}"
+CFG_DIR="$USER_HOME/.config/overpulse"
+STATE_DIR="$USER_HOME/.local/state/overpulse"
+AICORE_STATE="$USER_HOME/.local/state/aicore"
+LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-$AICORE_STATE/active_workload}"
+SLOTS_FILE="${OVERPULSE_SLOTS_JSON:-$USER_HOME/.local/share/aicore/slots.json}"
+OPT_STATE="$STATE_DIR/optimizer-state.json"
+BACKUP_DIR="$STATE_DIR/optimizer-backups"
+
+MODE="once"
+INTERVAL=300
+MAX_CYCLES=1
+KEEP_BACKUPS=5
+DRY_RUN=0
+STRICT=0
+STOP_REQUESTED=0
+
+on_signal() { STOP_REQUESTED=1; }
+trap on_signal INT TERM
+
+require_int() {
+  local flag="$1" val="${2:-}"
+  case "$val" in
+    ''|*[!0-9]*) echo "Error: $flag requires a non-negative integer" >&2; exit 2 ;;
+  esac
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --once) MODE="once"; MAX_CYCLES=1; shift ;;
+    --loop)
+      [ "$#" -ge 2 ] || { echo "Error: --loop requires <seconds>" >&2; exit 2; }
+      require_int "--loop" "$2"
+      [ "$2" -ge 1 ] || { echo "Error: --loop requires at least 1 second" >&2; exit 2; }
+      MODE="loop"; INTERVAL="$2"; shift 2 ;;
+    --max-cycles)
+      [ "$#" -ge 2 ] || { echo "Error: --max-cycles requires <n>" >&2; exit 2; }
+      require_int "--max-cycles" "$2"
+      MAX_CYCLES="$2"; shift 2 ;;
+    --keep-backups)
+      [ "$#" -ge 2 ] || { echo "Error: --keep-backups requires <n>" >&2; exit 2; }
+      require_int "--keep-backups" "$2"
+      KEEP_BACKUPS="$2"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --strict) STRICT=1; shift ;;
+    *) echo "Unknown flag: $1" >&2; exit 2 ;;
+  esac
+done
+
+mkdir -p "$CFG_DIR" "$STATE_DIR" "$BACKUP_DIR"
+
+run_cycle() {
+  local cycle_num="$1"
+
+  if [ -e "$LOCK_FILE" ]; then
+    now_s="$(date +%s)"
+    lock_s="$(stat -c %Y "$LOCK_FILE" 2>/dev/null || echo "$now_s")"
+    age_s=$(( now_s - lock_s ))
+    [ "$age_s" -lt 0 ] && age_s=0
+    printf '{"schema":"overpulse-optimizer-result-v1","cycle":%d,"status":"deferred","reason":"active_workload_lock","lock_age_sec":%d}\n' "$cycle_num" "$age_s"
+    return 0
+  fi
+
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf '{"schema":"overpulse-optimizer-result-v1","cycle":%d,"status":"skipped","reason":"python3_missing"}\n' "$cycle_num"
+    [ "$STRICT" -eq 1 ] && return 1
+    return 0
+  fi
+
+  local rc=0
+  set +e
+  python3 - "$USER_HOME" "$CFG_DIR" "$OPT_STATE" "$BACKUP_DIR" "$SLOTS_FILE" "$KEEP_BACKUPS" "$DRY_RUN" "$cycle_num" <<'PY'
+import hashlib, json, os, shutil, sys, time
+from pathlib import Path
+
+home, cfg_dir, state_path, backup_root, slots_path = map(Path, sys.argv[1:6])
+keep_backups = max(1, int(sys.argv[6]))
+dry_run = sys.argv[7] == "1"
+cycle_num = int(sys.argv[8])
+
+actions, warnings, missing_workers = [], [], []
+
+
+def atomic_write_json(target: Path, payload: dict):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f".{target.name}.tmp.{os.getpid()}")
+    try:
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, target)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+json_targets = [
+    (cfg_dir / "mood-lockscreen.json", dict),
+    (cfg_dir / "nav-circle.json", dict),
+    (cfg_dir / "pc-compat.json", dict),
+    (cfg_dir / "command-center.json", dict),
+    (cfg_dir / "gaming-hud.json", dict),
+    (slots_path, dict),
+]
+config_hashes = {}
+for p, expected_type in json_targets:
+    if not p.exists():
+        continue
+    raw = p.read_bytes()
+    config_hashes[str(p)] = hashlib.sha256(raw).hexdigest()
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+        if not isinstance(parsed, expected_type):
+            warnings.append(f"bad_schema:{p.name}")
+            continue
+        if p.name == "slots.json" and not isinstance(parsed.get("slots"), dict):
+            warnings.append("bad_schema:slots.json:missing_slots_dict")
+        if p.name == "mood-lockscreen.json" and "ok" in parsed:
+            parsed.pop("ok", None)
+            if not dry_run:
+                atomic_write_json(p, parsed)
+            actions.append("cleaned_stray_ok:mood-lockscreen.json")
+    except Exception as exc:
+        warnings.append(f"invalid_json:{p.name}:{exc}")
+
+expected_workers = [
+    "overpulse-mood-drawer", "overpulse-nav-circle", "overpulse-pc-compat",
+    "overpulse-ultron", "overpulse-ai-route", "overpulse-gaming-hud",
+    "overpulse-ultron-advisor", "overpulse-ultron-ask", "overpulse-ultron-audit",
+    "overpulse-optimize", "overpulse-pack-release",
+]
+bin_dir = home / "bin"
+for name in expected_workers:
+    exe = bin_dir / name
+    if not exe.exists():
+        missing_workers.append(name)
+    elif exe.is_file() and not os.access(exe, os.X_OK):
+        if not dry_run:
+            exe.chmod(0o755)
+        actions.append(f"chmod_755:{name}")
+
+cutoff = time.time() - 86400
+for root in (cfg_dir, state_path.parent):
+    if root.is_dir():
+        for tmp_file in root.rglob("*.tmp*"):
+            try:
+                if tmp_file.is_file() and tmp_file.stat().st_mtime < cutoff:
+                    if not dry_run:
+                        tmp_file.unlink()
+                    actions.append(f"pruned_tmp:{tmp_file.name}")
+            except OSError:
+                pass
+
+if backup_root.is_dir():
+    dirs = sorted([d for d in backup_root.iterdir() if d.is_dir()], key=lambda d: d.name)
+    for old in dirs[:-keep_backups]:
+        if not dry_run:
+            shutil.rmtree(old, ignore_errors=True)
+        actions.append(f"pruned_backup:{old.name}")
+
+prev_state = {}
+if state_path.exists():
+    try:
+        prev_state = json.loads(state_path.read_text(encoding="utf-8"))
+    except Exception:
+        prev_state = {}
+
+bundle_digest = hashlib.sha256(json.dumps({"configs": config_hashes}, sort_keys=True).encode("utf-8")).hexdigest()
+unchanged = prev_state.get("bundle_digest") == bundle_digest and not actions and not warnings
+
+new_state = {
+    "updated_at": int(time.time()),
+    "cycle": cycle_num,
+    "bundle_digest": bundle_digest,
+    "unchanged_since_last_pass": unchanged,
+    "actions": actions,
+    "missing_workers": missing_workers,
+    "warnings": warnings,
+}
+if not dry_run:
+    atomic_write_json(state_path, {"schema": "overpulse-optimizer-state-v1", **new_state})
+
+status = "warn" if warnings else ("noop_optimal" if unchanged else "optimized")
+print(json.dumps({"schema": "overpulse-optimizer-result-v1", "status": status, "dry_run": dry_run, **new_state}, indent=2))
+sys.exit(1 if warnings else 0)
+PY
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ] && [ "$STRICT" -eq 0 ]; then
+    return 0
+  fi
+  return "$rc"
+}
+
+if [ "$MODE" = "once" ]; then
+  run_cycle 1
+else
+  i=1
+  while [ "$STOP_REQUESTED" -eq 0 ]; do
+    run_cycle "$i"
+    if [ "$MAX_CYCLES" -ne 0 ] && [ "$i" -ge "$MAX_CYCLES" ]; then
+      break
+    fi
+    i=$((i + 1))
+    slept=0
+    while [ "$STOP_REQUESTED" -eq 0 ] && [ "$slept" -lt "$INTERVAL" ]; do
+      sleep 1
+      slept=$((slept + 1))
+    done
+  done
+fi

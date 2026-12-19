@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Overpulse OS release packer.
+# Syntax-checks staged shell CLIs, regenerates stage SHA256SUMS safely, verifies
+# it, and writes a tar.zst (or tar.gz) archive with a matching .sha256 file.
+# It only writes inside the stage tree and the output folder. No root is needed.
+set -euo pipefail
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'EOF'
+Usage: overpulse-pack-release [version]
+
+Env overrides:
+  OVERPULSE_STAGE_ROOT  Stage tree to verify and pack (default: ~/overpulse-os-stage)
+  OVERPULSE_RELEASE_OUT Output folder (default: ~/overpulse-releases)
+
+Checks shell scripts in system/bin that start with a sh/bash shebang.
+Regenerates and verifies STAGE_ROOT/SHA256SUMS, then writes:
+  overpulse-os-<version>-<YYYYMMDD>.tar.zst (or .tar.gz)
+  <archive>.sha256
+EOF
+  exit 0
+fi
+
+STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$HOME/overpulse-os-stage}"
+OUT_DIR="${OVERPULSE_RELEASE_OUT:-$HOME/overpulse-releases}"
+VERSION="${1:-bundle}"
+
+case "$VERSION" in
+  *[!A-Za-z0-9._-]*|'') echo "Error: version must use letters, digits, dot, dash, or underscore" >&2; exit 2 ;;
+esac
+
+[ -d "$STAGE_ROOT" ] || { echo "Stage dir missing: $STAGE_ROOT" >&2; exit 1; }
+mkdir -p "$OUT_DIR"
+STAGE_ABS="$(cd "$STAGE_ROOT" && pwd)"
+OUT_ABS="$(cd "$OUT_DIR" && pwd)"
+
+# Syntax-check only shell scripts inside system/bin (shebang-safe).
+if [ -d "$STAGE_ABS/system/bin" ]; then
+  while IFS= read -r -d '' shfile; do
+    if head -n 1 "$shfile" | grep -qE '^#!.*\b(ba)?sh\b'; then
+      bash -n "$shfile" || { echo "Error: shell syntax check failed: $shfile" >&2; exit 1; }
+    fi
+  done < <(find "$STAGE_ABS/system/bin" -type f -name 'overpulse-*' -print0)
+fi
+
+# Regenerate SHA256SUMS relative to STAGE_ROOT (excluding manifest itself).
+(
+  cd "$STAGE_ABS"
+  tmp=".SHA256SUMS.tmp.$$"
+  trap 'rm -f "$tmp"' EXIT
+  find . -type f ! -name 'SHA256SUMS' ! -name "$tmp" -print0 \
+    | LC_ALL=C sort -z | xargs -0 -r sha256sum > "$tmp"
+  [ -s "$tmp" ] || { echo "Error: stage has no files to checksum" >&2; exit 1; }
+  sha256sum -c "$tmp" >/dev/null
+  mv "$tmp" SHA256SUMS
+  trap - EXIT
+)
+
+STAMP="$(date +%Y%m%d)"
+if command -v zstd >/dev/null 2>&1; then
+  ARCHIVE="$OUT_ABS/overpulse-os-${VERSION}-${STAMP}.tar.zst"
+  tar --sort=name -cf - -C "$(dirname "$STAGE_ABS")" "$(basename "$STAGE_ABS")" \
+    | zstd -T0 -19 -q -o "$ARCHIVE"
+else
+  ARCHIVE="$OUT_ABS/overpulse-os-${VERSION}-${STAMP}.tar.gz"
+  tar --sort=name -czf "$ARCHIVE" -C "$(dirname "$STAGE_ABS")" "$(basename "$STAGE_ABS")"
+fi
+
+sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
+echo "Verified SHA256SUMS and packed: $ARCHIVE"

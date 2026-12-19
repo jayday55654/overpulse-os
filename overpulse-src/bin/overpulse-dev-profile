@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Select the active Overpulse OS development profile and write a small manifest.
+# This tool only writes ~/overpulse-dev-kit/dev-manifest.json (or the directory
+# set by OVERPULSE_DEV_KIT). It does not build, flash, or run anything.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+DEV_DIR="${OVERPULSE_DEV_KIT:-$HOME_DIR/overpulse-dev-kit}"
+DIST_DIR="${OVERPULSE_OS_DIST:-$HOME_DIR/overpulse-os-dist}"
+REPO_DIR="${OVERPULSE_REPO_DIR:-$HOME_DIR/overpulse-os-repo}"
+PROFILE="${1:-pc-compat-lab}"
+
+case "$PROFILE" in
+  dev-fast|pc-compat-lab|release-audit) ;;
+  *)
+    echo "Usage: overpulse-dev-profile {dev-fast|pc-compat-lab|release-audit}" >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p "$DEV_DIR/profiles" "$DIST_DIR"
+
+# Only report an image as present when a real image file exists.
+# Check the user-space dist folder and normal repo build output folders.
+# This tool never creates a placeholder image.
+HAS_REAL_IMG="false"
+for root in "$DIST_DIR" "$REPO_DIR/dist" "$HOME_DIR/overpulse-os/dist"; do
+  [ -d "$root" ] || continue
+  while IFS= read -r f; do
+    sz="$(wc -c < "$f" 2>/dev/null || echo 0)"
+    case "$sz" in ''|*[!0-9]*) sz=0 ;; esac
+    if [ "$sz" -gt 10485760 ]; then
+      HAS_REAL_IMG="true"
+      break 2
+    fi
+  done < <(find "$root" -maxdepth 3 -type f -name '*.img' 2>/dev/null)
+done
+
+cat <<JSONEOF > "$DEV_DIR/dev-manifest.json"
+{
+  "project": "Overpulse OS",
+  "target": "android-arm64+pc-compat",
+  "active_dev_profile": "$PROFILE",
+  "full_os_image_present": $HAS_REAL_IMG
+}
+JSONEOF
+
+echo "Activated dev profile: $PROFILE ($DEV_DIR/dev-manifest.json)"

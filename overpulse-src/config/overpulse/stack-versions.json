@@ -1,0 +1,12 @@
+{
+  "schema": "overpulse-stack-v1",
+  "target": "android-arm64",
+  "channel": "latest-verified",
+  "components": {
+    "fex_emu": { "repo": "FEX-Emu/FEX", "baseline_tag": "FEX-2612.1", "role": "ARM64EC / x86-64 translation" },
+    "box64": { "repo": "ptitSeb/box64", "baseline_tag": "v0.3.8", "role": "x86-64 / Box32 dynamic recompiler" },
+    "llama_cpp": { "repo": "ggml-org/llama.cpp", "baseline_tag": "v1.0.0", "role": "Local GGUF inference server (127.0.0.1:8081)" },
+    "obtainium": { "repo": "ImranR98/Obtainium", "baseline_tag": "latest", "role": "Direct GitHub APK update tracker" },
+    "rethink_dns": { "repo": "celzero/rethink-app", "baseline_tag": "latest", "role": "On-device firewall & encrypted DNS" }
+  }
+}

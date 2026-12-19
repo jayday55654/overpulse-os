@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SANDBOX_DIR="$(mktemp -d -t overpulse-sandbox-XXXXXX)"
+echo "Created isolated Overpulse sandbox: $SANDBOX_DIR"
+mkdir -p "$SANDBOX_DIR/config/overpulse" "$SANDBOX_DIR/state/aicore"
+[ -d "$HOME/.config/overpulse" ] && cp -r "$HOME/.config/overpulse/." "$SANDBOX_DIR/config/overpulse/" 2>/dev/null || true
+
+export XDG_CONFIG_HOME="$SANDBOX_DIR/config"
+export OVERPULSE_SANDBOX="1"
+export HUB_PORT="8766"
+
+if [ $# -gt 0 ]; then
+  "$@"
+else
+  echo "Run any command inside this sandbox, e.g.: overpulse-sandbox overpulse-self-heal"
+fi
+echo "Sandbox kept at: $SANDBOX_DIR (delete when finished)."

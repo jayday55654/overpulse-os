@@ -1,0 +1,42 @@
+{
+  "schema": "overpulse-keymap-cpugpu-v1",
+  "root_required_for_raw_clocks": true,
+  "keymapper": {
+    "mode": "shizuku-nonroot",
+    "recommended_repos": [
+      "kinou-p/android-open-mapper",
+      "Hitorirt/klyro",
+      "RikkaApps/Shizuku"
+    ],
+    "deadzone": 0.12,
+    "overlay_opacity": 0.65
+  },
+  "cpu_gpu_nonroot_hub": {
+    "active_profile": "balanced",
+    "profiles": {
+      "eco": {
+        "fps_cap": 30,
+        "background_throttle": true,
+        "thermal_guard": "strict"
+      },
+      "balanced": {
+        "fps_cap": 60,
+        "background_throttle": true,
+        "thermal_guard": "normal"
+      },
+      "performance": {
+        "fps_cap": 0,
+        "background_throttle": true,
+        "thermal_guard": "relaxed",
+        "note": "Non-root profile: prioritizes foreground workload & frame pacing without forcing raw sysfs clocks"
+      }
+    }
+  },
+  "free_ai_coding": {
+    "local_endpoint": "http://127.0.0.1:8081/v1",
+    "recommended_agents": [
+      "opencode",
+      "aider"
+    ]
+  }
+}

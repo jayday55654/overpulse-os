@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# Launch a Windows/x86_64 program through the PC compatibility layer.
+# Reads defaults from ~/.config/overpulse/pc_compat.json and engages the
+# Overpulse workload guard while the program runs.
+set -euo pipefail
+
+CFG_FILE="${OVERPULSE_PC_CONFIG:-$HOME/.config/overpulse/pc_compat.json}"
+WORKLOAD_FLAG="${OVERPULSE_STATE_DIR:-$HOME/.local/state/aicore}/active_workload"
+DRIVER="${OVERPULSE_PC_DRIVER:-}"
+
+usage() {
+  echo "Usage: overpulse-pc-launch [options] /path/to/program.exe [args...]"
+  echo "Options:"
+  echo "  --backend <fex-arm64ec|box64>"
+  echo "  --profile <eco|balanced|performance>"
+  echo "  --driver <turnip-vulkan|system-vulkan|wined3d-gl>"
+  echo "  -h, --help"
+}
+
+if [ "$#" -lt 1 ]; then
+  usage >&2
+  exit 1
+fi
+
+BACKEND="${OVERPULSE_PC_BACKEND:-}"
+PROFILE="${OVERPULSE_PC_PROFILE:-}"
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --backend)
+      [ "$#" -ge 2 ] || { echo "--backend needs a value" >&2; exit 2; }
+      BACKEND="$2"; shift 2 ;;
+    --profile)
+      [ "$#" -ge 2 ] || { echo "--profile needs a value" >&2; exit 2; }
+      PROFILE="$2"; shift 2 ;;
+    --driver)
+      [ "$#" -ge 2 ] || { echo "--driver needs a value" >&2; exit 2; }
+      DRIVER="$2"; shift 2 ;;
+    -h|--help)
+      usage; exit 0 ;;
+    --)
+      shift; break ;;
+    -*)
+      echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    *)
+      break ;;
+  esac
+done
+
+TARGET_EXE="${1:-}"
+if [ -z "$TARGET_EXE" ]; then
+  usage >&2
+  exit 1
+fi
+[ -f "$TARGET_EXE" ] || { echo "Target program not found: $TARGET_EXE" >&2; exit 1; }
+shift
+
+if [ -f "$CFG_FILE" ] && command -v python3 >/dev/null 2>&1; then
+  eval "$(python3 - "$CFG_FILE" <<'PY'
+import json, shlex, sys
+try:
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    data = {}
+if not isinstance(data, dict):
+    data = {}
+print("CFG_BACKEND=" + shlex.quote(str(data.get("backend", ""))))
+print("CFG_PROFILE=" + shlex.quote(str(data.get("profile", ""))))
+print("CFG_DRIVER=" + shlex.quote(str(data.get("driver", ""))))
+PY
+)"
+  [ -n "$BACKEND" ] || BACKEND="${CFG_BACKEND:-}"
+  [ -n "$PROFILE" ] || PROFILE="${CFG_PROFILE:-}"
+  [ -n "$DRIVER" ] || DRIVER="${CFG_DRIVER:-}"
+fi
+
+BACKEND="${BACKEND:-fex-arm64ec}"
+PROFILE="${PROFILE:-balanced}"
+DRIVER="${DRIVER:-turnip-vulkan}"
+case "$BACKEND" in
+  fex-arm64ec|box64) ;;
+  *) echo "Invalid backend: $BACKEND" >&2; exit 2 ;;
+esac
+case "$PROFILE" in
+  eco|balanced|performance) ;;
+  *) echo "Invalid profile: $PROFILE" >&2; exit 2 ;;
+esac
+case "$DRIVER" in
+  turnip-vulkan|system-vulkan|wined3d-gl) ;;
+  *) echo "Invalid driver: $DRIVER" >&2; exit 2 ;;
+esac
+
+WROTE_FLAG=0
+FLAG_TOKEN=""
+FLAG_TOKEN="pc-game:$(basename -- "$TARGET_EXE"):$BACKEND:$$"
+cleanup() {
+  if [ "$WROTE_FLAG" -eq 1 ] && [ -f "$WORKLOAD_FLAG" ]; then
+    current="$(cat "$WORKLOAD_FLAG" 2>/dev/null || true)"
+    if [ "$current" = "$FLAG_TOKEN" ]; then
+      rm -f "$WORKLOAD_FLAG"
+    fi
+  fi
+}
+trap cleanup EXIT
+if [ ! -f "$WORKLOAD_FLAG" ]; then
+  mkdir -p "$(dirname "$WORKLOAD_FLAG")"
+  printf '%s\n' "$FLAG_TOKEN" > "$WORKLOAD_FLAG"
+  WROTE_FLAG=1
+fi
+
+export OVERPULSE_PC_BACKEND="$BACKEND"
+export OVERPULSE_PC_PROFILE="$PROFILE"
+export OVERPULSE_PC_DRIVER="$DRIVER"
+
+if [ "$PROFILE" = "eco" ]; then
+  export DXVK_FRAME_RATE=30
+elif [ "$PROFILE" = "balanced" ]; then
+  export DXVK_FRAME_RATE=60
+else
+  unset DXVK_FRAME_RATE || true
+fi
+
+case "$DRIVER" in
+  wined3d-gl)
+    export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-d3d9,d3d10core,d3d11,dxgi=n}"
+    unset DXVK_HUD || true
+    ;;
+  turnip-vulkan|system-vulkan)
+    export DXVK_HUD="${DXVK_HUD:-fps}"
+    ;;
+esac
+
+WINE_BIN="${OVERPULSE_WINE_BIN:-}"
+if [ -z "$WINE_BIN" ]; then
+  if command -v wine >/dev/null 2>&1; then
+    WINE_BIN="$(command -v wine)"
+  elif command -v wine64 >/dev/null 2>&1; then
+    WINE_BIN="$(command -v wine64)"
+  fi
+fi
+if [ -z "$WINE_BIN" ]; then
+  echo "Wine runtime not found in PATH (set OVERPULSE_WINE_BIN to override)." >&2
+  exit 1
+fi
+WINE_PATH="$WINE_BIN"
+case "$WINE_PATH" in
+  */*) ;;
+  *) WINE_PATH="$(command -v "$WINE_PATH" 2>/dev/null || true)" ;;
+esac
+[ -n "$WINE_PATH" ] && [ -x "$WINE_PATH" ] || { echo "Wine runtime is not executable: $WINE_BIN" >&2; exit 1; }
+
+FEX_BIN="${OVERPULSE_FEX_BIN:-}"
+if [ "$BACKEND" = "fex-arm64ec" ] && [ -z "$FEX_BIN" ]; then
+  if command -v FEXLoader >/dev/null 2>&1; then
+    FEX_BIN="$(command -v FEXLoader)"
+  elif command -v FEXInterpreter >/dev/null 2>&1; then
+    FEX_BIN="$(command -v FEXInterpreter)"
+  fi
+fi
+if [ "$BACKEND" = "fex-arm64ec" ]; then
+  if [ -z "$FEX_BIN" ]; then
+    echo "FEX-ARM64EC runtime (FEXLoader or FEXInterpreter) not found in PATH (set OVERPULSE_FEX_BIN to override)." >&2
+    exit 1
+  fi
+  case "$FEX_BIN" in
+    */*) [ -x "$FEX_BIN" ] || { echo "FEX runtime is not executable: $FEX_BIN" >&2; exit 1; } ;;
+    *) FEX_BIN="$(command -v "$FEX_BIN" 2>/dev/null || true)"; [ -n "$FEX_BIN" ] || { echo "FEX runtime not found: $FEX_BIN" >&2; exit 1; } ;;
+  esac
+fi
+
+set +e
+case "$BACKEND" in
+  box64)
+    command -v box64 >/dev/null 2>&1 || { echo "box64 not installed in PATH." >&2; exit 1; }
+    export BOX64_DYNAREC="${BOX64_DYNAREC:-1}"
+    export BOX64_DYNAREC_SAFEFLAGS="${BOX64_DYNAREC_SAFEFLAGS:-1}"
+    box64 "$WINE_PATH" "$TARGET_EXE" "$@"
+    rc=$?
+    ;;
+  fex-arm64ec)
+    export OVERPULSE_FEX_BIN="$FEX_BIN"
+    "$FEX_BIN" "$WINE_PATH" "$TARGET_EXE" "$@"
+    rc=$?
+    ;;
+esac
+set -e
+exit "$rc"

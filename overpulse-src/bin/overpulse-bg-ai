@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# Background AI roles CLI: status, list, enable/disable, and guarded local LLM runs.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+CFG_DIR="$HOME_DIR/.config/overpulse"
+STAGE_ETC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse"
+WORKLOAD_FLAG="$HOME_DIR/.local/state/aicore/active_workload"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+find_config() {
+  local p
+  for p in \
+    "$CFG_DIR/background-ai-roles.json" \
+    "$STAGE_ETC/background-ai-roles.json" \
+    "$SCRIPT_DIR/../config/overpulse/background-ai-roles.json"; do
+    if [ -f "$p" ]; then
+      printf '%s\n' "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+usage() {
+  echo "Usage: overpulse-bg-ai {status|list|enable <role_id>|disable <role_id>|run <role_id> \"<prompt>\"}" >&2
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+  status)
+    CFG="$(find_config)" || { echo "ERROR: background-ai-roles.json not found" >&2; exit 1; }
+    python3 - "$CFG" <<'PY'
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+roles = cfg.get("roles") or []
+enabled = sum(1 for r in roles if isinstance(r, dict) and r.get("enabled"))
+print("config=" + sys.argv[1])
+print("schema=" + str(cfg.get("schema", "")))
+print("shared_endpoint=" + str(cfg.get("shared_endpoint", "http://127.0.0.1:8081/v1")))
+print("max_concurrent_jobs=" + str(cfg.get("max_concurrent_jobs", 1)))
+print("pause_on_workload_guard=" + str(bool(cfg.get("pause_on_workload_guard", True))).lower())
+print(f"roles={len(roles)} enabled={enabled} disabled={len(roles) - enabled}")
+PY
+    echo "guard=$([ -f "$WORKLOAD_FLAG" ] && echo BUSY || echo CLEAR)"
+    ;;
+  list)
+    CFG="$(find_config)" || { echo "ERROR: background-ai-roles.json not found" >&2; exit 1; }
+    python3 - "$CFG" <<'PY'
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+for role in cfg.get("roles") or []:
+    if not isinstance(role, dict):
+        continue
+    state = "enabled" if role.get("enabled") else "disabled"
+    print(f"{role.get('id','?')} | {role.get('name','')} | {state} | interval={role.get('interval_s',0)}s | mode={role.get('mode','')}")
+PY
+    ;;
+  enable|disable)
+    role_id="${1:-}"
+    if [ -z "$role_id" ]; then usage; exit 1; fi
+    CFG="$(find_config)" || { echo "ERROR: background-ai-roles.json not found" >&2; exit 1; }
+    enabled="true"
+    [ "$cmd" = "disable" ] && enabled="false"
+    python3 - "$CFG" "$role_id" "$enabled" <<'PY'
+import json, os, sys
+path, role_id, enabled = sys.argv[1], sys.argv[2], sys.argv[3] == "true"
+try:
+    data = json.load(open(path, encoding="utf-8"))
+except Exception as error:
+    raise SystemExit(f"ERROR: invalid config: {error}")
+if not isinstance(data, dict) or not isinstance(data.get("roles"), list):
+    raise SystemExit("ERROR: config has no roles list")
+found = False
+for role in data["roles"]:
+    if isinstance(role, dict) and role.get("id") == role_id:
+        role["enabled"] = enabled
+        found = True
+        break
+if not found:
+    raise SystemExit(f"ERROR: unknown role: {role_id}")
+tmp = f"{path}.tmp.{os.getpid()}"
+with open(tmp, "w", encoding="utf-8") as fh:
+    json.dump(data, fh, indent=2)
+    fh.write("\n")
+json.load(open(tmp, encoding="utf-8"))
+os.replace(tmp, path)
+print(f"Role {role_id} {'enabled' if enabled else 'disabled'}")
+PY
+    ;;
+  run)
+    role_id="${1:-}"
+    shift || true
+    prompt="$*"
+    if [ -z "$role_id" ] || [ -z "$prompt" ]; then usage; exit 1; fi
+    if [ -f "$WORKLOAD_FLAG" ]; then
+      echo "[PAUSED] Workload guard is active"
+      exit 0
+    fi
+    CFG="$(find_config)" || { echo "ERROR: background-ai-roles.json not found" >&2; exit 1; }
+    python3 - "$CFG" "$role_id" "$prompt" <<'PY'
+import json, sys, urllib.error, urllib.parse, urllib.request
+path, role_id, prompt = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    cfg = json.load(open(path, encoding="utf-8"))
+except Exception as error:
+    raise SystemExit(f"ERROR: invalid config: {error}")
+role = next((r for r in (cfg.get("roles") or []) if isinstance(r, dict) and r.get("id") == role_id), None)
+if role is None:
+    raise SystemExit(f"ERROR: unknown role: {role_id}")
+if not role.get("enabled"):
+    raise SystemExit(f"[DISABLED] Role {role_id} is disabled")
+endpoint = str(cfg.get("shared_endpoint") or "http://127.0.0.1:8081/v1").rstrip("/")
+url = endpoint + "/chat/completions"
+system_prompt = f"{role.get('name','')}: {role.get('description','')}".strip()
+payload = json.dumps({
+    "messages": [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": prompt},
+    ],
+    "stream": False,
+    "temperature": 0.4,
+}).encode("utf-8")
+req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
+host = (urllib.parse.urlparse(endpoint).hostname or "").lower()
+local = host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.startswith("127.")
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if local else None
+try:
+    if opener is not None:
+        with opener.open(req, timeout=45) as resp:
+            raw = resp.read(2_000_001)
+    else:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            raw = resp.read(2_000_001)
+except urllib.error.HTTPError as error:
+    raise SystemExit(f"[ERROR] llama-server returned HTTP {error.code}")
+except (urllib.error.URLError, TimeoutError, OSError) as error:
+    reason = getattr(error, "reason", error)
+    raise SystemExit(f"[OFFLINE] llama-server unreachable at {endpoint} ({reason})")
+if len(raw) > 2_000_000:
+    raise SystemExit("[ERROR] llama-server reply is too large")
+try:
+    data = json.loads(raw.decode("utf-8", errors="replace"))
+except json.JSONDecodeError:
+    raise SystemExit("[ERROR] invalid JSON from llama-server")
+choices = data.get("choices") if isinstance(data, dict) else None
+reply = ""
+if choices and isinstance(choices[0], dict):
+    msg = choices[0].get("message") or {}
+    if isinstance(msg, dict):
+        reply = str(msg.get("content") or "")
+if not reply and isinstance(data, dict):
+    reply = str(data.get("content") or "")
+print(reply if reply else "(empty reply)")
+PY
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

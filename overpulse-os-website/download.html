@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download &amp; Preview — OverPulse OS</title>
+  <meta name="description" content="Open the OverPulse PlayHub preview, download the PDF overview, view source, and check OverPulse OS release status. The full AOSP flashable image is not publicly released yet.">
+  <meta name="theme-color" content="#040711">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="index.html" aria-label="OverPulse OS home">
+        <img src="logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>OS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="agent-settings.html">Agent Settings</a>
+        <a href="download.html" aria-current="page">Download</a>
+        <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">Downloads &amp; release status</span>
+        <h1>Try the preview.<br><span class="gradient-text">Track the build.</span></h1>
+        <p>OverPulse PlayHub is available now as a Web/PWA preview. The OverPulse OS ARM64 build is an early preview in progress.</p>
+        <div class="callout warn" style="margin-top: 24px;"><strong>Not available yet:</strong> The full AOSP flashable image is not publicly released yet. There is no flashable system image download on this page.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Available now</div>
+          <h2>Start with PlayHub or the project docs.</h2>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <span class="status-tag live">Available now</span>
+            <h3 style="margin-top: 16px;">PlayHub Web / PWA Preview</h3>
+            <p>Launch the live preview of the unified gaming hub. Browse Games, Online Streaming, Steam Install, and GameHub tabs, and install it as a PWA.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-small" href="https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app" target="_blank" rel="noopener noreferrer">Open preview ↗</a>
+            </div>
+          </article>
+          <article class="card">
+            <span class="status-tag info">PDF · 2 pages</span>
+            <h3 style="margin-top: 16px;">OverPulse OS Overview</h3>
+            <p>A printable summary of the dual-mode experience, platform features, AI and security model, and current release status.</p>
+            <div class="hero-actions">
+              <a class="btn btn-ghost btn-small" href="OverPulse-OS.pdf">Download PDF</a>
+            </div>
+          </article>
+          <article class="card">
+            <span class="status-tag info">Source</span>
+            <h3 style="margin-top: 16px;">Project Repository</h3>
+            <p>Inspect the master scripts, staging tools, AOSP product files, and agent settings sources on GitHub. The repository is private; you may need to sign in.</p>
+            <div class="hero-actions">
+              <a class="btn btn-ghost btn-small" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">View source ↗</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Build status</div>
+          <h2>What passes today and what is still pending.</h2>
+          <p>Early preview means the software is testable in parts, but it is not a finished flashable release.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Status</th><th>Check</th><th>Details</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>AOSP staging</strong></td><td>Staging for the agent settings app and support files passes.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>APK compilation</strong></td><td>Launcher APK compilation passes.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>Agent Settings checks</strong></td><td>Staging, helper self-test, and Kotlin compile check pass.</td></tr>
+              <tr><td><span class="status-tag pending">PENDING</span></td><td><strong>Full AOSP image build</strong></td><td>Full AOSP image builds are still pending.</td></tr>
+              <tr><td><span class="status-tag pending">PENDING</span></td><td><strong>Device validation</strong></td><td>Physical DeX and emulator boot validation are still pending.</td></tr>
+              <tr><td><span class="status-tag pending">NOTE</span></td><td><strong>Public image release</strong></td><td>Full AOSP flashable image is not publicly released yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap split">
+        <div>
+          <div class="section-kicker">Good to know</div>
+          <h2>Early preview limits.</h2>
+          <p style="color: var(--muted); margin: 14px 0 0;">OverPulse OS mixes user-space tools with deeper AOSP source features. Keep these limits in mind before you plan a build or install.</p>
+        </div>
+        <div class="card">
+          <ul class="check-list" style="margin: 0;">
+            <li>The full AOSP flashable image is <strong>not publicly released yet</strong>.</li>
+            <li>AOSP features such as the 4D holographic UI suite are not installed by user-space Termux mode or prebuilt image injection.</li>
+            <li>Only use apps and files from their official sources. Do not install unknown APKs.</li>
+            <li>Building from AOSP source needs a Linux PC or build server with large disk, RAM, and time. Do not build AOSP on a phone.</li>
+            <li>Phone-only setup uses Termux and stays inside the Termux home folder; it does not change system files.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="cta-band">
+          <div>
+            <h2>See what is inside the preview.</h2>
+            <p>Read the full feature map or the native Agent Settings guide.</p>
+          </div>
+          <div class="hero-actions" style="margin-top: 0;">
+            <a class="btn btn-primary" href="features.html">Explore features</a>
+            <a class="btn btn-ghost" href="agent-settings.html">Agent Settings</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>OS</span></span>
+          </a>
+          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The full AOSP flashable image is not publicly released yet.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="features.html">Features</a>
+          <a href="agent-settings.html">Agent Settings</a>
+          <a href="download.html">Download</a>
+          <a href="OverPulse-OS.pdf">Overview PDF</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          <a href="https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app" target="_blank" rel="noopener noreferrer">PlayHub preview ↗</a>
+          <a href="README.md">Site README</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>OverPulse OS · v1.0 Early Build Preview</span>
+        <span>Static site · no trackers · no secrets</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

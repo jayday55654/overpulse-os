@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Mobile maps manifest status and safe cache cleanup.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_ETC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse"
+CFG_DIR="$HOME_DIR/.config/overpulse"
+CACHE_DIR="$HOME_DIR/.local/share/overpulse/map-cache"
+mkdir -p "$CACHE_DIR"
+
+CFG="$STAGE_ETC/maps-sources.json"
+if [ ! -f "$CFG" ] && [ -f "$CFG_DIR/maps-sources.json" ]; then
+  CFG="$CFG_DIR/maps-sources.json"
+fi
+
+case "${1:-status}" in
+  status)
+    echo "=== Overpulse Mobile Maps & Satellite Layer ==="
+    if [ -f "$CFG" ]; then cat "$CFG"; else echo "Missing config: $CFG"; fi
+    echo "Cache usage: $(du -sh "$CACHE_DIR" 2>/dev/null | awk '{print $1}')"
+    ;;
+  clear-cache)
+    if [ -d "$CACHE_DIR" ]; then
+      find "$CACHE_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+    fi
+    echo "Cleared map tile cache at $CACHE_DIR"
+    ;;
+  *)
+    echo "Usage: overpulse-map-helper {status|clear-cache}" >&2
+    exit 1
+    ;;
+esac

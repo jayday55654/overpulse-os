@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# Overpulse OS Gaming AI HUD CLI (Android + PC).
+# Keeps atomic JSON state in ~/.config/overpulse/gaming-hud.json and can hold
+# the shared workload lock at ~/.local/state/aicore/active_workload.
+# No root is needed. Usage: overpulse-gaming-hud status|json|set <key> <value>
+set -euo pipefail
+
+HUD_JSON="${OVERPULSE_GAMING_JSON:-${OVERPULSE_CFG_DIR:-$HOME/.config/overpulse}/gaming-hud.json}"
+LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-${OVERPULSE_STATE_DIR:-$HOME/.local/state/aicore}/active_workload}"
+CMD="${1:-status}"
+KEY="${2:-}"
+VAL="${3:-}"
+
+python3 - "$HUD_JSON" "$LOCK_FILE" "$CMD" "$KEY" "$VAL" <<'PY'
+import json, os, platform, re, sys, tempfile
+from pathlib import Path
+
+hud_path, lock_path = Path(sys.argv[1]), Path(sys.argv[2])
+cmd, key, val = sys.argv[3], sys.argv[4], sys.argv[5]
+VALID_PROFILES = ("OverPulse Max", "Balanced", "Battery")
+VALID_GAME_MODES = ("fast", "medium", "save")
+MODE_TO_PROFILE = {"fast": "OverPulse Max", "medium": "Balanced", "save": "Battery"}
+PROFILE_TO_MODE = {profile: mode for mode, profile in MODE_TO_PROFILE.items()}
+VALID_PLATFORMS = ("auto", "android", "pc")
+VALID_TABS = ("controls", "performance", "ai-boost", "keyboard")
+VALID_LAYERS = ("auto", "fex", "box64", "proton", "native")
+DEFAULT_WAVE = [48, 52, 46, 55, 50, 62, 58, 76, 60, 54, 68, 72, 64, 59, 63]
+TOKEN_RE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
+LOCK_PREFIX = "gaming-hud-"
+
+
+def usage() -> str:
+    return "Usage: overpulse-gaming-hud status|json|set <key> <value>"
+
+
+def detect_platform() -> str:
+    if os.environ.get("ANDROID_ROOT") or os.environ.get("PREFIX", "").startswith("/data/data/com.termux"):
+        return "android"
+    if platform.system().lower() in ("windows", "linux", "darwin"):
+        return "pc"
+    return "android"
+
+
+def atomic_write(dest: Path, payload: dict) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+            f.write("\n")
+        os.replace(tmp, dest)
+    except Exception:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def to_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ("1", "true", "on", "yes"):
+        return True
+    if text in ("0", "false", "off", "no"):
+        return False
+    raise ValueError("expected true or false")
+
+
+def to_int(value, low: int, high: int) -> int:
+    if isinstance(value, bool):
+        raise ValueError("expected an integer")
+    number = int(str(value).strip())
+    if number < low or number > high:
+        raise ValueError(f"must be between {low} and {high}")
+    return number
+
+
+def clean_wave(wave) -> list:
+    if not isinstance(wave, list) or not wave:
+        return list(DEFAULT_WAVE)
+    cleaned = []
+    for item in wave[-20:]:
+        try:
+            cleaned.append(max(0, min(100, int(item))))
+        except (TypeError, ValueError):
+            cleaned.append(50)
+    return cleaned
+
+
+def load() -> dict:
+    raw = {}
+    if hud_path.exists():
+        try:
+            raw = json.loads(hud_path.read_text(encoding="utf-8"))
+        except Exception:
+            raw = {}
+    data = dict(raw) if isinstance(raw, dict) else {}
+    data["schema"] = "overpulse-gaming-hud-v2"
+    platform_mode = data.get("platform", "auto")
+    data["platform"] = platform_mode if platform_mode in VALID_PLATFORMS else "auto"
+    data["detected_platform"] = detect_platform()
+    tab = data.get("active_tab", "performance")
+    data["active_tab"] = tab if tab in VALID_TABS else "performance"
+    try:
+        data["ai_frame_gen"] = to_bool(data.get("ai_frame_gen", True))
+    except ValueError:
+        data["ai_frame_gen"] = True
+    data["workload_lock"] = lock_path.exists()
+    profile = data.get("thermal_profile", "OverPulse Max")
+    profile = profile if profile in VALID_PROFILES else "OverPulse Max"
+    mode = data.get("game_mode")
+    mode = mode.strip().lower() if isinstance(mode, str) else ""
+    if mode in VALID_GAME_MODES:
+        data["game_mode"] = mode
+        data["thermal_profile"] = MODE_TO_PROFILE[mode]
+    else:
+        data["game_mode"] = PROFILE_TO_MODE[profile]
+        data["thermal_profile"] = profile
+
+    android = data.get("android") if isinstance(data.get("android"), dict) else {}
+    try:
+        android["refresh_hz"] = to_int(android.get("refresh_hz", 120), 30, 360)
+    except (TypeError, ValueError):
+        android["refresh_hz"] = 120
+    try:
+        android["touch_overlay"] = to_bool(android.get("touch_overlay", True))
+    except ValueError:
+        android["touch_overlay"] = True
+    renderer = android.get("renderer", "skiavkthreaded")
+    android["renderer"] = renderer if isinstance(renderer, str) and TOKEN_RE.match(renderer) else "skiavkthreaded"
+    try:
+        android["latch_unsignaled"] = to_bool(android.get("latch_unsignaled", True))
+    except ValueError:
+        android["latch_unsignaled"] = True
+
+    pc = data.get("pc") if isinstance(data.get("pc"), dict) else {}
+    try:
+        pc["dxvk_shader_cache"] = to_bool(pc.get("dxvk_shader_cache", True))
+    except ValueError:
+        pc["dxvk_shader_cache"] = True
+    layer = pc.get("compat_layer", "auto")
+    pc["compat_layer"] = layer if layer in VALID_LAYERS else "auto"
+    dinput = pc.get("dinput_override", "dinput8")
+    pc["dinput_override"] = dinput if isinstance(dinput, str) and TOKEN_RE.match(dinput) else "dinput8"
+    try:
+        pc["borderless_fullscreen"] = to_bool(pc.get("borderless_fullscreen", True))
+    except ValueError:
+        pc["borderless_fullscreen"] = True
+
+    telemetry = data.get("telemetry") if isinstance(data.get("telemetry"), dict) else {}
+    for name, default, low, high in (
+        ("fps", 120, 0, 1000),
+        ("cpu", 42, 0, 100),
+        ("gpu", 78, 0, 100),
+        ("npu", 65, 0, 100),
+        ("temp_c", 38, -40, 150),
+    ):
+        try:
+            telemetry[name] = to_int(telemetry.get(name, default), low, high)
+        except (TypeError, ValueError):
+            telemetry[name] = default
+    telemetry["wave"] = clean_wave(telemetry.get("wave"))
+    data["android"] = android
+    data["pc"] = pc
+    data["telemetry"] = telemetry
+    return data
+
+
+def active_platform(data: dict) -> str:
+    return data["detected_platform"] if data["platform"] == "auto" else data["platform"]
+
+
+def set_lock(enabled: bool, data: dict) -> None:
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    if enabled:
+        if not lock_path.exists():
+            lock_path.write_text(f"{LOCK_PREFIX}{active_platform(data)}\n", encoding="utf-8")
+    elif lock_path.exists():
+        try:
+            owner = lock_path.read_text(encoding="utf-8", errors="ignore").strip()
+        except OSError:
+            owner = ""
+        if owner.startswith(LOCK_PREFIX):
+            lock_path.unlink()
+
+
+if cmd in ("-h", "--help", "help"):
+    print(usage())
+    raise SystemExit(0)
+if cmd not in ("status", "json", "set"):
+    raise SystemExit(usage())
+
+data = load()
+if not hud_path.exists():
+    atomic_write(hud_path, data)
+
+if cmd == "status":
+    platform_name = active_platform(data)
+    print(f"platform={platform_name} (mode={data['platform']}) profile='{data['thermal_profile']}' game_mode={data['game_mode']} frame_gen={data['ai_frame_gen']} dxvk={data['pc']['dxvk_shader_cache']} hz={data['android']['refresh_hz']} lock={'BUSY' if data['workload_lock'] else 'CLEAR'}")
+elif cmd == "json":
+    out = dict(data)
+    out["active_platform"] = active_platform(data)
+    print(json.dumps(out, indent=2))
+else:
+    try:
+        if key == "platform":
+            if val not in VALID_PLATFORMS:
+                raise ValueError("platform must be: auto, android, or pc")
+            data["platform"] = val
+        elif key == "ai_frame_gen":
+            data["ai_frame_gen"] = to_bool(val)
+        elif key == "dxvk_shader_cache":
+            data["pc"]["dxvk_shader_cache"] = to_bool(val)
+        elif key == "compat_layer":
+            if val not in VALID_LAYERS:
+                raise ValueError("compat_layer must be one of: " + ", ".join(VALID_LAYERS))
+            data["pc"]["compat_layer"] = val
+        elif key == "refresh_hz":
+            data["android"]["refresh_hz"] = to_int(val, 30, 360)
+        elif key == "touch_overlay":
+            data["android"]["touch_overlay"] = to_bool(val)
+        elif key == "renderer":
+            if not TOKEN_RE.match(val or ""):
+                raise ValueError("renderer must be 1-40 letters, digits, dot, dash, or underscore")
+            data["android"]["renderer"] = val
+        elif key == "workload_lock":
+            enabled = to_bool(val)
+            set_lock(enabled, data)
+            data["workload_lock"] = lock_path.exists()
+        elif key == "thermal_profile":
+            if val not in VALID_PROFILES:
+                raise ValueError("thermal_profile must be one of: " + ", ".join(VALID_PROFILES))
+            data["thermal_profile"] = val
+            data["game_mode"] = PROFILE_TO_MODE[val]
+        elif key == "game_mode":
+            mode = (val or "").strip().lower()
+            if mode not in VALID_GAME_MODES:
+                raise ValueError("game_mode must be one of: " + ", ".join(VALID_GAME_MODES))
+            data["game_mode"] = mode
+            data["thermal_profile"] = MODE_TO_PROFILE[mode]
+        elif key == "active_tab":
+            if val not in VALID_TABS:
+                raise ValueError("active_tab must be one of: " + ", ".join(VALID_TABS))
+            data["active_tab"] = val
+        else:
+            raise ValueError("Unknown key.")
+    except ValueError as error:
+        raise SystemExit(str(error))
+    atomic_write(hud_path, data)
+    print(json.dumps(data))
+PY

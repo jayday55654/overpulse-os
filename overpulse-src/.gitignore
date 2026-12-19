@@ -1,0 +1,22 @@
+.aicore/
+*.tmp
+*.part
+*.log
+.DS_Store
+__pycache__/
+*.pyc
+dist/
+device/overpulse/arm64/prebuilt/
+
+# Private release keys and signing secrets (never commit)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
+key.properties
+keystore.properties
+signing.properties
+release-keys/
+cloud-keys.env
+play-certification.json

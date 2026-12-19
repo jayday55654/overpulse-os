@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Package a staged Overpulse OS tree into a stage archive with SHA-256 sums.
+# It never creates a placeholder image. If a real image (over 10 MB) is already
+# in the output folder, it is compressed with xz and added to the checksums.
+# To build a flashable image from a real base image, use tools/make-android-image.sh.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_DIR="${1:-${OVERPULSE_OS_STAGE:-$HOME_DIR/overpulse-os-stage}}"
+OUT_DIR="${2:-${OVERPULSE_OS_DIST:-$HOME_DIR/overpulse-os-dist}}"
+NAME="${3:-overpulse-os-arm64}"
+
+case "$NAME" in
+  ''|*/*|.*) echo "ERROR: invalid package name: $NAME" >&2; exit 1 ;;
+esac
+if [ ! -d "$STAGE_DIR" ]; then
+  echo "ERROR: stage folder not found: $STAGE_DIR" >&2
+  exit 1
+fi
+if [ -z "$(find "$STAGE_DIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
+  echo "ERROR: stage folder is empty: $STAGE_DIR" >&2
+  exit 1
+fi
+command -v zip >/dev/null 2>&1 || { echo "ERROR: zip is not installed." >&2; exit 1; }
+
+mkdir -p "$OUT_DIR"
+ARCHIVE="$OUT_DIR/${NAME}-stage.zip"
+rm -f "$ARCHIVE"
+(cd "$STAGE_DIR" && zip -qr "$ARCHIVE" .) || { echo "ERROR: zip failed." >&2; exit 1; }
+echo "Built stage archive: $ARCHIVE"
+
+FILES=("$(basename -- "$ARCHIVE")")
+
+# Only use an existing real image. Never write a fake or empty image file.
+# Check name-matching images first, then any other real .img in the output folder.
+REAL_IMG=""
+for candidate in "$OUT_DIR/${NAME}.img" "$OUT_DIR/${NAME}-system.img"; do
+  if [ -f "$candidate" ]; then
+    sz="$(wc -c < "$candidate" 2>/dev/null || echo 0)"
+    case "$sz" in ''|*[!0-9]*) sz=0 ;; esac
+    if [ "$sz" -gt 10485760 ]; then
+      REAL_IMG="$candidate"
+      break
+    fi
+  fi
+done
+if [ -z "$REAL_IMG" ]; then
+  while IFS= read -r candidate; do
+    sz="$(wc -c < "$candidate" 2>/dev/null || echo 0)"
+    case "$sz" in ''|*[!0-9]*) sz=0 ;; esac
+    if [ "$sz" -gt 10485760 ]; then
+      REAL_IMG="$candidate"
+      break
+    fi
+  done < <(find "$OUT_DIR" -maxdepth 1 -type f -name '*.img' 2>/dev/null)
+fi
+
+if [ -n "$REAL_IMG" ]; then
+  if command -v xz >/dev/null 2>&1; then
+    xz -zkf "$REAL_IMG" || { echo "ERROR: xz failed." >&2; exit 1; }
+    echo "Built compressed image: ${REAL_IMG}.xz"
+    FILES+=("$(basename -- "${REAL_IMG}.xz")")
+  else
+    echo "Note: xz is not installed; skipped compression of $REAL_IMG"
+    FILES+=("$(basename -- "$REAL_IMG")")
+  fi
+else
+  echo "Note: no real OS image (>10 MB) found in $OUT_DIR."
+  echo "No placeholder image was created. Build a real image with tools/make-android-image.sh."
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  (
+    cd "$OUT_DIR" || exit 1
+    : > "${NAME}-SHA256SUMS"
+    for f in "${FILES[@]}"; do
+      sha256sum "$f" >> "${NAME}-SHA256SUMS"
+    done
+  )
+  echo "Wrote SHA-256 manifest: $OUT_DIR/${NAME}-SHA256SUMS"
+else
+  echo "Note: sha256sum not available; skipped checksum manifest."
+fi

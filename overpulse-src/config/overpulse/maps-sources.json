@@ -1,0 +1,24 @@
+{
+  "schema": "overpulse-mobile-maps-v1",
+  "default_layer": "osm-standard",
+  "cache_dir": "~/.local/share/overpulse/map-cache",
+  "max_cache_mb": 512,
+  "layers": {
+    "osm-standard": {
+      "label": "OpenStreetMap Mobile",
+      "type": "xyz-raster",
+      "url_template": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      "attribution": "© OpenStreetMap contributors"
+    },
+    "satellite-world": {
+      "label": "Satellite / Aerial Imagery",
+      "type": "xyz-raster",
+      "url_template": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      "note": "Check provider terms and caching limits before bulk offline downloads"
+    }
+  },
+  "recommended_oss_mobile_apps": [
+    { "name": "Organic Maps", "notes": "Offline OpenStreetMap navigation & vector maps" },
+    { "name": "OsmAnd", "notes": "Customizable offline maps with extra tile sources" }
+  ]
+}

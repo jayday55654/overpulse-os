@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Native AI Screen Agent Settings — OverPulse OS</title>
+  <meta name="description" content="OverPulseAgentSettings is a platform-signed AOSP app for NVIDIA NIM and local Ultron routing, with key validation, endpoint tests, SELinux policy, and a local launcher.">
+  <meta name="theme-color" content="#040711">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="agent-settings.html" aria-label="OverPulse OS home">
+        <img src="logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>OS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="agent-settings.html" aria-current="page">Agent Settings</a>
+        <a href="download.html">Download</a>
+        <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">AOSP · Android 17 QPR2</span>
+        <h1>Native AI screen agent <span class="gradient-text">settings</span>.</h1>
+        <p><code>OverPulseAgentSettings</code> is a platform-signed, privileged settings app for NVIDIA NIM and local Ultron routing. It keeps the API key in protected system properties and gives you a safe place to test cloud and local endpoints.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="features.html#agent-settings">All features</a>
+          <a class="btn btn-ghost" href="OverPulse-OS.pdf">PDF overview</a>
+        </div>
+        <div class="callout" style="margin-top: 24px;"><strong>Build note:</strong> This is an AOSP source-build app. It is staged by <code>overpulse-agent-settings-master.sh</code>. The full AOSP flashable image is not publicly released yet.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">What you control</div>
+          <h2>One screen for cloud and local AI.</h2>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-icon">KEY</div>
+            <h3>NVIDIA NIM API key</h3>
+            <p>Enter or clear a free-tier NVIDIA NIM key. The app checks the <code>nvapi-</code> prefix, the 91-character property limit, whitespace, and allowed characters before saving or testing.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon pink">MOD</div>
+            <h3>NIM model ID</h3>
+            <p>Pick the default NIM model or keep your saved custom model in the spinner. Blank input falls back to the shared default model.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon green">NET</div>
+            <h3>Cloud-first preference</h3>
+            <p>Choose whether NVIDIA NIM is tried before local Ultron. When cloud is unavailable or no key is set, routing can fall back to the local Ultron endpoint.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon amber">DRY</div>
+            <h3>Dry-run preview mode</h3>
+            <p>Show the planned reticle and ask for confirmation before risky actions. The SystemUI bridge honors this setting before it acts.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap split">
+        <div>
+          <div class="section-kicker">Settings actions</div>
+          <h2>Save, test, clear, and reset.</h2>
+          <p style="color: var(--muted); margin: 14px 0 0;"><strong>Test Ping</strong> checks the configured routes and reports latency or HTTP errors. It tries cloud and local routes according to your preference. It never blocks the settings screen.</p>
+          <ul class="check-list">
+            <li><strong>Save Settings</strong> writes the key, model, cloud-first flag, and dry-run flag</li>
+            <li><strong>Clear Key</strong> removes the saved NVIDIA API key</li>
+            <li><strong>Reset Defaults</strong> restores model and routing defaults but keeps the API key</li>
+            <li><strong>Test Ping</strong> probes NVIDIA NIM and local Ultron with short timeouts</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="terminal" style="box-shadow: none;">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>Settings status</span></div>
+            <pre><span class="prompt">OverPulse AI Agent</span>
+
+[ Prefer NVIDIA NIM Cloud        ON ]
+[ Dry-Run Preview Mode           ON ]
+
+NVIDIA NIM API Key   [ password_toggle ]
+NIM Model ID         [ spinner        ]
+
+[ Save Settings ] [ Test Ping ]
+[ Clear Key     ] [ Reset Defaults ]
+
+<span class="comment">Tests NVIDIA NIM and local Ultron:</span>
+<span class="comment">127.0.0.1:8080, fallback 127.0.0.1:8081</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">System properties</div>
+          <h2>Protected by SELinux.</h2>
+          <p>Settings live under <code>persist.overpulse.*</code>. The SELinux type <code>overpulse_prop</code> permits the system app and shell to read and write, and SystemUI to read.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Property</th><th>Purpose</th><th>Access</th></tr></thead>
+            <tbody>
+              <tr class="property-row"><td><code>persist.overpulse.nvidia_api_key</code></td><td>Saved NVIDIA NIM API key</td><td>system_app, shell read/write; SystemUI read</td></tr>
+              <tr class="property-row"><td><code>persist.overpulse.nvidia_model</code></td><td>Selected NIM model ID</td><td>system_app, shell read/write; SystemUI read</td></tr>
+              <tr class="property-row"><td><code>persist.overpulse.agent_prefer_nvidia</code></td><td>Cloud-first routing flag</td><td>system_app, shell read/write; SystemUI read</td></tr>
+              <tr class="property-row"><td><code>persist.overpulse.agent_dry_run</code></td><td>Dry-run preview flag</td><td>system_app, shell read/write; SystemUI read</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Shared constants and helper</div>
+          <h2>One source of truth for keys and routes.</h2>
+          <p>Constants live in <code>config/overpulse/agent-settings.env</code>. The helper installs as <code>/system/bin/overpulse-agent-save-key</code>.</p>
+        </div>
+        <div class="grid-2">
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>overpulse-agent-save-key</span></div>
+            <pre><span class="prompt">$</span> overpulse-agent-save-key --status
+<span class="prompt">$</span> overpulse-agent-save-key --stdin
+<span class="prompt">$</span> overpulse-agent-save-key --clear
+<span class="prompt">$</span> overpulse-agent-save-key --self-test
+
+<span class="comment"># Input is validated before a property is written.</span>
+<span class="comment"># Secrets are never printed back in full.</span></pre>
+          </div>
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>overpulse-ultron-server --print</span></div>
+            <pre><span class="prompt">$</span> overpulse-ultron-server --print
+llama-server \
+  -m /data/local/ultron/model.gguf \
+  --host 127.0.0.1 --port 8080 \
+  -fa on -ctk q8_0 -ctv q8_0 \
+  --spec-type ngram-mod:n_max=32,n_min=8 \
+  --parallel 1 -c 4096 -b 512 -ub 256
+
+<span class="comment"># --self-test checks the launcher without a model.</span>
+<span class="comment"># Env overrides: MODEL, HOST, PORT, BIN.</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Bridge and staging</div>
+          <h2>How the pieces fit together.</h2>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-icon">UI</div>
+            <h3>SystemUI UltronAgentBridge</h3>
+            <p>Reads the saved settings and chooses cloud or local routing. It allows only valid actions, clamps invalid coordinates, supports failover, and honors dry-run preview mode.</p>
+            <ul>
+              <li>Actions: <code>tap</code>, <code>type</code>, <code>swipe_up</code>, <code>done</code></li>
+              <li>Requires confirmation for risky actions</li>
+              <li>Local loopback traffic uses no proxy</li>
+            </ul>
+          </article>
+          <article class="card">
+            <div class="card-icon green">STG</div>
+            <h3>Staging and network policy</h3>
+            <p>The master script stages the app, bridge, SELinux policy, helper, constants, and local launcher. It patches SystemUI to allow cleartext only for loopback.</p>
+            <ul>
+              <li>Script: <code>overpulse-agent-settings-master.sh</code></li>
+              <li>Supports <code>--help</code> and environment overrides</li>
+              <li>Loopback-only domains: <code>127.0.0.1</code> and <code>localhost</code></li>
+              <li>Cleartext is disabled for everything else</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Setup flow</div>
+          <h2>From AOSP tree to installed app.</h2>
+        </div>
+        <ol class="steps">
+          <li><strong>Prepare the AOSP tree.</strong> Target Android 17 QPR2. Point <code>AOSP_ROOT</code> at the tree; use <code>OVERPULSE_REQUIRE_SYSTEMUI=1</code> when SystemUI must be present.</li>
+          <li><strong>Run the master script.</strong> It writes the app and bridge, wires SELinux into <code>BoardConfig.mk</code>, wires the package and copies into the product makefile, and validates generated files and XML.</li>
+          <li><strong>Check the helper and launcher.</strong> Validation compares staged files with source, runs the launcher self-test, and checks active makefile entries while ignoring comments.</li>
+          <li><strong>Build the product.</strong> Build <code>OverPulseAgentSettings</code>, SystemUI, and your OverPulse product. The full flashable image is not publicly released yet.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>OS</span></span>
+          </a>
+          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The full AOSP flashable image is not publicly released yet.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="features.html">Features</a>
+          <a href="agent-settings.html">Agent Settings</a>
+          <a href="download.html">Download</a>
+          <a href="OverPulse-OS.pdf">Overview PDF</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          <a href="https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app" target="_blank" rel="noopener noreferrer">PlayHub preview ↗</a>
+          <a href="README.md">Site README</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>OverPulse OS · v1.0 Early Build Preview</span>
+        <span>Static site · no trackers · no secrets</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

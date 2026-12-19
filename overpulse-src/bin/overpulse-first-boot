@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Overpulse OS first-boot seeder.
+# Copies missing user configs, UI fragments, AI slots, and CLI wrappers from
+# /system (flashed image) or the staged bundle into $HOME. It never overwrites
+# existing user files and never writes outside $HOME.
+set -euo pipefail
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  cat <<'EOF'
+Usage: overpulse-first-boot
+
+Seeds missing files in $HOME from /system/etc/overpulse and /system/bin, or
+from $HOME/overpulse-os-stage when the system copies are not present:
+  ~/.config/overpulse/*.json and *.html
+  ~/.local/share/aicore/slots.json
+  ~/bin/overpulse-* CLI wrappers (HUD, Ultron, audit, optimizer, packer)
+
+Existing user files are kept. No root is needed.
+EOF
+  exit 0
+fi
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_DIR="${OVERPULSE_STAGE_DIR:-$HOME_DIR/overpulse-os-stage}"
+if [ -n "${OVERPULSE_SYSTEM_ETC:-}" ]; then
+  ETC="$OVERPULSE_SYSTEM_ETC"
+elif [ -d "/system/etc/overpulse" ]; then
+  ETC="/system/etc/overpulse"
+else
+  ETC="$STAGE_DIR/system/etc/overpulse"
+fi
+if [ -n "${OVERPULSE_SYSTEM_BIN:-}" ]; then
+  BIN_SRC="$OVERPULSE_SYSTEM_BIN"
+elif [ -f "/system/bin/overpulse-gaming-hud" ]; then
+  BIN_SRC="/system/bin"
+else
+  BIN_SRC="$STAGE_DIR/system/bin"
+fi
+
+CFG="$HOME_DIR/.config/overpulse"
+AICORE="$HOME_DIR/.local/share/aicore"
+STATE="$HOME_DIR/.local/state/aicore"
+BIN="$HOME_DIR/bin"
+
+mkdir -p "$CFG" "$AICORE/models" "$STATE" "$BIN"
+
+for f in mood-lockscreen.json nav-circle.json pc-compat.json command-center.json gaming-hud.json desktop.json; do
+  [ -f "$CFG/$f" ] || [ ! -f "$ETC/$f" ] || cp "$ETC/$f" "$CFG/$f"
+done
+
+if [ ! -f "$AICORE/slots.json" ]; then
+  if [ -f "$ETC/aicore/slots.json" ]; then
+    cp "$ETC/aicore/slots.json" "$AICORE/slots.json"
+  elif [ -f "$ETC/ai-slots.json" ]; then
+    cp "$ETC/ai-slots.json" "$AICORE/slots.json"
+  fi
+fi
+
+for h in lockscreen-mood-drawer.html nav-circle-overlay.html gaming-hud-overlay.html; do
+  [ -f "$CFG/$h" ] || [ ! -f "$ETC/ui/$h" ] || cp "$ETC/ui/$h" "$CFG/$h"
+done
+
+for b in \
+  overpulse-mood-drawer \
+  overpulse-nav-circle \
+  overpulse-pc-compat \
+  overpulse-ultron \
+  overpulse-ai-route \
+  overpulse-gaming-hud \
+  overpulse-ultron-advisor \
+  overpulse-ultron-ask \
+  overpulse-ultron-audit \
+  overpulse-optimize \
+  overpulse-pack-release
+do
+  if [ -f "$BIN_SRC/$b" ] && [ ! -f "$BIN/$b" ]; then
+    cp "$BIN_SRC/$b" "$BIN/$b"
+    chmod +x "$BIN/$b"
+  fi
+done

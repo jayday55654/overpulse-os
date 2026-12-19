@@ -1,0 +1,10 @@
+{
+  "default_backend": "fex-arm64ec",
+  "fallback_backend": "box64",
+  "revert_on_exit": true,
+  "profiles": {
+    "eco": { "target_fps": 30, "dxvk_hud": "fps", "thermal_bias": "cool" },
+    "balanced": { "target_fps": 60, "dxvk_hud": "fps", "thermal_bias": "balanced" },
+    "performance": { "target_fps": 0, "dxvk_hud": "fps,gpuload", "thermal_bias": "smooth" }
+  }
+}

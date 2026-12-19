@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Open-source AI camera manifest status and staged-file cleanup.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_ETC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse"
+CFG_DIR="$HOME_DIR/.config/overpulse"
+SHOTS_DIR="$HOME_DIR/.local/share/overpulse/camera-ai"
+mkdir -p "$SHOTS_DIR"
+
+CFG="$STAGE_ETC/camera-ai.json"
+if [ ! -f "$CFG" ] && [ -f "$CFG_DIR/camera-ai.json" ]; then
+  CFG="$CFG_DIR/camera-ai.json"
+fi
+
+case "${1:-status}" in
+  status)
+    echo "=== Overpulse Open-Source AI Camera Layer ==="
+    if [ -f "$CFG" ]; then cat "$CFG"; else echo "Missing config: $CFG"; fi
+    echo "Staged photos dir: $SHOTS_DIR ($(find "$SHOTS_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l) files)"
+    if command -v curl >/dev/null 2>&1 && curl -sf "http://127.0.0.1:8081/health" >/dev/null 2>&1; then
+      echo "Local AI endpoint (127.0.0.1:8081): ONLINE"
+    else
+      echo "Local AI endpoint (127.0.0.1:8081): OFFLINE (start llama-server with a vision-capable GGUF for image tasks)"
+    fi
+    ;;
+  clean-staged)
+    if [ -d "$SHOTS_DIR" ]; then
+      find "$SHOTS_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+    fi
+    echo "Cleared staged AI camera files in $SHOTS_DIR"
+    ;;
+  *)
+    echo "Usage: overpulse-camera-helper {status|clean-staged}" >&2
+    exit 1
+    ;;
+esac

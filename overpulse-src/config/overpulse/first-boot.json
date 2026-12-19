@@ -1,0 +1,8 @@
+{
+  "schema": "overpulse-first-boot-v1",
+  "completed": false,
+  "default_mode": "auto",
+  "model_dir": "~/.local/share/aicore",
+  "selected_model": "",
+  "auto_run_doctor": true
+}

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+OUT="$HOME/.local/state/overpulse/last_bench.json"
+mkdir -p "$(dirname "$OUT")"
+
+python3 - "$OUT" <<'PY'
+import json, sys, time
+from pathlib import Path
+
+t0 = time.perf_counter()
+acc = 0
+for i in range(500000):
+    acc += (i * 3) ^ (i >> 1)
+elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
+
+rec = "turbo" if elapsed_ms < 45 else ("balanced" if elapsed_ms < 90 else "eco")
+report = {
+    "schema": "overpulse-bench-v1",
+    "loop_ms": elapsed_ms,
+    "recommended_profile": rec,
+    "checksum": acc & 0xFFFF
+}
+Path(sys.argv[1]).write_text(json.dumps(report, indent=2) + "\n")
+print(json.dumps(report, indent=2))
+PY

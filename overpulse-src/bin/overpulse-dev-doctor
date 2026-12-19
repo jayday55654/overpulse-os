@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Check which build and packaging tools are available on this machine.
+# Read-only: this tool never installs anything and never changes files.
+set -euo pipefail
+
+echo "=== Overpulse OS Reconstruction Doctor ==="
+for cmd in python3 curl sha256sum zip xz zstd simg2img img2simg; do
+  if command -v "$cmd" >/dev/null 2>&1; then
+    printf "  %-12s : OK (%s)\n" "$cmd" "$(command -v "$cmd")"
+  else
+    printf "  %-12s : MISSING (optional)\n" "$cmd"
+  fi
+done

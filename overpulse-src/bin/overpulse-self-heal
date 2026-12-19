@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CFG_DIR="$HOME/.config/overpulse"
+AICORE_STATE="$HOME/.local/state/aicore"
+LOCK_FILE="$AICORE_STATE/active_workload"
+SNAP_DIR="$HOME/.local/state/overpulse/snapshots"
+
+echo "=== Overpulse Self-Heal ==="
+
+# 1. Clear stale workload lock older than 12 hours
+if [ -f "$LOCK_FILE" ]; then
+  if find "$LOCK_FILE" -mmin +720 2>/dev/null | grep -q .; then
+    rm -f "$LOCK_FILE"
+    echo "[FIXED] Removed stale workload lock (>12h old)."
+  else
+    echo "[OK] Active workload lock present: $(cat "$LOCK_FILE" 2>/dev/null || echo 'busy')"
+  fi
+else
+  echo "[OK] Workload lock is clear."
+fi
+
+# 2. Check llama-server PID file
+PID_FILE="$AICORE_STATE/llama.pid"
+if [ -f "$PID_FILE" ]; then
+  pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+  if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+    rm -f "$PID_FILE"
+    echo "[FIXED] Cleaned dead llama.pid."
+  else
+    echo "[OK] llama-server running (PID $pid)."
+  fi
+fi
+
+# 3. Validate all JSON files in ~/.config/overpulse
+broken=0
+for jf in "$CFG_DIR"/*.json; do
+  [ -f "$jf" ] || continue
+  if ! python3 -m json.tool "$jf" >/dev/null 2>&1; then
+    echo "[WARN] Invalid JSON: $jf"
+    broken=1
+  fi
+done
+if [ "$broken" -eq 0 ]; then
+  echo "[OK] All config JSON files are valid."
+else
+  latest="$(ls -1t "$SNAP_DIR"/*.tar.gz 2>/dev/null | head -n 1 || true)"
+  [ -n "$latest" ] && echo "Tip: run 'overpulse-snapshot rollback latest' to restore $latest"
+fi
+
+# 4. Check for deprecated llama.cpp 1.0+ flags in local scripts
+if grep -rn -- "--defrag-thold" "$HOME/bin" 2>/dev/null | grep -v "overpulse-self-heal"; then
+  echo "[WARN] Found removed llama.cpp flag '--defrag-thold' (removed in llama.cpp v1.0.0)."
+else
+  echo "[OK] No deprecated llama.cpp v1.0.0 flags detected in ~/bin."
+fi

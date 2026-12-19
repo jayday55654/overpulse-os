@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Features — OverPulse OS</title>
+  <meta name="description" content="Explore all twelve feature areas of OverPulse OS: dual-mode UI, DeX awareness, PlayHub, AI routing, native agent settings, holographic UI, desktop and gaming editions, and more.">
+  <meta name="theme-color" content="#040711">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="index.html" aria-label="OverPulse OS home">
+        <img src="logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>OS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="features.html" aria-current="page">Features</a>
+        <a href="agent-settings.html">Agent Settings</a>
+        <a href="download.html">Download</a>
+        <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">12 feature areas</span>
+        <h1>Everything in <span class="gradient-text">OverPulse OS</span>.</h1>
+        <p>From a hand-held Phone HUD to a full Desktop Hub, PlayHub gaming, local Ultron AI, and privileged AOSP apps. Here is the complete feature map for the early build preview.</p>
+        <div class="toc" aria-label="Feature shortcuts">
+          <a href="#dual-mode">Dual-mode UI</a>
+          <a href="#dex">DeX awareness</a>
+          <a href="#playhub">PlayHub</a>
+          <a href="#controls">Controls &amp; EQ</a>
+          <a href="#ai-routing">AI routing</a>
+          <a href="#pipeline">Release pipeline</a>
+          <a href="#agent-settings">Agent Settings</a>
+          <a href="#holo">4D Holo UI</a>
+          <a href="#desktop">Desktop edition</a>
+          <a href="#player">Mobile player</a>
+          <a href="#gaming-hud">Gaming HUD</a>
+          <a href="#first-boot">First boot &amp; hub</a>
+        </div>
+        <div class="callout warn" style="margin-top: 24px;"><strong>Release note:</strong> The full AOSP flashable image is not publicly released yet. Some features need an AOSP source build and are not installed by user-space Termux mode or prebuilt image injection.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap feature-list">
+        <article class="feature-detail" id="dual-mode">
+          <div class="feature-num">01</div>
+          <div>
+            <h2>Dual-Mode UI: Phone HUD and Desktop Hub</h2>
+            <p>OverPulse cleanly separates handset and desktop experiences. The Phone HUD stays focused and fast, then transforms into a full Desktop Hub with a 10-button dock, floating Terminal window, and 12-tile 45-degree diamond app drawer with instant search and categories.</p>
+            <ul>
+              <li>Isolated state files: <code>phone-hud.state</code> and <code>desktop-mode.state</code></li>
+              <li>UI gating with <code>data-ui-mode</code> values <code>phone-hud</code> and <code>desktop-hub</code></li>
+              <li>Searchable crystal drawer with category filters</li>
+              <li>Floating terminal and dock for quick actions</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Phone HUD</span><span class="tag">Desktop Hub</span><span class="tag">State isolation</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="dex">
+          <div class="feature-num">02</div>
+          <div>
+            <h2>Samsung DeX Smart Awareness</h2>
+            <p>When you connect an external display, OverPulse defers to Samsung DeX by default instead of fighting it. You can still force the OverPulse Desktop Hub when you want it.</p>
+            <ul>
+              <li>Automatic deferral on external displays</li>
+              <li><code>--force</code> override for OverPulse Desktop Hub on demand</li>
+              <li><code>dex-parity.json</code> with <code>respect_samsung_dex: true</code> and <code>auto_enter_on_external_display: false</code></li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Samsung DeX</span><span class="tag">External display</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="playhub">
+          <div class="feature-num">03</div>
+          <div>
+            <h2>OverPulse PlayHub Gaming Center</h2>
+            <p>A unified gaming hub with Games, Online Streaming, Steam Install, and GameHub tabs. PlayHub is installable as a PWA and keeps your setup synced across devices.</p>
+            <ul>
+              <li>Four focused tabs in one hub</li>
+              <li>Cross-device cloud sync</li>
+              <li>52,000 indexed ROMs</li>
+              <li>Installable Progressive Web App</li>
+              <li>OS integration with <code>OVERPULSE_PLAYHUB_DIR</code> and <code>OVERPULSE_PLAYHUB_BUILD=1</code>; staging fails fast if <code>dist/</code> is missing</li>
+            </ul>
+            <div class="hero-actions"><a class="btn btn-primary btn-small" href="https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app" target="_blank" rel="noopener noreferrer">Open PlayHub preview ↗</a></div>
+            <div class="feature-tags"><span class="tag">PWA</span><span class="tag">Cloud sync</span><span class="tag">Games</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="controls">
+          <div class="feature-num">04</div>
+          <div>
+            <h2>Control Modes and Audio EQ</h2>
+            <p>Four instant performance profiles line up with built-in audio EQ presets. Switch the whole feel of the device without digging through settings.</p>
+            <ul>
+              <li>Profiles: <code>relaxed</code>, <code>music</code>, <code>gaming</code>, and <code>performance</code></li>
+              <li>Profiles live in <code>control-center.json</code></li>
+              <li>Paired audio EQ presets in <code>audio-eq.json</code></li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Control center</span><span class="tag">Audio EQ</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="ai-routing">
+          <div class="feature-num">05</div>
+          <div>
+            <h2>Resilient AI Routing: Cloud and Local</h2>
+            <p>OverPulse uses failover routing across cloud providers and local Ultron while preserving your own chains. Loopback requests never touch a proxy, and AI work defers during an active workload.</p>
+            <ul>
+              <li>Chain: <code>groq → gemini → openrouter → local</code></li>
+              <li>Local Ultron probes <code>127.0.0.1:8080</code>, then falls back to <code>8081</code></li>
+              <li><code>NO_PROXY</code> and <code>no_proxy</code> loopback bypass</li>
+              <li>Automatic deferral during <code>active_workload</code></li>
+              <li>Uses the slots and endpoint schema for user-defined routes</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Groq</span><span class="tag">Gemini</span><span class="tag">OpenRouter</span><span class="tag">Local Ultron</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="pipeline">
+          <div class="feature-num">06</div>
+          <div>
+            <h2>Hardened Release Pipeline</h2>
+            <p>Config writes and packaging are built to protect user data and secrets. User overrides and custom keys survive upgrades.</p>
+            <ul>
+              <li>Atomic <code>0644</code> config writes that preserve user overrides and custom keys</li>
+              <li><code>0600</code> secret isolation outside staging and release bundles</li>
+              <li>Verified <code>SHA256SUMS</code> checksums that exclude secrets</li>
+              <li>Master script <code>overpulse-agent-master.sh</code> with read-only <code>--check-only</code> audit</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Atomic writes</span><span class="tag">SHA256SUMS</span><span class="tag">Secrets isolated</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="agent-settings">
+          <div class="feature-num">07</div>
+          <div>
+            <h2>Native AI Screen Agent Settings</h2>
+            <p>A platform-signed, privileged <code>OverPulseAgentSettings</code> app for NVIDIA NIM and local Ultron routing. It saves your NVIDIA NIM API key, model ID, cloud-first preference, and dry-run preview mode.</p>
+            <ul>
+              <li>Checks the key prefix, 91-character property limit, spaces, and allowed characters</li>
+              <li>Tests NVIDIA NIM and local Ultron endpoints from the settings screen</li>
+              <li>Clear Key and Reset Defaults actions; reset keeps the saved API key</li>
+              <li>Shared constants and CLI helper: <code>overpulse-agent-save-key</code></li>
+              <li>SELinux policy and loopback-only cleartext traffic</li>
+            </ul>
+            <a class="card-link" href="agent-settings.html">Read the Agent Settings guide</a>
+            <div class="feature-tags"><span class="tag">AOSP Android 17 QPR2</span><span class="tag">Platform-signed</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="holo">
+          <div class="feature-num">08</div>
+          <div>
+            <h2>4D Holographic UI and Diamond App Drawer</h2>
+            <p>The <code>OverPulseHoloSuite</code> module brings a live-wallpaper-backed diamond crystal app drawer with 45-degree tiles, AGSL holographic shaders, and gyroscope parallax.</p>
+            <ul>
+              <li>RGB galaxy-sparkle borders and spring paging</li>
+              <li>Prism dock, search, and a draggable AI companion orb</li>
+              <li>Holographic notification cascade</li>
+              <li>Post-password setup wizard for AI name, style, and tint</li>
+            </ul>
+            <div class="callout" style="margin-top: 14px;"><strong>Build note:</strong> This is an AOSP source-build feature. User-space Termux mode and prebuilt image injection do not install it.</div>
+            <div class="feature-tags"><span class="tag">AGSL</span><span class="tag">Live wallpaper</span><span class="tag">Gyroscope parallax</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="desktop">
+          <div class="feature-num">09</div>
+          <div>
+            <h2>Desktop Gaming Edition</h2>
+            <p>Hub UI Desktop Mode adds a telemetry bar, quick-launch rail, central workspace switch, searchable crystal app drawer, floating dock, and a Tactical Controls rail.</p>
+            <ul>
+              <li>Workspaces: Cyberpunk Tokyo and RGB Galaxy</li>
+              <li>Quick launch: Web, Files, PC Compat, Gaming HUD, Terminal, VM Containers</li>
+              <li>Floating dock: Apps, Web, Files, PC Compat, Gaming HUD, Terminal, Store, Settings, Trash, Power</li>
+              <li>Tactical Controls: brightness, volume, connectivity, refresh rate, Dolby Audio profile, local Ultron, workload lock, PC compatibility alerts, and schedule</li>
+              <li>Privileged <code>com.overpulse.desktop</code> AOSP app</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Desktop Mode</span><span class="tag">com.overpulse.desktop</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="player">
+          <div class="feature-num">10</div>
+          <div>
+            <h2>OverPulse Mobile Player</h2>
+            <p>A privileged <code>com.overpulse.player</code> app built with Compose UI and a Media3 engine for local media on the phone.</p>
+            <ul>
+              <li>Hardware-aware SoC decoding and adaptive refresh matching</li>
+              <li>Holographic HUD, mobile gestures, picture-in-picture, and touch lock</li>
+              <li>Track, subtitle, and playback speed controls</li>
+              <li>MediaStore library with Continue Watching</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Media3</span><span class="tag">Compose</span><span class="tag">Picture-in-picture</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="gaming-hud">
+          <div class="feature-num">11</div>
+          <div>
+            <h2>Gaming AI HUD and Local AI Tools</h2>
+            <p>A frosted-glass Gaming AI HUD with Controls, Performance, AI Boost, Keyboard, and Exit tabs. It pairs live telemetry with local Ultron advice and PC compatibility helpers.</p>
+            <ul>
+              <li>Live FPS, CPU, GPU, NPU, and temperature readouts with sparkline</li>
+              <li>Android/PC switch, AI Frame Gen, DXVK shader cache, 60/90/120/144 Hz presets, thermal profiles, and workload lock</li>
+              <li>Local Ultron advisor and ask cards with 30-second request timeout</li>
+              <li>Ultron Command Center, mood lock-screen drawer, Navigation Circle gestures, snapshots, self-heal, benchmark loop, game recipes, plugin scanner, and config sandbox</li>
+              <li>PC compatibility bridge for FEX-Emu, Box64, Proton, and DInput</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Gaming HUD</span><span class="tag">Local Ultron</span><span class="tag">PC Compat</span></div>
+          </div>
+        </article>
+
+        <article class="feature-detail" id="first-boot">
+          <div class="feature-num">12</div>
+          <div>
+            <h2>First Boot, Profile Packs, and Local Hub</h2>
+            <p>The local Hub UI is a control center with live status, logs, telemetry, an AI tab, a Decoder tab, and local model server controls. All styling is local, with no external CDN dependency.</p>
+            <ul>
+              <li>First-boot seeding for user configs, UI fragments, AI slots, and CLI wrappers; existing user files are kept</li>
+              <li>Profile pack export/import with validated names and atomic writes</li>
+              <li>Game guard handoff saves the current mode, sets the workload lock, and restores the saved mode when stopped</li>
+            </ul>
+            <div class="feature-tags"><span class="tag">Local Hub UI</span><span class="tag">Profile packs</span><span class="tag">Game guard</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="cta-band">
+          <div>
+            <h2>See the agent settings in detail.</h2>
+            <p>Learn how the native settings app validates NVIDIA NIM keys, probes local Ultron, and protects system properties with SELinux.</p>
+          </div>
+          <div class="hero-actions" style="margin-top: 0;">
+            <a class="btn btn-primary" href="agent-settings.html">Agent Settings guide</a>
+            <a class="btn btn-ghost" href="download.html">Download &amp; preview</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>OS</span></span>
+          </a>
+          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The full AOSP flashable image is not publicly released yet.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="features.html">Features</a>
+          <a href="agent-settings.html">Agent Settings</a>
+          <a href="download.html">Download</a>
+          <a href="OverPulse-OS.pdf">Overview PDF</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          <a href="https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app" target="_blank" rel="noopener noreferrer">PlayHub preview ↗</a>
+          <a href="README.md">Site README</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>OverPulse OS · v1.0 Early Build Preview</span>
+        <span>Static site · no trackers · no secrets</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

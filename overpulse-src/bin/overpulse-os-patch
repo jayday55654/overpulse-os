@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Apply a graphics profile to a STAGED Android build.prop file.
+# This tool works only on a staging folder under $HOME (or a path you pass).
+# It delegates to the canonical apply-overpulse-tier.sh so the graphics profile
+# values have one owner. It never edits the live /system partition and never
+# writes init rc files. The adaptive early-boot tuner is already shipped as
+# overpulse-tier-early.sh and started by device/overpulse/arm64/overpulse.rc.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_ROOT="${2:-${OVERPULSE_OS_STAGE:-$HOME_DIR/overpulse-os-stage}}"
+PROP_FILE="${1:-$STAGE_ROOT/system/build.prop}"
+MODE="${3:-balanced}"
+
+case "$MODE" in
+  eco|balanced|turbo|universal|performance) ;;
+  *)
+    echo "Usage: overpulse-os-patch [build.prop] [stage_root] [eco|balanced|turbo|performance]" >&2
+    exit 2
+    ;;
+esac
+
+# Refuse to touch the live Android system partition.
+case "$PROP_FILE" in
+  /system/*|/system) echo "ERROR: refusing to patch live system path: $PROP_FILE" >&2; exit 1 ;;
+esac
+if [ "$STAGE_ROOT" = "/" ] || [ "$STAGE_ROOT" = "/system" ]; then
+  echo "ERROR: refusing to use live path as stage root: $STAGE_ROOT" >&2
+  exit 1
+fi
+
+APPLY_TIER="${OVERPULSE_APPLY_TIER:-}"
+if [ -z "$APPLY_TIER" ]; then
+  SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for candidate in \
+    "$SELF_DIR/apply-overpulse-tier.sh" \
+    "$SELF_DIR/../apply-overpulse-tier.sh" \
+    "$HOME_DIR/bin/apply-overpulse-tier.sh" \
+    "$HOME_DIR/overpulse-os-repo/apply-overpulse-tier.sh" \
+    "$HOME_DIR/overpulse-os/apply-overpulse-tier.sh" \
+    "/opt/overpulse-os/apply-overpulse-tier.sh" \
+    "/system/opt/overpulse-os/apply-overpulse-tier.sh"; do
+    if [ -f "$candidate" ]; then
+      APPLY_TIER="$candidate"
+      break
+    fi
+  done
+fi
+if [ -z "$APPLY_TIER" ] || [ ! -f "$APPLY_TIER" ]; then
+  echo "ERROR: apply-overpulse-tier.sh not found (set OVERPULSE_APPLY_TIER)." >&2
+  exit 1
+fi
+
+mkdir -p "$(dirname "$PROP_FILE")"
+[ -f "$PROP_FILE" ] || : > "$PROP_FILE"
+
+bash "$APPLY_TIER" "$PROP_FILE" "$MODE"
+echo "Staged graphics profile applied. No init rc was written; boot tuning uses overpulse-tier-early.sh."

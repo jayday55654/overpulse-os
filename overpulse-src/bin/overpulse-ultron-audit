@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Overpulse OS Ultron Audit CLI.
+# Prints one JSON report about worker CLIs, configs, first-boot, AI slots, and
+# local Ultron health. It is read-only and needs no root.
+set -euo pipefail
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  echo "Usage: overpulse-ultron-audit"
+  echo "Prints one JSON report about installed workers, configs, first-boot, AI slots, and local Ultron health."
+  exit 0
+fi
+
+USER_HOME="${HOME:-/data/local/tmp}"
+LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-$USER_HOME/.local/state/aicore/active_workload}"
+SLOTS_FILE="${OVERPULSE_SLOTS_JSON:-$USER_HOME/.local/share/aicore/slots.json}"
+STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$USER_HOME/overpulse-os-stage}"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  lock_active="false"
+  [ -e "$LOCK_FILE" ] && lock_active="true"
+  printf '{\n  "schema": "overpulse-ultron-audit-v1",\n  "python3_available": false,\n  "workload_lock_active": %s,\n  "error": "python3 not found on PATH"\n}\n' "$lock_active"
+  exit 0
+fi
+
+python3 - "$USER_HOME" "$LOCK_FILE" "$SLOTS_FILE" "$STAGE_ROOT" <<'PY'
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+home = Path(sys.argv[1])
+lock_path = Path(sys.argv[2])
+slots_path = Path(sys.argv[3])
+stage_root = Path(sys.argv[4])
+
+workers = [
+    "overpulse-mood-drawer",
+    "overpulse-nav-circle",
+    "overpulse-pc-compat",
+    "overpulse-ultron",
+    "overpulse-ai-route",
+    "overpulse-gaming-hud",
+    "overpulse-ultron-advisor",
+    "overpulse-ultron-ask",
+    "overpulse-ultron-audit",
+    "overpulse-optimize",
+    "overpulse-pack-release",
+]
+
+bin_status = {}
+for name in workers:
+    p = home / "bin" / name
+    exists = p.exists()
+    bin_status[name] = {
+        "path": str(p),
+        "exists": exists,
+        "executable": exists and os.access(p, os.X_OK),
+    }
+
+first_boot_candidates = [
+    Path("/system/bin/overpulse-first-boot"),
+    stage_root / "system/bin/overpulse-first-boot",
+    home / "bin/overpulse-first-boot",
+]
+first_boot_found = None
+for cand in first_boot_candidates:
+    if cand.exists():
+        first_boot_found = cand
+        break
+
+first_boot_status = {
+    "found": first_boot_found is not None,
+    "path": str(first_boot_found) if first_boot_found else None,
+    "executable": bool(first_boot_found and os.access(first_boot_found, os.X_OK)),
+    "seeds_audit": False,
+}
+if first_boot_found is not None:
+    try:
+        first_boot_status["seeds_audit"] = "overpulse-ultron-audit" in first_boot_found.read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except OSError:
+        first_boot_status["seeds_audit"] = False
+
+configs = [
+    home / ".config/overpulse/mood-lockscreen.json",
+    home / ".config/overpulse/nav-circle.json",
+    home / ".config/overpulse/pc-compat.json",
+    home / ".config/overpulse/command-center.json",
+    home / ".config/overpulse/gaming-hud.json",
+    home / ".config/overpulse/gaming-hud-overlay.html",
+]
+cfg_status = {}
+for p in configs:
+    key = str(p).replace(str(home) + "/", "", 1) if str(p).startswith(str(home) + "/") else str(p)
+    cfg_status[key] = p.exists()
+
+for var in ("NO_PROXY", "no_proxy"):
+    parts = [p.strip() for p in os.environ.get(var, "").split(",") if p.strip()]
+    for host in "127.0.0.1,localhost".split(","):
+        if host not in parts:
+            parts.append(host)
+    os.environ[var] = ",".join(parts)
+
+ai_slots = {}
+slots_valid = None
+slots_error = None
+configured_endpoint = "http://127.0.0.1:8081/v1"
+endpoint_health = {"reachable": False, "endpoint": None, "configured_endpoint": None}
+
+if slots_path.exists():
+    try:
+        cfg = json.loads(slots_path.read_text(encoding="utf-8"))
+        slots_valid = isinstance(cfg, dict)
+        if not slots_valid:
+            slots_error = "slots.json root is not a JSON object"
+            cfg = {}
+        slots = cfg.get("slots") if isinstance(cfg.get("slots"), dict) else {}
+        chain = cfg.get("failover_chain")
+        if not isinstance(chain, list) or not chain:
+            chain = ["local"] if "local" in slots else (["command"] if "command" in slots else [])
+        for slot_name in chain:
+            if not isinstance(slot_name, str):
+                continue
+            s = slots.get(slot_name) if isinstance(slots.get(slot_name), dict) else {}
+            kind = str(s.get("kind") or s.get("provider") or "local")
+            env_var = str(s.get("env_key") or "")
+            model = str(s.get("model") or s.get("model_file") or "")
+            if env_var:
+                key_present = bool(os.environ.get(env_var, "").strip())
+            else:
+                key_present = kind == "local" or slot_name == "command"
+            ai_slots[slot_name] = {
+                "kind": kind,
+                "model": model,
+                "key_present": key_present,
+            }
+        local_slot = slots.get("local") if isinstance(slots.get("local"), dict) else {}
+        base = (
+            local_slot.get("endpoint")
+            or cfg.get("endpoint")
+            or "http://127.0.0.1:8081/v1"
+        )
+        configured_endpoint = str(base).strip().rstrip("/")
+        if configured_endpoint.endswith("/models"):
+            configured_endpoint = configured_endpoint[: -len("/models")]
+        endpoint_health["configured_endpoint"] = f"{configured_endpoint}/models"
+    except Exception as exc:
+        slots_valid = False
+        slots_error = str(exc)
+
+# Proxy-bypassed local health check: a custom configured endpoint first, then
+# 8080 before the 8081 fallback.
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+probe_urls = []
+configured = endpoint_health.get("configured_endpoint")
+if configured and not configured.startswith(
+    (
+        "http://127.0.0.1:8080/",
+        "http://127.0.0.1:8081/",
+        "http://localhost:8080/",
+        "http://localhost:8081/",
+    )
+):
+    probe_urls.append(configured)
+for port in (8080, 8081):
+    probe_urls.extend((f"http://127.0.0.1:{port}/v1/models", f"http://127.0.0.1:{port}/health"))
+for url in probe_urls:
+    try:
+        req = urllib.request.Request(url, method="GET")
+        with opener.open(req, timeout=1.5) as resp:
+            if 200 <= resp.status < 300:
+                endpoint_health["reachable"] = True
+                endpoint_health["status"] = resp.status
+                endpoint_health["endpoint"] = url
+                break
+    except urllib.error.HTTPError as exc:
+        endpoint_health["status"] = exc.code
+    except Exception:
+        pass
+
+report = {
+    "schema": "overpulse-ultron-audit-v1",
+    "python3_available": True,
+    "workload_lock_active": lock_path.exists(),
+    "slots_json_present": slots_path.exists(),
+    "slots_json_valid": slots_valid,
+    "slots_json_error": slots_error,
+    "allow_cloud": os.environ.get("OVERPULSE_ALLOW_CLOUD", "0") == "1",
+    "ultron_endpoint": endpoint_health,
+    "ai_slots": ai_slots,
+    "first_boot": first_boot_status,
+    "workers": bin_status,
+    "configs_and_ui": cfg_status,
+}
+print(json.dumps(report, indent=2))
+PY

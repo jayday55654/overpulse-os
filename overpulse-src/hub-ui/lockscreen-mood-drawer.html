@@ -1,0 +1,167 @@
+<div class="lock-shell" data-drawer-state="docked">
+  <form class="lock-auth" onsubmit="return false;">
+    <h2>Overpulse Lock</h2>
+    <input id="lock-pin" type="password" placeholder="PIN or Password" autocomplete="current-password" />
+    <button type="submit">Unlock</button>
+  </form>
+
+  <button id="mood-tab" class="mood-tab" type="button" aria-label="Open mood widget">Mood</button>
+
+  <aside id="mood-drawer" class="mood-drawer is-docked" aria-label="Mood telemetry">
+    <div class="mood-head">
+      <div><span class="mood-label">Mood</span><strong id="mood-score">57</strong></div>
+      <button id="mood-dismiss" type="button">Hide</button>
+    </div>
+    <svg id="mood-spark" viewBox="0 0 200 44" width="100%" height="44" aria-hidden="true"></svg>
+    <div id="mood-moments"></div>
+  </aside>
+</div>
+
+<style>
+  .lock-shell { position: relative; min-height: 100vh; overflow: hidden; }
+  .mood-tab {
+    position: fixed; right: 0; top: 38%; z-index: 20;
+    padding: 12px 8px; border-radius: 14px 0 0 14px; border: 0;
+    background: linear-gradient(135deg, #e879f9, #818cf8); color: #fff;
+    font: inherit; font-size: 0.72rem; font-weight: 800; cursor: pointer;
+  }
+  .lock-shell[data-drawer-state="open"] .mood-tab { display: none; }
+  .mood-drawer {
+    position: fixed; top: 10%; right: 12px; width: min(340px, 88vw); z-index: 30;
+    border-radius: 24px; padding: 16px; touch-action: pan-y;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.16), rgba(20, 16, 48, 0.72));
+    border: 1px solid rgba(255, 255, 255, 0.24); color: #f8f7ff;
+    backdrop-filter: blur(22px); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+  }
+  .mood-drawer.is-docked { transform: translateX(calc(100% + 28px)); }
+  .mood-drawer.is-dragging { transition: none; }
+  .mood-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .mood-head strong { display: block; font-size: 1.6rem; line-height: 1; }
+  .mood-label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.12em; opacity: 0.7; }
+  .mood-head button {
+    min-height: 36px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1); color: #f8f7ff; font: inherit;
+    font-size: 0.72rem; font-weight: 700; cursor: pointer; padding: 0 12px;
+  }
+  .mood-spark-line { fill: none; stroke: #f0abfc; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px rgba(232, 121, 249, 0.6)); }
+  .mood-spark-fill { fill: rgba(232, 121, 249, 0.16); }
+  .moment-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(8, 8, 24, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); font-size: 0.74rem; }
+  .moment-row span:last-child { opacity: 0.72; white-space: nowrap; }
+</style>
+
+<script>
+(function () {
+  const shell = document.querySelector('.lock-shell');
+  const drawer = document.getElementById('mood-drawer');
+  const tab = document.getElementById('mood-tab');
+  const dismiss = document.getElementById('mood-dismiss');
+  const score = document.getElementById('mood-score');
+  const spark = document.getElementById('mood-spark');
+  const moments = document.getElementById('mood-moments');
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let state = { drawer: { state: 'docked' } };
+  let dragStart = null;
+
+  function applyDrawer(open) {
+    drawer.classList.toggle('is-docked', !open);
+    drawer.classList.remove('is-dragging');
+    drawer.style.transform = '';
+    shell.dataset.drawerState = open ? 'open' : 'docked';
+  }
+
+  function renderSpark(wave) {
+    while (spark.firstChild) spark.removeChild(spark.firstChild);
+    const vals = Array.isArray(wave) && wave.length ? wave.slice(-20) : [50];
+    const step = vals.length > 1 ? 200 / (vals.length - 1) : 200;
+    const pts = vals.map((v, i) => [i * step, 40 - (Math.max(0, Math.min(100, Number(v) || 0)) / 100) * 34]);
+    const line = document.createElementNS(SVG_NS, 'polyline');
+    line.setAttribute('class', 'mood-spark-line');
+    line.setAttribute('points', pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '));
+    spark.appendChild(line);
+    const area = document.createElementNS(SVG_NS, 'polygon');
+    area.setAttribute('class', 'mood-spark-fill');
+    area.setAttribute('points', `0,44 ${pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} 200,44`);
+    spark.insertBefore(area, line);
+  }
+
+  function renderMoments(list) {
+    while (moments.firstChild) moments.removeChild(moments.firstChild);
+    (Array.isArray(list) ? list.slice(0, 3) : []).forEach((m) => {
+      const row = document.createElement('div');
+      row.className = 'moment-row';
+      const left = document.createElement('span');
+      const right = document.createElement('span');
+      if (m && typeof m === 'object') {
+        left.textContent = String(m.label ?? m.name ?? 'Moment');
+        right.textContent = String(m.value ?? m.mood ?? '');
+      } else {
+        left.textContent = String(m ?? '');
+        right.textContent = '';
+      }
+      row.appendChild(left);
+      row.appendChild(right);
+      moments.appendChild(row);
+    });
+  }
+
+  function render() {
+    score.textContent = String(state.mood ?? 57);
+    renderSpark(state.wave);
+    renderMoments(state.moments);
+    applyDrawer(Boolean(state.drawer && state.drawer.state === 'open'));
+  }
+
+  async function save(action) {
+    try {
+      const r = await fetch('/api/mood-lockscreen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.mood !== undefined) state = d;
+      }
+    } catch (_) {}
+    render();
+  }
+
+  function setOpen(open) {
+    save(open ? 'open' : 'dock');
+  }
+
+  tab.addEventListener('click', () => setOpen(true));
+  dismiss.addEventListener('click', () => setOpen(false));
+  drawer.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, input, a, select, textarea')) return;
+    dragStart = { x: e.clientX, y: e.clientY };
+    drawer.classList.add('is-dragging');
+    if (drawer.setPointerCapture) drawer.setPointerCapture(e.pointerId);
+  });
+  drawer.addEventListener('pointermove', (e) => {
+    if (!dragStart) return;
+    const dx = e.clientX - dragStart.x;
+    if (Math.abs(dx) > 8) drawer.style.transform = `translateX(${Math.max(0, dx)}px)`;
+  });
+  drawer.addEventListener('pointerup', (e) => {
+    if (!dragStart) return;
+    const dx = e.clientX - dragStart.x;
+    dragStart = null;
+    drawer.classList.remove('is-dragging');
+    drawer.style.transform = '';
+    if (dx > 60) setOpen(false);
+  });
+  drawer.addEventListener('pointercancel', () => {
+    dragStart = null;
+    drawer.classList.remove('is-dragging');
+    drawer.style.transform = '';
+  });
+
+  fetch('/api/mood-lockscreen')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => { if (d) { state = d; render(); } })
+    .catch(() => render());
+  render();
+})();
+</script>

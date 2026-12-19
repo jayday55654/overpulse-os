@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Apply one tuning profile to Hub UI, PC compatibility, and the staged keymap.
+# Validates the mode first, saves a snapshot, and rolls back on a failed check.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+CFG_DIR="$HOME_DIR/.config/overpulse"
+STAGE_ETC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse"
+STATE_AI="$HOME_DIR/.local/state/aicore"
+BACKUP_ROOT="$HOME_DIR/.local/state/overpulse/backups"
+HUB_DIR="$HOME_DIR/overpulse-worker/hub-ui"
+
+MODE="${1:-balanced}"
+case "$MODE" in
+  eco|balanced|turbo) ;;
+  *)
+    echo "Usage: overpulse-super-optimize {eco|balanced|turbo}" >&2
+    exit 1
+    ;;
+esac
+
+mkdir -p "$CFG_DIR" "$STAGE_ETC" "$STATE_AI" "$BACKUP_ROOT"
+
+TS="$(date +%Y%m%d-%H%M%S)"
+SNAP_DIR="$BACKUP_ROOT/pre-opt-$TS"
+mkdir -p "$SNAP_DIR"
+cp -a "$CFG_DIR" "$SNAP_DIR/config" 2>/dev/null || true
+cp -a "$STAGE_ETC" "$SNAP_DIR/stage-etc" 2>/dev/null || true
+
+rollback_on_error() {
+  echo "[ROLLBACK] Validation failed; restoring from $SNAP_DIR" >&2
+  [ -d "$SNAP_DIR/config" ] && cp -a "$SNAP_DIR/config/." "$CFG_DIR/" 2>/dev/null || true
+  [ -d "$SNAP_DIR/stage-etc" ] && cp -a "$SNAP_DIR/stage-etc/." "$STAGE_ETC/" 2>/dev/null || true
+}
+trap rollback_on_error ERR
+
+case "$MODE" in
+  eco)
+    PC_PROF="eco"
+    HUB_PROF="eco"
+    ;;
+  balanced)
+    PC_PROF="balanced"
+    HUB_PROF="balanced"
+    ;;
+  turbo)
+    PC_PROF="performance"
+    HUB_PROF="performance"
+    ;;
+esac
+
+python3 - "$CFG_DIR/pc_compat.json" "$HOME_DIR/overpulse-pc-games" "$PC_PROF" <<'PY'
+import json, os, sys
+path, shared_dir, prof = sys.argv[1], sys.argv[2], sys.argv[3]
+data = {}
+if os.path.isfile(path):
+    try:
+        data = json.loads(open(path).read())
+    except Exception:
+        data = {}
+if not isinstance(data, dict):
+    data = {}
+data.setdefault("backend", "fex-arm64ec")
+data.setdefault("driver", "turnip-vulkan")
+data["shared_dir"] = shared_dir
+data["profile"] = prof
+tmp = f"{path}.tmp.{os.getpid()}"
+with open(tmp, "w") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+
+if [ -f "$STAGE_ETC/keymap-cpugpu-hub.json" ]; then
+  python3 - "$STAGE_ETC/keymap-cpugpu-hub.json" "$HUB_PROF" <<'PY'
+import json, os, sys
+p, prof = sys.argv[1], sys.argv[2]
+data = json.loads(open(p).read())
+data.setdefault("cpu_gpu_nonroot_hub", {})["active_profile"] = prof
+tmp = f"{p}.tmp.{os.getpid()}"
+with open(tmp, "w") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+os.replace(tmp, p)
+PY
+fi
+
+# Clean stale lock only if llama-server is not running
+if [ -f "$STATE_AI/active_workload" ] && [ ! -f "$STATE_AI/llama_server.pid" ]; then
+  rm -f "$STATE_AI/active_workload"
+fi
+
+# Deterministic post-change verification
+bash -n "${BASH_SOURCE[0]}"
+if [ -f "$HUB_DIR/server.py" ]; then
+  python3 - "$HUB_DIR/server.py" <<'PY'
+import ast, sys
+ast.parse(open(sys.argv[1], encoding="utf-8").read())
+PY
+fi
+python3 - "$CFG_DIR/pc_compat.json" <<'PY'
+import json, sys
+json.loads(open(sys.argv[1]).read())
+PY
+if [ -f "$STAGE_ETC/keymap-cpugpu-hub.json" ]; then
+  python3 - "$STAGE_ETC/keymap-cpugpu-hub.json" <<'PY'
+import json, sys
+json.loads(open(sys.argv[1]).read())
+PY
+fi
+
+trap - ERR
+echo "[PASS] Super-Optimize ($MODE) applied and verified. Snapshot saved: $SNAP_DIR"

@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+AICORE_DIR="$HOME/.local/share/aicore"
+CFG_DIR="$HOME/.config/overpulse"
+SLOTS_FILE="$AICORE_DIR/slots.json"
+LOCK_AI_FILE="$CFG_DIR/lockscreen-assistant.json"
+
+usage() {
+  cat <<'EOF'
+Usage: overpulse-ai-slot {status|list|current|show <slot>|use <slot>|set <slot>}
+  status       Show the active AI slot and endpoint.
+  list         List all model slots.
+  current      Print the active slot id.
+  show <slot>  Show one slot.
+  use <slot>   Switch the active slot (alias: set).
+EOF
+}
+
+CMD="${1:-status}"
+ARG="${2:-}"
+
+case "$CMD" in
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+esac
+
+python3 - "$SLOTS_FILE" "$LOCK_AI_FILE" "$CMD" "$ARG" <<'PY'
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+slots_path = Path(sys.argv[1])
+lock_path = Path(sys.argv[2])
+cmd = sys.argv[3]
+arg = sys.argv[4]
+
+
+def atomic_write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=2)
+            handle.write("\n")
+        os.replace(tmp, path)
+    except Exception:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def load_slots():
+    if not slots_path.exists():
+        raise SystemExit(f"ERROR: slots file not found: {slots_path}")
+    try:
+        data = json.loads(slots_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise SystemExit(f"ERROR: cannot read slots file: {error}")
+    if not isinstance(data, dict) or not isinstance(data.get("slots"), dict) or not data["slots"]:
+        raise SystemExit("ERROR: slots file has no slots")
+    active = data.get("active_slot")
+    if active not in data["slots"]:
+        active = next(iter(data["slots"]))
+        data["active_slot"] = active
+    return data
+
+
+def slot_line(slot_id, info, active):
+    mark = "*" if slot_id == active else " "
+    label = info.get("label", slot_id) if isinstance(info, dict) else str(info)
+    model = (info.get("model_file") or info.get("model") or info.get("env_key") or "?") if isinstance(info, dict) else "?"
+    return f"{mark} {slot_id}: {label} [{model}]"
+
+
+data = load_slots()
+slots = data["slots"]
+active = data["active_slot"]
+
+if cmd in ("status", "list"):
+    print(f"Endpoint: {data.get('endpoint', 'http://127.0.0.1:8081/v1')}")
+    print(f"Active slot: {active}")
+    for slot_id, info in slots.items():
+        print(slot_line(slot_id, info, active))
+    raise SystemExit(0)
+
+if cmd == "current":
+    print(active)
+    raise SystemExit(0)
+
+if cmd == "show":
+    if not arg:
+        raise SystemExit("ERROR: show needs a slot id")
+    if arg not in slots:
+        raise SystemExit(f"ERROR: unknown slot: {arg}")
+    info = slots[arg] if isinstance(slots[arg], dict) else {}
+    print(f"slot: {arg}")
+    print(f"label: {info.get('label', arg)}")
+    print(f"model_file: {info.get('model_file', info.get('model', '?'))}")
+    print(f"provider: {info.get('provider', 'local')}")
+    print(f"endpoint: {info.get('endpoint', data.get('endpoint', '?'))}")
+    print(f"ctx_size: {info.get('ctx_size', '?')}")
+    print(f"threads: {info.get('threads', '?')}")
+    print(f"active: {'yes' if arg == active else 'no'}")
+    raise SystemExit(0)
+
+if cmd in ("use", "set"):
+    if not arg:
+        raise SystemExit("ERROR: use needs a slot id")
+    if arg not in slots:
+        raise SystemExit(f"ERROR: unknown slot: {arg} (available: {', '.join(slots)})")
+    data["active_slot"] = arg
+    atomic_write_json(slots_path, data)
+    if lock_path.exists():
+        try:
+            lock_data = json.loads(lock_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            lock_data = None
+        if isinstance(lock_data, dict):
+            lock_data["slot"] = arg
+            atomic_write_json(lock_path, lock_data)
+    info = slots[arg] if isinstance(slots[arg], dict) else {}
+    print(f"Active slot: {arg} ({info.get('label', arg)})")
+    raise SystemExit(0)
+
+raise SystemExit(f"ERROR: unknown command: {cmd}")
+PY

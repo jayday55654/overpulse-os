@@ -1,0 +1,608 @@
+<meta charset="utf-8" />
+<section class="nav-circle-shell" id="nav-circle-shell" data-mode="auto" data-blur="on" data-enabled="true" data-open="false" aria-label="Navigation Circle">
+  <div id="nav-rows" class="nav-rows" aria-label="Quick settings" hidden></div>
+  <div class="nav-scrim" id="nav-scrim" aria-hidden="true"></div>
+  <div class="nav-status" id="nav-status" role="status" aria-live="polite"></div>
+  <div class="nav-ai-sheet hidden" id="nav-ai-sheet" role="dialog" aria-modal="false" aria-labelledby="nav-ai-title">
+    <div class="nav-ai-head">
+      <div>
+        <strong id="nav-ai-title">Local AI Assistant</strong>
+        <span class="nav-ai-endpoint">127.0.0.1:8081</span>
+      </div>
+      <button id="nav-ai-close" class="nav-ai-close" type="button" aria-label="Close local AI assistant">Close</button>
+    </div>
+    <div class="nav-ai-reply" id="nav-ai-reply">Local AI at 127.0.0.1:8081. Ask a short question.</div>
+    <form class="nav-ai-form" id="nav-ai-form">
+      <input id="nav-ai-prompt" type="text" placeholder="Ask the local assistant..." maxlength="2000" autocomplete="off" />
+      <button type="submit" id="nav-ai-send">Send</button>
+    </form>
+  </div>
+  <div class="nav-dock">
+    <button id="nav-circle-btn" class="nav-circle" type="button" aria-label="Navigation Circle" aria-haspopup="true" aria-expanded="false"></button>
+    <span class="nav-label">Navigation Circle</span>
+  </div>
+</section>
+
+<style>
+  .nav-circle-shell {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    pointer-events: none;
+    color: #161b22;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .nav-circle-shell[data-enabled="false"] .nav-rows,
+  .nav-circle-shell[data-enabled="false"] .nav-dock,
+  .nav-circle-shell[data-enabled="false"] .nav-scrim {
+    display: none;
+  }
+  .nav-rows {
+    position: absolute;
+    left: 50%;
+    top: max(64px, 9vh);
+    transform: translateX(-50%);
+    width: min(430px, calc(100vw - 24px));
+    max-height: min(66vh, 540px);
+    overflow-y: auto;
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 28px;
+    pointer-events: auto;
+    background: rgba(238, 241, 245, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    box-shadow: 0 22px 60px rgba(4, 8, 20, 0.42);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    color: #161b22;
+  }
+  .nav-rows[hidden] { display: none; }
+  .nav-circle-shell[data-blur="off"] .nav-rows {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #eef1f5;
+  }
+  .nav-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 18px;
+    border: 1px solid rgba(21, 28, 40, 0.08);
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    color: #161b22;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(20, 30, 55, 0.08);
+  }
+  .nav-circle-shell[data-blur="off"] .nav-row {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: #f7f9fc;
+  }
+  .nav-row-glyph {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 1rem;
+    color: #0e7490;
+    background: rgba(56, 242, 255, 0.18);
+    border: 1px solid rgba(56, 242, 255, 0.38);
+  }
+  .nav-row-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+  .nav-row-label { font-size: 0.86rem; font-weight: 700; }
+  .nav-row-sub { font-size: 0.68rem; color: rgba(21, 28, 40, 0.68); line-height: 1.25; overflow-wrap: anywhere; }
+  .nav-row-chevron { font-size: 1.25rem; line-height: 1; color: rgba(21, 28, 40, 0.45); flex-shrink: 0; }
+  .nav-scrim {
+    position: fixed;
+    inset: auto 0 0 0;
+    height: 230px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(10, 15, 24, 0), rgba(8, 12, 20, 0.92));
+  }
+  .nav-scrim[hidden] { display: none; }
+  .nav-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(20px, env(safe-area-inset-bottom, 20px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+    pointer-events: none;
+  }
+  .nav-circle {
+    pointer-events: auto;
+    width: 68px;
+    height: 68px;
+    border-radius: 999px;
+    border: 2px solid rgba(173, 232, 255, 0.9);
+    background: radial-gradient(circle at 50% 50%, rgba(12, 20, 34, 0.34), rgba(125, 211, 252, 0.3));
+    box-shadow: 0 0 24px rgba(125, 211, 252, 0.65), inset 0 0 14px rgba(125, 211, 252, 0.35);
+    touch-action: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .nav-label {
+    color: #d6dde6;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    pointer-events: none;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+  }
+  .nav-status {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 106px);
+    max-width: calc(100vw - 24px);
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(8, 12, 24, 0.82);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    color: #e6f4ff;
+    font-size: 0.72rem;
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nav-status:empty { display: none; }
+  .nav-ai-sheet {
+    position: fixed;
+    left: 50%;
+    bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 108px);
+    transform: translateX(-50%);
+    width: min(400px, calc(100vw - 24px));
+    max-height: 56vh;
+    overflow-y: auto;
+    z-index: 26;
+    pointer-events: auto;
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    border-radius: 22px;
+    color: #f4f7fb;
+    background: linear-gradient(150deg, rgba(16, 22, 38, 0.96), rgba(8, 12, 24, 0.94));
+    border: 1px solid rgba(125, 211, 252, 0.4);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+  .nav-ai-sheet.hidden { display: none; }
+  .nav-ai-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .nav-ai-head strong { display: block; font-size: 0.86rem; }
+  .nav-ai-endpoint { font-size: 0.68rem; color: #93c5fd; }
+  .nav-ai-close {
+    min-height: 34px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1);
+    color: #f4f7fb;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0 12px;
+  }
+  .nav-ai-reply {
+    padding: 9px 11px;
+    border-radius: 14px;
+    background: rgba(8, 8, 24, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 0.78rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .nav-ai-form { display: flex; gap: 8px; }
+  .nav-ai-form input {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(8, 8, 24, 0.5);
+    color: #f4f7fb;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 0.82rem;
+  }
+  .nav-ai-form button {
+    min-height: 42px;
+    border: 0;
+    border-radius: 14px;
+    padding: 0 14px;
+    background: linear-gradient(135deg, #38f2ff, #60a5fa);
+    color: #06121c;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  @media (max-width: 520px) {
+    .nav-rows { top: 56px; width: calc(100vw - 16px); padding: 8px; gap: 8px; border-radius: 22px; max-height: 62vh; }
+    .nav-row { padding: 10px 11px; gap: 10px; border-radius: 15px; }
+    .nav-row-glyph { width: 32px; height: 32px; flex-basis: 32px; font-size: 0.9rem; }
+    .nav-row-label { font-size: 0.8rem; }
+    .nav-row-sub { font-size: 0.62rem; }
+    .nav-circle { width: 62px; height: 62px; }
+    .nav-label { font-size: 11px; }
+    .nav-ai-sheet { width: calc(100vw - 20px); padding: 12px; }
+  }
+  @media (max-width: 350px) {
+    .nav-circle { width: 56px; height: 56px; }
+    .nav-dock { bottom: 14px; }
+    .nav-row { gap: 8px; padding: 9px 10px; }
+    .nav-row-glyph { width: 28px; height: 28px; flex-basis: 28px; font-size: 0.82rem; }
+    .nav-row-sub { font-size: 0.6rem; }
+  }
+</style>
+
+<script>
+(function () {
+  const FALLBACK = {
+    schema: "overpulse-nav-circle-v1",
+    enabled: true,
+    mode: "auto",
+    bottom_scrim: true,
+    blur_when_idle: true,
+    ai_endpoint: "127.0.0.1:8081/v1",
+    gestures: { tap: "home_or_hub", swipe_left: "back", swipe_right: "drawer_toggle", long_press: "ai_assist_local" },
+    rows: [
+      { id: "display", glyph: "◐", label: "Display", sub: "Brightness, eye comfort, colour, font size" },
+      { id: "sound", glyph: "♪", label: "Sound", sub: "Volume, vibration, Do Not Disturb" },
+      { id: "gestures", glyph: "⇆", label: "Gestures", sub: "Navigation, quick actions, motion" },
+      { id: "privacy", glyph: "◈", label: "Privacy", sub: "Permissions, account activity, data & privacy" },
+      { id: "system", glyph: "⚙", label: "System", sub: "Languages, time, backup, updates" }
+    ],
+    workload_busy: false,
+    guard_state: "CLEAR"
+  };
+
+  const shell = document.getElementById("nav-circle-shell");
+  const rowsEl = document.getElementById("nav-rows");
+  const scrim = document.getElementById("nav-scrim");
+  const statusEl = document.getElementById("nav-status");
+  const circle = document.getElementById("nav-circle-btn");
+  const aiSheet = document.getElementById("nav-ai-sheet");
+  const aiReply = document.getElementById("nav-ai-reply");
+  const aiPrompt = document.getElementById("nav-ai-prompt");
+  const aiSend = document.getElementById("nav-ai-send");
+  if (!shell || !rowsEl || !circle) return;
+
+  let nav = Object.assign({}, FALLBACK);
+  let open = true;
+  let aiOpen = false;
+  let rowsSig = "";
+  let statusTimer = null;
+
+  function lockOpen() {
+    const overlay = document.getElementById("lockscreen-overlay");
+    if (overlay) return !overlay.classList.contains("hidden");
+    return document.body.dataset.locked === "1";
+  }
+
+  function busy() {
+    return Boolean(nav.workload_busy || nav.guard_state === "BUSY");
+  }
+
+  function navBlurOn() {
+    return nav.blur_when_idle !== false && !busy() && nav.mode === "auto";
+  }
+
+  function setStatus(text) {
+    if (statusEl) statusEl.textContent = String(text || "");
+    if (statusTimer) clearTimeout(statusTimer);
+    if (text) statusTimer = setTimeout(() => { if (statusEl) statusEl.textContent = ""; }, 3200);
+  }
+
+  function applyState() {
+    const enabled = nav.enabled !== false;
+    shell.dataset.enabled = enabled ? "true" : "false";
+    shell.dataset.mode = String(nav.mode || "auto");
+    shell.dataset.blur = navBlurOn() ? "on" : "off";
+    shell.dataset.open = open ? "true" : "false";
+    circle.setAttribute("aria-expanded", open ? "true" : "false");
+    circle.setAttribute("aria-label", open ? "Close Navigation Circle settings" : "Navigation Circle");
+    if (scrim) scrim.hidden = nav.bottom_scrim === false;
+    rowsEl.hidden = !(open && enabled);
+    if (aiSheet) aiSheet.classList.toggle("hidden", !aiOpen);
+  }
+
+  function renderRows() {
+    const rows = Array.isArray(nav.rows) && nav.rows.length ? nav.rows : FALLBACK.rows;
+    const sig = JSON.stringify(rows);
+    if (sig === rowsSig && rowsEl.childNodes.length) return;
+    rowsSig = sig;
+    rowsEl.replaceChildren();
+    rows.forEach((row, index) => {
+      const item = row && typeof row === "object" ? row : {};
+      const id = String(item.id || "row-" + (index + 1));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "nav-row";
+      btn.dataset.rowId = id;
+      const glyph = document.createElement("span");
+      glyph.className = "nav-row-glyph";
+      glyph.setAttribute("aria-hidden", "true");
+      glyph.textContent = String(item.glyph || "•");
+      const text = document.createElement("span");
+      text.className = "nav-row-text";
+      const label = document.createElement("strong");
+      label.className = "nav-row-label";
+      label.textContent = String(item.label || id);
+      const sub = document.createElement("span");
+      sub.className = "nav-row-sub";
+      sub.textContent = String(item.sub || "");
+      text.appendChild(label);
+      text.appendChild(sub);
+      const chevron = document.createElement("span");
+      chevron.className = "nav-row-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.textContent = "›";
+      btn.appendChild(glyph);
+      btn.appendChild(text);
+      btn.appendChild(chevron);
+      btn.addEventListener("click", () => rowShortcut(id, label.textContent));
+      rowsEl.appendChild(btn);
+    });
+  }
+
+  function render() {
+    applyState();
+    renderRows();
+  }
+
+  function closeAI() {
+    aiOpen = false;
+    if (aiSheet) aiSheet.classList.add("hidden");
+  }
+
+  function rowShortcut(id, label) {
+    if (id === "display") {
+      nav.blur_when_idle = !nav.blur_when_idle;
+      applyState();
+      setStatus("Display: frost blur " + (navBlurOn() ? "on" : "off"));
+    } else if (id === "privacy") {
+      const shellEl = document.querySelector(".lock-shell");
+      if (shellEl) {
+        if (!shellEl.hasAttribute("tabindex")) shellEl.setAttribute("tabindex", "-1");
+        shellEl.focus({ preventScroll: true });
+      }
+      setStatus("Privacy: credential unlock");
+    } else if (id === "gestures") {
+      open = false;
+      render();
+      setStatus("Gestures: task switcher");
+    } else if (id === "sound") {
+      open = false;
+      render();
+      setStatus("Sound: local media controls");
+    } else {
+      open = false;
+      render();
+      setStatus((label || "Settings") + " shortcut");
+    }
+  }
+
+  function tapCircle() {
+    open = false;
+    closeAI();
+    render();
+    if (lockOpen()) {
+      const shellEl = document.querySelector(".lock-shell");
+      if (shellEl) {
+        if (!shellEl.hasAttribute("tabindex")) shellEl.setAttribute("tabindex", "-1");
+        shellEl.focus({ preventScroll: true });
+      }
+      setStatus("Lock active • Hub UI focused");
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+    setStatus("Home");
+  }
+
+  function swipeUp() {
+    open = false;
+    closeAI();
+    render();
+    setStatus("Task switcher • Big Picture");
+    try {
+      window.dispatchEvent(new CustomEvent("overpulse-nav-big-picture"));
+    } catch (_) {}
+  }
+
+  function longPress() {
+    if (lockOpen()) {
+      setStatus("Unlock to use the local AI assistant");
+      return;
+    }
+    open = false;
+    aiOpen = true;
+    render();
+    if (aiReply) {
+      aiReply.textContent = busy()
+        ? "Paused: workload guard is BUSY. Local AI at 127.0.0.1:8081 is paused. No request sent."
+        : "Local AI at 127.0.0.1:8081. Ask a short question.";
+    }
+    if (!busy() && aiPrompt) aiPrompt.focus();
+  }
+
+  async function sendAI() {
+    const prompt = aiPrompt ? aiPrompt.value.trim() : "";
+    if (!prompt) return;
+    if (lockOpen()) {
+      if (aiReply) aiReply.textContent = "Unlock first. Locked AI prompts are disabled.";
+      return;
+    }
+    if (busy()) {
+      if (aiReply) aiReply.textContent = "Paused: workload guard is BUSY. No request sent.";
+      return;
+    }
+    if (aiPrompt) aiPrompt.value = "";
+    if (aiReply) aiReply.textContent = "Contacting local AI at 127.0.0.1:8081...";
+    try {
+      const r = await fetch("/api/llm/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, system: "You are the Overpulse Navigation Circle local assistant. Keep replies short and practical." })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || ("HTTP " + r.status));
+      if (aiReply) aiReply.textContent = String(d.reply || "");
+    } catch (error) {
+      if (aiReply) aiReply.textContent = busy()
+        ? "Paused: workload guard is BUSY. No request sent."
+        : "Local AI unavailable at 127.0.0.1:8081 (" + (error && error.message ? error.message : "offline") + ").";
+    }
+  }
+
+  async function syncMoodDock() {
+    try {
+      const r = await fetch("/api/mood-lockscreen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dock" })
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d && d.mood !== undefined) {
+          const drawer = document.getElementById("mood-drawer");
+          if (drawer) {
+            const isOpen = Boolean(d.drawer && d.drawer.state === "open");
+            drawer.classList.toggle("is-docked", !isOpen);
+            drawer.classList.remove("is-dragging");
+            drawer.style.transform = "";
+          }
+          const lockShell = document.querySelector(".lock-shell");
+          if (lockShell) lockShell.dataset.drawerState = d.drawer && d.drawer.state === "open" ? "open" : "docked";
+          document.dispatchEvent(new CustomEvent("overpulse-mood-dock", { detail: d }));
+        }
+      }
+    } catch (_) {}
+  }
+
+  function edgeBack() {
+    const drawer = document.getElementById("mood-drawer");
+    if (drawer && !drawer.classList.contains("is-docked")) {
+      syncMoodDock();
+      setStatus("Back • mood drawer docked");
+      return;
+    }
+    if (aiOpen) { closeAI(); render(); setStatus("Back"); syncMoodDock(); return; }
+    if (open) { open = false; render(); setStatus("Back"); syncMoodDock(); return; }
+    syncMoodDock();
+    setStatus("Docked");
+  }
+
+  circle.addEventListener("contextmenu", (event) => event.preventDefault());
+  let press = null;
+  let holdTimer = null;
+  let longFired = false;
+  function clearHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+
+  circle.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (nav.enabled === false) return;
+    press = { x: event.clientX, y: event.clientY, id: event.pointerId, long: false };
+    longFired = false;
+    clearHold();
+    try { if (circle.setPointerCapture) circle.setPointerCapture(event.pointerId); } catch (_) {}
+    holdTimer = setTimeout(() => {
+      if (!press) return;
+      longFired = true;
+      press.long = true;
+      longPress();
+    }, 600);
+  });
+
+  circle.addEventListener("pointermove", (event) => {
+    if (!press || press.long) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 14) clearHold();
+  });
+
+  circle.addEventListener("pointerup", (event) => {
+    if (!press) return;
+    clearHold();
+    const dx = event.clientX - press.x;
+    const dy = event.clientY - press.y;
+    const wasLong = longFired;
+    press = null;
+    try { if (circle.hasPointerCapture && circle.hasPointerCapture(event.pointerId)) circle.releasePointerCapture(event.pointerId); } catch (_) {}
+    if (wasLong) return;
+    if (dy >= 38 && Math.abs(dy) > Math.abs(dx)) { open = true; closeAI(); render(); setStatus("Quick settings"); return; }
+    if (dy <= -38 && Math.abs(dy) > Math.abs(dx)) { swipeUp(); return; }
+    if (Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy)) {
+      open = false;
+      closeAI();
+      render();
+      setStatus(dx < 0 ? "Back" : "Docked");
+      return;
+    }
+    if (Math.hypot(dx, dy) < 16) tapCircle();
+  });
+
+  circle.addEventListener("pointercancel", () => { clearHold(); press = null; longFired = false; });
+  circle.addEventListener("click", (event) => { if (event.detail === 0) tapCircle(); });
+
+  const aiClose = document.getElementById("nav-ai-close");
+  if (aiClose) aiClose.addEventListener("click", () => { closeAI(); render(); });
+  const aiForm = document.getElementById("nav-ai-form");
+  if (aiForm) aiForm.addEventListener("submit", (event) => { event.preventDefault(); sendAI(); });
+  if (aiSend) aiSend.addEventListener("click", (event) => { event.preventDefault(); sendAI(); });
+
+  let edge = null;
+  window.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const width = window.innerWidth || document.documentElement.clientWidth || 0;
+    const side = event.clientX <= 28 ? "left" : (width - event.clientX <= 28 ? "right" : null);
+    if (!side) { edge = null; return; }
+    const target = event.target;
+    if (target && target.closest && target.closest("input, textarea, select")) { edge = null; return; }
+    edge = { side, x: event.clientX, y: event.clientY, fired: false };
+  }, { passive: true });
+  function edgeCheck(event, threshold) {
+    if (!edge || edge.fired) return;
+    const dx = event.clientX - edge.x;
+    const dy = event.clientY - edge.y;
+    if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    if ((edge.side === "left" && dx > 0) || (edge.side === "right" && dx < 0)) {
+      edge.fired = true;
+      edgeBack();
+    }
+  }
+  window.addEventListener("pointermove", (event) => edgeCheck(event, 48), { passive: true });
+  window.addEventListener("pointerup", (event) => {
+    edgeCheck(event, 60);
+    edge = null;
+  }, { passive: true });
+  window.addEventListener("pointercancel", () => { edge = null; }, { passive: true });
+
+  async function load() {
+    try {
+      const r = await fetch("/api/nav-circle");
+      if (r.ok) {
+        const d = await r.json();
+        if (d && typeof d === "object") {
+          nav = Object.assign({}, FALLBACK, d);
+          nav.gestures = Object.assign({}, FALLBACK.gestures, d.gestures || {});
+          if (!Array.isArray(nav.rows) || !nav.rows.length) nav.rows = FALLBACK.rows;
+        }
+      }
+    } catch (_) {}
+    render();
+  }
+
+  load();
+  setInterval(load, 6000);
+})();
+</script>

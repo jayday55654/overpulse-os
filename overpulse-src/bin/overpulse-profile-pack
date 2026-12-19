@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CFG_DIR="$HOME/.config/overpulse"
+FILES=("os_modes.json" "keymap-cpugpu-hub.json" "background-ai-roles.json" "first-boot.json" "mood-lockscreen.json" "nav-circle.json" "command-center.json")
+CMD="${1:-}"
+TARGET="${2:-}"
+
+usage() {
+  echo "Usage: overpulse-profile-pack export <output.zip> | import <input.zip>"
+  exit 1
+}
+
+[ -n "$CMD" ] && [ -n "$TARGET" ] || usage
+
+case "$CMD" in
+  export)
+    python3 - "$CFG_DIR" "$TARGET" "${FILES[@]}" <<'PY'
+import json, sys, zipfile
+from pathlib import Path
+
+cfg_dir, out_zip, *files = sys.argv[1:]
+cfg_path = Path(cfg_dir)
+out_path = Path(out_zip).expanduser()
+out_path.parent.mkdir(parents=True, exist_ok=True)
+
+added = []
+with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for name in files:
+        p = cfg_path / name
+        if p.exists():
+            json.loads(p.read_text())  # validate before packing
+            zf.write(p, arcname=name)
+            added.append(name)
+
+print(f"Exported {len(added)} config(s) to {out_path}: {', '.join(added)}")
+PY
+    ;;
+  import)
+    python3 - "$CFG_DIR" "$TARGET" "${FILES[@]}" <<'PY'
+import json, os, sys, tempfile, zipfile
+from pathlib import Path
+
+cfg_dir, in_zip, *allowed = sys.argv[1:]
+cfg_path = Path(cfg_dir)
+cfg_path.mkdir(parents=True, exist_ok=True)
+in_path = Path(in_zip).expanduser()
+
+if not in_path.exists():
+    raise SystemExit(f"Pack not found: {in_path}")
+
+def atomic_write(dest: Path, text: str):
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+        os.replace(tmp, dest)
+    except Exception:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+imported = []
+with zipfile.ZipFile(in_path, "r") as zf:
+    for name in zf.namelist():
+        if name not in allowed:
+            continue
+        raw = zf.read(name).decode("utf-8")
+        data = json.loads(raw)
+        atomic_write(cfg_path / name, json.dumps(data, indent=2) + "\n")
+        imported.append(name)
+
+print(f"Imported {len(imported)} config(s) from {in_path}: {', '.join(imported)}")
+PY
+    ;;
+  *)
+    usage
+    ;;
+esac

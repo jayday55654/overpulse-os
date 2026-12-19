@@ -1,0 +1,11 @@
+{
+  "schema": "overpulse-obtainium-v1",
+  "apps": [
+    { "id": "dev.imranr.obtainium", "name": "Obtainium", "url": "https://github.com/ImranR98/Obtainium" },
+    { "id": "com.celzero.bravedns", "name": "RethinkDNS", "url": "https://github.com/celzero/rethink-app" },
+    { "id": "com.tailscale.ipn", "name": "Tailscale", "url": "https://github.com/tailscale/tailscale-android" },
+    { "id": "com.wireguard.android", "name": "WireGuard", "url": "https://github.com/WireGuard/wireguard-android" },
+    { "id": "org.localsend.localsend_app", "name": "LocalSend", "url": "https://github.com/localsend/localsend" },
+    { "id": "com.termux", "name": "Termux", "url": "https://github.com/termux/termux-app" }
+  ]
+}

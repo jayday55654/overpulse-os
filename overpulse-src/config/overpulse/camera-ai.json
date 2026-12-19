@@ -1,0 +1,22 @@
+{
+  "schema": "overpulse-camera-ai-v1",
+  "mode": "open-source-local-ai",
+  "recommended_oss_camera_apps": [
+    {
+      "name": "PhotonCamera",
+      "repo": "bjzhou/PhotonCamera",
+      "highlights": ["Camera2 pipeline", "multi-frame stacking", "LUTs", "local AI depth/bokeh"]
+    },
+    {
+      "name": "Libre Camera",
+      "repo": "iakdis/librecamera",
+      "highlights": ["open-source mobile UI", "format/resolution controls", "lightweight footprint"]
+    }
+  ],
+  "ai_camera_features": {
+    "local_vision_endpoint": "http://127.0.0.1:8081/v1",
+    "scene_description": true,
+    "document_ocr_helper": true,
+    "keep_raw_and_lut_presets": true
+  }
+}

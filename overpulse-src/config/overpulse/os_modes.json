@@ -1,0 +1,138 @@
+{
+  "schema": "overpulse-modes-v3",
+  "active_mode": "auto",
+  "allow_user_customization": true,
+  "auto_rules": {
+    "idle_seconds_to_relax": 90,
+    "on_workload_guard_busy": "gaming",
+    "on_media_playing": "relax",
+    "on_wide_cinema_frame": "entertainment"
+  },
+  "widgets": [
+    {
+      "id": "music-player",
+      "label": "Music Player",
+      "enabled": true,
+      "placement": "both",
+      "size": "wide",
+      "order": 1,
+      "accent": "#2dd4bf",
+      "show_controls": true,
+      "show_lyrics_slot": true,
+      "visualizer": "minimal-bar"
+    },
+    {
+      "id": "clock-date",
+      "label": "Clock & Date",
+      "enabled": true,
+      "placement": "both",
+      "size": "medium",
+      "order": 2,
+      "accent": "#38f2ff",
+      "format_24h": false
+    },
+    {
+      "id": "thermals-hud",
+      "label": "Thermals & Guard",
+      "enabled": true,
+      "placement": "home",
+      "size": "small",
+      "order": 3,
+      "accent": "#f97316"
+    },
+    {
+      "id": "ai-prompt",
+      "label": "Local AI Prompt",
+      "enabled": true,
+      "placement": "home",
+      "size": "wide",
+      "order": 4,
+      "accent": "#38f2ff"
+    },
+    {
+      "id": "game-launcher",
+      "label": "PC / Game Quick Launch",
+      "enabled": true,
+      "placement": "big-picture",
+      "size": "wide",
+      "order": 5,
+      "accent": "#f97316"
+    }
+  ],
+  "modes": {
+    "auto": {
+      "label": "Auto Mode",
+      "description": "Switches automatically based on workload guard, media playback, and idle timer",
+      "accent": "#38f2ff",
+      "animations": "adaptive",
+      "blur": true,
+      "hide_chrome": false
+    },
+    "relax": {
+      "label": "Relax / Music Mode",
+      "description": "Big Picture music player & chill desk panel with paused canvas for 0% stutter",
+      "accent": "#2dd4bf",
+      "animations": "off",
+      "blur": false,
+      "hide_chrome": true,
+      "big_picture": true,
+      "music": {
+        "enabled": true,
+        "show_clock": true,
+        "show_controls": true,
+        "show_lyrics_slot": true,
+        "visualizer": "minimal-bar",
+        "sleep_timer_minutes": 0,
+        "dim_percent": 25
+      }
+    },
+    "gaming": {
+      "label": "Gaming Mode",
+      "description": "Zero-stutter Big Picture HUD, performance profile target, effects paused",
+      "accent": "#f97316",
+      "animations": "off",
+      "blur": false,
+      "hide_chrome": false,
+      "big_picture": true,
+      "pc_profile": "performance"
+    },
+    "entertainment": {
+      "label": "Entertainment Mode",
+      "description": "Wide cinema-friendly layout with minimal chrome and paused canvas",
+      "accent": "#e879f9",
+      "animations": "off",
+      "blur": false,
+      "hide_chrome": true,
+      "big_picture": true,
+      "wide_frame": true
+    },
+    "device-care": {
+      "label": "Device Care",
+      "description": "Cool slate controls, quick toggles, and schedule sheet",
+      "accent": "#94a3b8",
+      "animations": "off",
+      "blur": false,
+      "hide_chrome": false,
+      "big_picture": false
+    },
+    "benchmark": {
+      "label": "Benchmark HUD",
+      "description": "Telemetry radar, activity bars, and thermal readouts",
+      "accent": "#38bdf8",
+      "animations": "off",
+      "blur": false,
+      "hide_chrome": false,
+      "big_picture": false
+    },
+    "desktop": {
+      "label": "Desktop Mode",
+      "description": "Dual-tone holographic clay desktop with top bar, notifications rail, quick settings, dock, and freeform windows",
+      "accent": "#38f2ff",
+      "animations": "adaptive",
+      "blur": true,
+      "hide_chrome": false,
+      "big_picture": false,
+      "desktop": true
+    }
+  }
+}

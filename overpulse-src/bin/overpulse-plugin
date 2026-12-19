@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PLUG_DIR="$HOME/.config/overpulse/plugins"
+mkdir -p "$PLUG_DIR"
+
+found=0
+for manifest in "$PLUG_DIR"/*/plugin.json; do
+  [ -f "$manifest" ] || continue
+  found=1
+  if python3 -m json.tool "$manifest" >/dev/null 2>&1; then
+    echo "[VALID] $manifest"
+  else
+    echo "[INVALID JSON] $manifest"
+  fi
+done
+if [ "$found" -eq 0 ]; then
+  echo "No plugins installed in $PLUG_DIR (drop a folder with plugin.json to add one)."
+fi

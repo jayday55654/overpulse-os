@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CFG_DIR="$HOME/.config/overpulse"
+SNAP_DIR="$HOME/.local/state/overpulse/snapshots"
+mkdir -p "$SNAP_DIR"
+
+CMD="${1:-list}"
+ARG="${2:-manual}"
+
+case "$CMD" in
+  save)
+    ts="$(date +%Y%m%d_%H%M%S)"
+    safe_tag="$(echo "$ARG" | tr -cd 'a-zA-Z0-9_-')"
+    out="$SNAP_DIR/${ts}_${safe_tag:-manual}.tar.gz"
+    tar -czf "$out" -C "$HOME/.config" overpulse 2>/dev/null
+    echo "Saved snapshot: $out"
+    ;;
+  list)
+    ls -1t "$SNAP_DIR"/*.tar.gz 2>/dev/null || echo "No snapshots yet."
+    ;;
+  rollback)
+    target="$ARG"
+    if [ "$target" = "latest" ] || [ "$target" = "manual" ]; then
+      target="$(ls -1t "$SNAP_DIR"/*.tar.gz 2>/dev/null | head -n 1 || true)"
+    fi
+    [ -n "$target" ] && [ -f "$target" ] || { echo "Snapshot not found."; exit 1; }
+    tar -xzf "$target" -C "$HOME/.config"
+    echo "Rolled back ~/.config/overpulse from: $target"
+    ;;
+  *)
+    echo "Usage: overpulse-snapshot save [tag] | list | rollback [latest|path]"
+    exit 1
+    ;;
+esac

@@ -1,0 +1,24 @@
+#!/system/bin/sh
+# Copy the staged OpenCode config to the user config only if missing, then run opencode.
+set -eu
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+DEST_DIR="$HOME_DIR/.config/opencode"
+DEST="$DEST_DIR/opencode.json"
+SRC="${OVERPULSE_OPENCODE_CONFIG:-/system/etc/overpulse/opencode/opencode.json}"
+if [ ! -f "$SRC" ] && [ -z "${OVERPULSE_OPENCODE_CONFIG:-}" ]; then
+  STAGE_SRC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse/opencode/opencode.json"
+  [ -f "$STAGE_SRC" ] && SRC="$STAGE_SRC"
+fi
+
+if [ ! -f "$DEST" ] && [ -f "$SRC" ]; then
+  mkdir -p "$DEST_DIR"
+  cp "$SRC" "$DEST"
+  echo "Copied OpenCode config to $DEST"
+fi
+
+if command -v opencode >/dev/null 2>&1; then
+  exec opencode "$@"
+fi
+echo "opencode is not installed in PATH. Install it, then run overpulse-opencode again." >&2
+exit 127

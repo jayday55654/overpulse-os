@@ -1,0 +1,14 @@
+{
+  "schema": "overpulse-bg-ai-roles-v1",
+  "shared_endpoint": "http://127.0.0.1:8081/v1",
+  "pause_on_workload_guard": true,
+  "max_concurrent_jobs": 1,
+  "roles": [
+    { "id": "optimizer", "name": "System Optimizer", "enabled": true, "interval_s": 300, "mode": "eco-balanced-turbo", "description": "Watches thermals/RAM and suggests or applies Eco/Balanced/Turbo tuning." },
+    { "id": "coder", "name": "Coding / OpenCode Agent", "enabled": true, "interval_s": 0, "mode": "on-demand", "description": "Local coding assistant routed to OpenCode/Aider via 127.0.0.1:8081." },
+    { "id": "thermal-guard", "name": "Gaming & Thermal Guard", "enabled": true, "interval_s": 60, "mode": "active-monitor", "description": "Monitors thermal zones and pauses non-essential jobs during PC/game sessions." },
+    { "id": "music-dj", "name": "Relax / Music Mode DJ", "enabled": true, "interval_s": 0, "mode": "on-demand", "description": "Handles Relax/Music Mode ambient layout, sleep timer, and track notes." },
+    { "id": "camera-vision", "name": "AI Camera / Vision", "enabled": true, "interval_s": 0, "mode": "on-demand", "description": "Local scene description and OCR helper for staged photos." },
+    { "id": "device-care", "name": "Device Care Monitor", "enabled": true, "interval_s": 600, "mode": "read-only", "description": "Summarizes memory, storage, battery, and thermal health." }
+  ]
+}

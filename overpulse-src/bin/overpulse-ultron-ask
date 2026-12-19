@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# Overpulse OS Ultron Ask CLI.
+# Sends one short question to the active Ultron endpoint and prints JSON.
+# Local endpoints stay keyless; cloud keys are only sent to remote endpoints.
+# It never prints API keys and never needs root.
+set -euo pipefail
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  echo "Usage: overpulse-ultron-ask <question>"
+  exit 0
+fi
+
+QUESTION="${*:-}"
+
+python3 - "$QUESTION" <<'PY'
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+SYSTEM_PROMPT = "You are Ultron, the OverPulse OS gaming assistant. Give short, safe, practical advice about game settings."
+
+question = " ".join(sys.argv[1].split())[:2000]
+home = Path.home()
+
+
+def load_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def load_keys(path: Path) -> dict:
+    keys = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return keys
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        if "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        if name and all(ch.isalnum() or ch == "_" for ch in name):
+            keys[name] = value
+    return keys
+
+
+def endpoint_path(endpoint: str) -> str:
+    raw = str(endpoint or "").strip()
+    if not raw:
+        return ""
+    try:
+        parsed = urllib.parse.urlparse(raw if "://" in raw else "//" + raw)
+    except ValueError:
+        return ""
+    return (parsed.path or "").rstrip("/")
+
+
+def is_local_endpoint(endpoint: str) -> bool:
+    raw = str(endpoint or "").strip()
+    if not raw:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(raw if "://" in raw else "//" + raw)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
+        return False
+    return host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.startswith("127.")
+
+
+def infer_provider(name: str, endpoint: str) -> str:
+    lname = str(name or "").strip().lower()
+    if lname.startswith("gemini"):
+        return "gemini"
+    if lname.startswith(("groq", "openrouter", "openai", "deepseek")):
+        return "openai"
+    if is_local_endpoint(endpoint):
+        return "local"
+    if lname in ("command", "local", "ultron") or lname.startswith("local"):
+        return "local"
+    path = endpoint_path(endpoint).lower()
+    if path.endswith("/v1beta") or "/models/" in path:
+        return "gemini"
+    return "openai"
+
+
+def is_native_gemini(provider: str, endpoint: str) -> bool:
+    if provider != "gemini":
+        return False
+    path = endpoint_path(endpoint).lower()
+    return path.endswith("/v1beta") or "/models/" in path or path.endswith("/models")
+
+
+def openai_chat_url(endpoint: str) -> str:
+    ep = str(endpoint or "").strip().rstrip("/")
+    if ep.endswith("/chat/completions"):
+        return ep
+    path = endpoint_path(ep)
+    if path in ("", "/"):
+        return ep + "/v1/chat/completions"
+    return ep + "/chat/completions"
+
+
+def gemini_generate_url(endpoint: str, model: str) -> str:
+    ep = str(endpoint or "").strip().rstrip("/")
+    if ep.endswith(":generateContent"):
+        return ep
+    path = endpoint_path(ep)
+    if "/models/" in path:
+        return ep + ":generateContent"
+    if path.endswith("/models"):
+        return ep + "/" + model + ":generateContent"
+    return ep + "/models/" + model + ":generateContent"
+
+
+def emit(payload: dict) -> None:
+    print(json.dumps(payload, indent=2))
+    raise SystemExit(0)
+
+
+base = os.environ.get("OVERPULSE_ULTRON_ENDPOINT", "").strip()
+model = "ultron-local"
+slot_name = ""
+slot = {}
+provider = ""
+env_key = ""
+
+if not base:
+    cmd_path = Path(os.environ.get("OVERPULSE_CMD_JSON", str(home / ".config/overpulse/command-center.json")))
+    cmd = load_json(cmd_path)
+    base = str(cmd.get("endpoint", "") or "").strip()
+if not base:
+    slots_path = Path(os.environ.get("OVERPULSE_SLOTS_FILE", str(home / ".local/share/aicore/slots.json")))
+    slots_data = load_json(slots_path)
+    slots = slots_data.get("slots") if isinstance(slots_data.get("slots"), dict) else {}
+    active = str(slots_data.get("active_slot", "command") or "command")
+    slot = slots.get(active) if isinstance(slots.get(active), dict) else {}
+    if not slot:
+        active = "command"
+        slot = slots.get("command") if isinstance(slots.get("command"), dict) else {}
+    slot_name = active
+    base = str(slot.get("endpoint") or slots_data.get("endpoint") or "").strip()
+    model = str(slot.get("model") or slot.get("model_file") or "ultron-local")[:80] or "ultron-local"
+    provider = str(slot.get("provider") or "").strip().lower()
+    env_key = str(slot.get("env_key") or "").strip()
+if not base:
+    base = "http://127.0.0.1:8081/v1"
+if not provider:
+    provider = infer_provider(slot_name, base)
+model = model or "ultron-local"
+
+local_endpoint = provider == "local" or is_local_endpoint(base)
+key = ""
+if not local_endpoint and env_key:
+    key = os.environ.get(env_key, "").strip()
+    if not key:
+        cfg_dir = Path(os.environ.get("OVERPULSE_CFG_DIR", "").strip() or str(home / ".config/overpulse")).expanduser()
+        keys_path = Path(os.environ.get("OVERPULSE_CLOUD_KEYS", "").strip() or str(cfg_dir / "cloud-keys.env")).expanduser()
+        key = str(load_keys(keys_path).get(env_key, "") or "").strip()
+    if not key:
+        emit({
+            "ok": False,
+            "question": question,
+            "error": f"missing {env_key}",
+            "endpoint": base,
+            "model": model,
+        })
+
+if not question:
+    emit({"ok": False, "question": "", "error": "question is required", "endpoint": base, "model": model})
+
+try:
+    timeout = float(os.environ.get("OVERPULSE_ULTRON_TIMEOUT", "15"))
+except ValueError:
+    timeout = 15.0
+timeout = max(1.0, min(60.0, timeout))
+
+headers = {"Content-Type": "application/json"}
+native_gemini = is_native_gemini(provider, base)
+if native_gemini:
+    url = gemini_generate_url(base, model)
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": question}]}],
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "generationConfig": {"maxOutputTokens": 256, "temperature": 0.4},
+    }
+    if key and not local_endpoint:
+        headers["x-goog-api-key"] = key
+else:
+    url = openai_chat_url(base)
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": question},
+        ],
+        "stream": False,
+        "max_tokens": 256,
+        "temperature": 0.4,
+    }
+    if key and not local_endpoint:
+        headers["Authorization"] = f"Bearer {key}"
+
+request = urllib.request.Request(
+    url,
+    data=json.dumps(payload).encode("utf-8"),
+    headers=headers,
+    method="POST",
+)
+try:
+    if local_endpoint:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        response = opener.open(request, timeout=timeout)
+    else:
+        response = urllib.request.urlopen(request, timeout=timeout)
+    with response:
+        raw = response.read(1_000_000)
+except urllib.error.HTTPError as error:
+    emit({
+        "ok": False,
+        "question": question,
+        "error": f"Ultron returned HTTP {error.code}",
+        "endpoint": base,
+        "model": model,
+    })
+except urllib.error.URLError as error:
+    emit({
+        "ok": False,
+        "question": question,
+        "error": f"Ultron is not reachable at {base}: {error.reason}",
+        "endpoint": base,
+        "model": model,
+    })
+except (TimeoutError, OSError, ValueError) as error:
+    emit({
+        "ok": False,
+        "question": question,
+        "error": f"Ultron request failed: {error}",
+        "endpoint": base,
+        "model": model,
+    })
+
+try:
+    data = json.loads(raw.decode("utf-8"))
+except (UnicodeDecodeError, json.JSONDecodeError):
+    emit({
+        "ok": False,
+        "question": question,
+        "error": "Ultron returned invalid JSON",
+        "endpoint": base,
+        "model": model,
+    })
+
+answer = ""
+if isinstance(data, dict):
+    choices = data.get("choices")
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+        message = choices[0].get("message")
+        if isinstance(message, dict) and isinstance(message.get("content"), str):
+            answer = message["content"]
+        elif isinstance(choices[0].get("text"), str):
+            answer = choices[0]["text"]
+    candidates = data.get("candidates")
+    if not answer and isinstance(candidates, list) and candidates and isinstance(candidates[0], dict):
+        content = candidates[0].get("content")
+        parts = content.get("parts") if isinstance(content, dict) else None
+        if isinstance(parts, list):
+            texts = [part.get("text", "") for part in parts if isinstance(part, dict) and isinstance(part.get("text"), str)]
+            answer = "".join(texts)
+if not answer.strip():
+    emit({
+        "ok": False,
+        "question": question,
+        "error": "Ultron returned an empty answer",
+        "endpoint": base,
+        "model": model,
+    })
+emit({
+    "ok": True,
+    "question": question,
+    "answer": answer.strip()[:8000],
+    "endpoint": base,
+    "model": model,
+})
+PY

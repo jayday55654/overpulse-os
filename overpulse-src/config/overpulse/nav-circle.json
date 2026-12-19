@@ -1,0 +1,46 @@
+{
+  "schema": "overpulse-nav-circle-v1",
+  "enabled": true,
+  "mode": "auto",
+  "bottom_scrim": true,
+  "blur_when_idle": true,
+  "ai_endpoint": "http://127.0.0.1:8081/v1",
+  "gestures": {
+    "tap": "home_or_hub",
+    "swipe_left": "back",
+    "swipe_right": "drawer_toggle",
+    "long_press": "ai_assist_local"
+  },
+  "rows": [
+    {
+      "id": "display",
+      "glyph": "◐",
+      "label": "Display",
+      "sub": "Brightness, eye comfort, colour, font size"
+    },
+    {
+      "id": "sound",
+      "glyph": "♪",
+      "label": "Sound",
+      "sub": "Volume, vibration, Do Not Disturb"
+    },
+    {
+      "id": "gestures",
+      "glyph": "⇆",
+      "label": "Gestures",
+      "sub": "Navigation, quick actions, motion"
+    },
+    {
+      "id": "privacy",
+      "glyph": "◈",
+      "label": "Privacy",
+      "sub": "Permissions, account activity, data & privacy"
+    },
+    {
+      "id": "system",
+      "glyph": "⚙",
+      "label": "System",
+      "sub": "Languages, time, backup, updates"
+    }
+  ]
+}

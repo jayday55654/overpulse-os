@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Check upstream stack baselines and verify/stage update bundles safely.
+# This tool never downloads or executes remote code and never installs a bundle.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+CFG_DIR="$HOME_DIR/.config/overpulse"
+STAGE_ETC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse"
+STATE_OS="$HOME_DIR/.local/state/overpulse"
+BACKUP_DIR="$STATE_OS/backups"
+STAGING_DIR="$STATE_OS/staging"
+
+usage() {
+  echo "Usage: overpulse-upgrade-manager {check|stage <file> <sha256>}"
+  echo "  check                 Compare local baselines with latest GitHub releases"
+  echo "  stage <file> <sha256> Verify SHA-256, back up manifests, copy bundle to staging"
+}
+
+cmd="${1:-check}"
+[ "$#" -gt 0 ] && shift
+
+find_registry() {
+  if [ -n "${OVERPULSE_STACK_REGISTRY:-}" ] && [ -f "$OVERPULSE_STACK_REGISTRY" ]; then
+    printf '%s\n' "$OVERPULSE_STACK_REGISTRY"
+  elif [ -f "$STAGE_ETC/stack-versions.json" ]; then
+    printf '%s\n' "$STAGE_ETC/stack-versions.json"
+  elif [ -f "$CFG_DIR/stack-versions.json" ]; then
+    printf '%s\n' "$CFG_DIR/stack-versions.json"
+  else
+    return 1
+  fi
+}
+
+check_upstream() {
+  local registry
+  registry="$(find_registry)" || {
+    echo "ERROR: stack-versions.json not found in $STAGE_ETC or $CFG_DIR" >&2
+    exit 1
+  }
+  command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 is not installed" >&2; exit 1; }
+  echo "Checking upstream GitHub releases for Overpulse OS stack..."
+  python3 - "$registry" <<'PY'
+import json
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+try:
+    reg = json.loads(open(sys.argv[1], encoding="utf-8").read())
+    components = reg.get("components", {})
+except (OSError, json.JSONDecodeError, AttributeError) as exc:
+    print(f"ERROR: invalid registry: {exc}", file=sys.stderr)
+    raise SystemExit(1)
+if not isinstance(components, dict) or not components:
+    print("ERROR: registry has no components", file=sys.stderr)
+    raise SystemExit(1)
+
+for name, meta in components.items():
+    if not isinstance(meta, dict):
+        continue
+    repo = str(meta.get("repo", ""))
+    base = str(meta.get("baseline_tag", "unknown"))
+    latest = "unavailable"
+    if repo and repo.count("/") == 1 and all(p.replace("-", "").replace("_", "").replace(".", "").isalnum() for p in repo.split("/")):
+        url = f"https://api.github.com/repos/{urllib.parse.quote(repo)}/releases/latest"
+        req = urllib.request.Request(url, headers={"User-Agent": "OverpulseOS-Upgrader/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                latest = json.loads(resp.read(262144).decode("utf-8")).get("tag_name") or "none"
+        except urllib.error.HTTPError as exc:
+            latest = f"http-{exc.code}"
+        except Exception:
+            latest = "offline/timeout"
+    print(f"  {name:14s} | repo: {repo:26s} | baseline: {base:12s} | latest: {latest}")
+PY
+}
+
+verify_and_stage() {
+  local bundle_path="${1:-}" expected_sha="${2:-}" actual_sha ts stage_target backup_target
+  if [ -z "$bundle_path" ] || [ -z "$expected_sha" ]; then
+    usage >&2
+    exit 1
+  fi
+  [ -f "$bundle_path" ] || { echo "ERROR: File not found: $bundle_path" >&2; exit 1; }
+  command -v sha256sum >/dev/null 2>&1 || { echo "ERROR: sha256sum not available" >&2; exit 1; }
+  expected_sha="$(printf '%s' "$expected_sha" | tr 'A-F' 'a-f')"
+  case "$expected_sha" in
+    *[!0-9a-f]*|'')
+      echo "ERROR: expected SHA-256 must be 64 hex characters." >&2
+      exit 1 ;;
+  esac
+  if [ "${#expected_sha}" -ne 64 ]; then
+    echo "ERROR: expected SHA-256 must be 64 hex characters." >&2
+    exit 1
+  fi
+  actual_sha="$(sha256sum "$bundle_path" | awk '{print $1}')"
+  if [ "$actual_sha" != "$expected_sha" ]; then
+    echo "SECURITY BLOCK: SHA-256 mismatch! Expected $expected_sha, got $actual_sha" >&2
+    exit 2
+  fi
+
+  ts="$(date +%Y%m%d-%H%M%S)"
+  backup_target="$BACKUP_DIR/$ts"
+  stage_target="$STAGING_DIR/$ts"
+  mkdir -p "$backup_target" "$stage_target"
+  if [ -d "$STAGE_ETC" ]; then
+    cp -a "$STAGE_ETC" "$backup_target/" 2>/dev/null || true
+  fi
+  if [ -d "$CFG_DIR" ]; then
+    mkdir -p "$backup_target/config-overpulse"
+    for f in stack-versions.json gaming-profiles.json obtainium-apps.json privacy-net.conf pc_compat.json layout.json layout-modes.json keymap-cpugpu-hub.json device-care.json maps-sources.json camera-ai.json os_modes.json background-ai-roles.json first-boot.json stack-versions-2026.json; do
+      if [ -f "$CFG_DIR/$f" ]; then
+        cp -a "$CFG_DIR/$f" "$backup_target/config-overpulse/" 2>/dev/null || true
+      fi
+    done
+  fi
+  cp "$bundle_path" "$stage_target/$(basename -- "$bundle_path")"
+  echo "Verified SHA-256 ($actual_sha). Backup saved to $backup_target"
+  echo "Staged bundle copied to $stage_target (not installed or executed)."
+}
+
+case "$cmd" in
+  check) check_upstream ;;
+  stage) verify_and_stage "$@" ;;
+  -h|--help|help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

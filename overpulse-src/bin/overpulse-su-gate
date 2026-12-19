@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Manage the staged su-gate token only. Never edits the live system or root files.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_FLAG="$HOME_DIR/overpulse-os-stage/data/local/tmp/.overpulse_su_allow"
+
+case "${1:-status}" in
+  on)
+    mkdir -p "$(dirname "$STAGE_FLAG")"
+    touch "$STAGE_FLAG"
+    echo "Gate token ON for local stage testing: $STAGE_FLAG"
+    ;;
+  off)
+    rm -f "$STAGE_FLAG"
+    echo "Gate token OFF (unrooted default restored)."
+    ;;
+  status)
+    [ -f "$STAGE_FLAG" ] && echo "Gate token: ON ($STAGE_FLAG)" || echo "Gate token: OFF (default)"
+    ;;
+  *)
+    echo "Usage: overpulse-su-gate {on|off|status}" >&2
+    exit 1
+    ;;
+esac

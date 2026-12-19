@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LOCK_JSON="${OVERPULSE_MOOD_JSON:-$HOME/.config/overpulse/mood-lockscreen.json}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MODULE_DIR=""
+
+for candidate in \
+  "${OVERPULSE_MOOD_MODULE:-}" \
+  "$HERE" \
+  "$HERE/hub-ui" \
+  "$HERE/../hub-ui" \
+  "$HOME/overpulse-worker/hub-ui" \
+  "/opt/overpulse-os/hub-ui"; do
+  [ -n "$candidate" ] || continue
+  if [ -f "$candidate/mood_state.py" ]; then
+    MODULE_DIR="$candidate"
+    break
+  fi
+  if [ -f "$candidate" ]; then
+    MODULE_DIR="$(dirname "$candidate")"
+    break
+  fi
+done
+
+if [ -z "$MODULE_DIR" ]; then
+  echo "overpulse-mood-drawer: mood_state.py not found" >&2
+  exit 1
+fi
+
+export PYTHONPATH="$MODULE_DIR${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 - "$LOCK_JSON" "$@" <<'PY'
+import sys
+import mood_state
+
+raise SystemExit(mood_state.cli_main(sys.argv[2:], default_path=sys.argv[1]))
+PY

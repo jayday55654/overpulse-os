@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CFG_DIR="$HOME/.config/overpulse"
+AICORE_STATE="$HOME/.local/state/aicore"
+LOCK_FILE="$AICORE_STATE/active_workload"
+ROLES_FILE="$CFG_DIR/background-ai-roles.json"
+FLAGS_FILE="$CFG_DIR/llama-fast-flags.env"
+LLAMA_HOST="${LLAMA_HOST:-127.0.0.1}"
+LLAMA_PORT="${LLAMA_PORT:-8081}"
+
+load_flags_file() {
+  local line key value
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    case "$line" in
+      ''|'#'*) continue ;;
+      export\ *) line="${line#export }" ;;
+    esac
+    case "$line" in
+      *=*) ;;
+      *) continue ;;
+    esac
+    key="${line%%=*}"
+    key="${key//[[:space:]]/}"
+    value="${line#*=}"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    if [ "${#value}" -ge 2 ]; then
+      case "$value" in
+        \"*\") value="${value#\"}"; value="${value%\"}" ;;
+        \'*\') value="${value#\'}"; value="${value%\'}" ;;
+        *" #"*) value="${value%% #*}"; value="${value%"${value##*[![:space:]]}"}" ;;
+      esac
+    fi
+    case "$key" in
+      LLAMA_HOST) LLAMA_HOST="$value" ;;
+      LLAMA_PORT) LLAMA_PORT="$value" ;;
+    esac
+  done < "$FLAGS_FILE"
+}
+
+if [ -f "$FLAGS_FILE" ]; then
+  load_flags_file
+fi
+
+if ! [[ "$LLAMA_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$LLAMA_PORT < 1 || 10#$LLAMA_PORT > 65535 )); then
+  LLAMA_PORT=8081
+fi
+if ! [[ "$LLAMA_HOST" =~ ^[A-Za-z0-9_.:%-]+$ ]]; then
+  LLAMA_HOST=127.0.0.1
+fi
+URL_HOST="$LLAMA_HOST"
+case "$URL_HOST" in
+  *:*) URL_HOST="[$URL_HOST]" ;;
+esac
+ENDPOINT="${OVERPULSE_AI_URL:-http://${URL_HOST}:${LLAMA_PORT}/v1/chat/completions}"
+
+CMD="${1:-status}"
+ROLE="${2:-optimizer}"
+shift 2 || true
+PROMPT="${*:-}"
+
+guard_active() {
+  [ -f "$LOCK_FILE" ] || [ -f "$HOME/overpulse-check/overpulse.lock" ] || [ -f "$HOME/overpulse.lock" ]
+}
+
+guard_reason() {
+  if [ -f "$LOCK_FILE" ]; then
+    tr -d '[:space:]' < "$LOCK_FILE"
+  else
+    printf 'overpulse.lock'
+  fi
+}
+
+if [ "$CMD" = "guard" ]; then
+  if guard_active; then
+    printf 'BUSY:%s\n' "$(guard_reason)"
+  else
+    printf 'CLEAR\n'
+  fi
+  exit 0
+fi
+
+if [ "$CMD" = "ask" ]; then
+  if guard_active; then
+    echo "[PAUSED] workload guard active"
+    exit 0
+  fi
+  [ -n "$PROMPT" ] || { echo "Usage: overpulse-ai-fast ask <role> <prompt>"; exit 1; }
+
+  PAYLOAD="$(OVERPULSE_ROLE="$ROLE" OVERPULSE_PROMPT="$PROMPT" OVERPULSE_ROLES_FILE="$ROLES_FILE" python3 - <<'PY'
+import json, os
+from pathlib import Path
+
+role_id = os.environ["OVERPULSE_ROLE"]
+prompt = os.environ["OVERPULSE_PROMPT"]
+roles_path = Path(os.environ["OVERPULSE_ROLES_FILE"])
+
+sys_msg = f"You are the {role_id} background worker. Be concise."
+if roles_path.exists():
+    try:
+        data = json.loads(roles_path.read_text())
+        for r in data.get("roles", []):
+            if r.get("id") == role_id:
+                if r.get("enabled") is False:
+                    raise SystemExit(2)
+                sys_msg = f"{r.get('name', role_id)}: {r.get('description', '')}".strip()
+                break
+    except SystemExit:
+        raise
+    except Exception:
+        pass
+
+print(json.dumps({
+    "model": "local",
+    "temperature": 0.2,
+    "max_tokens": 256,
+    "stream": False,
+    "messages": [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "content": prompt},
+    ],
+}))
+PY
+)" || {
+    rc=$?
+    if [ "$rc" -eq 2 ]; then
+      echo "[SKIPPED] role '$ROLE' disabled"
+      exit 0
+    fi
+    exit "$rc"
+  }
+
+  curl -sfN --http1.1 --connect-timeout 1 --max-time 25 \
+    -H "Content-Type: application/json" \
+    -H "Connection: keep-alive" \
+    -d "$PAYLOAD" \
+    "$ENDPOINT"
+  exit 0
+fi
+
+echo "Usage: overpulse-ai-fast guard | ask <role> <prompt>"
+exit 1

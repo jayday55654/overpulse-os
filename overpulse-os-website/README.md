@@ -1,0 +1,33 @@
+# OverPulse OS Website
+
+Static website for **OverPulse OS** — Phone HUD by day, Desktop and Gaming Hub when docked.
+
+## Pages
+
+- `index.html` — product overview and entry point
+- `features.html` — full feature guide
+- `agent-settings.html` — native AI screen agent settings
+- `download.html` — preview links, source, PDF overview, and release status
+- `404.html` — not-found page
+- `OverPulse-OS.pdf` — printable two-page project overview
+
+## Local preview
+
+No build step is needed. Open `index.html` directly, or run:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000/`.
+
+## Release status
+
+The full AOSP flashable image is not publicly released yet. The OverPulse PlayHub Web/PWA preview is available now.
+
+## Links
+
+- Source: https://github.com/jayday55654/overpulse-os
+- PlayHub preview: https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app
+
+This repository contains only the static website. It does not contain API keys, secrets, certificates, or build outputs.

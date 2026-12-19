@@ -1,0 +1,17 @@
+{
+  "schema": "overpulse-stack-versions-2026-12",
+  "fex_emu": {
+    "target": "FEX-2612.1",
+    "highlights": ["WOW64 AVX support", "CPUID faulting", "stale FEXServer socket fix", "ARM64EC improvements"]
+  },
+  "box64": {
+    "target": "v0.4.4",
+    "highlights": ["DynaCache enabled by default (up to 2GB)", "box64-configurator", "improved DRM game accuracy"]
+  },
+  "llama_cpp": {
+    "target": "v1.0.0+",
+    "recommended_flags": ["-ctk", "f8_e4m3", "-ctv", "f8_e4m3"],
+    "deprecated_removed": ["--defrag-thold", "llama_set_warmup"],
+    "highlights": ["FP8 KV cache", "MoE host-memory cache", "/v1/audio/speech", "SSRF/CORS/DNS-rebinding fixes"]
+  }
+}

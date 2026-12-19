@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Unified Game-Guard Auto-Handoff: save the active mode, switch to gaming with
+# the workload guard, then restore the previous mode when the game session ends.
+set -euo pipefail
+
+CFG_DIR="$HOME/.config/overpulse"
+STATE_DIR="$HOME/.local/state/aicore"
+MODES_FILE="$CFG_DIR/os_modes.json"
+LOCK_FILE="$STATE_DIR/active_workload"
+PREV_MODE_FILE="$STATE_DIR/handoff_prev_mode"
+
+usage() {
+  echo "Usage: overpulse-game-handoff {status|start|stop}" >&2
+  exit 1
+}
+
+read_mode() {
+  python3 - "$1" <<'PY'
+import json, sys
+try:
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+    print(data.get("active_mode") or "auto")
+except Exception:
+    print("auto")
+PY
+}
+
+set_mode() {
+  python3 - "$1" "$2" <<'PY'
+import json, os, sys, tempfile
+from pathlib import Path
+
+path, mode = Path(sys.argv[1]), sys.argv[2]
+if not path.exists():
+    raise SystemExit(f"ERROR: modes file not found: {path}")
+data = json.loads(path.read_text(encoding="utf-8"))
+modes = data.get("modes") if isinstance(data, dict) else None
+if not isinstance(modes, dict) or mode not in modes:
+    raise SystemExit(f"ERROR: unknown mode: {mode}")
+data["active_mode"] = mode
+path.parent.mkdir(parents=True, exist_ok=True)
+fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp_", suffix=".json")
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+    json.load(open(tmp, encoding="utf-8"))
+    os.replace(tmp, path)
+except Exception:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+    raise
+PY
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+  status)
+    current="$(read_mode "$MODES_FILE")"
+    prev="none"
+    if [ -f "$PREV_MODE_FILE" ]; then
+      prev="$(cat "$PREV_MODE_FILE" 2>/dev/null || echo none)"
+    fi
+    echo "guard=$([ -f "$LOCK_FILE" ] && echo BUSY || echo CLEAR)"
+    echo "mode=$current"
+    echo "previous_mode=$prev"
+    echo "modes_file=$MODES_FILE"
+    echo "guard_file=$LOCK_FILE"
+    ;;
+  start)
+    mkdir -p "$STATE_DIR"
+    current="$(read_mode "$MODES_FILE")"
+    if [ ! -f "$LOCK_FILE" ]; then
+      printf '%s\n' "$current" > "$PREV_MODE_FILE"
+      set_mode "$MODES_FILE" gaming
+      : > "$LOCK_FILE"
+      echo "[HANDOFF] Game mode active: save=$current -> gaming, guard=BUSY"
+    else
+      echo "[HANDOFF] Game mode already active, guard=BUSY"
+    fi
+    ;;
+  stop|restore)
+    prev=""
+    if [ -f "$PREV_MODE_FILE" ]; then
+      prev="$(cat "$PREV_MODE_FILE" 2>/dev/null || true)"
+    fi
+    if [ -n "$prev" ] && [ -f "$MODES_FILE" ]; then
+      if set_mode "$MODES_FILE" "$prev" 2>/dev/null; then
+        echo "[HANDOFF] Restored mode: $prev"
+      else
+        echo "[HANDOFF] Previous mode unavailable: $prev" >&2
+      fi
+    else
+      echo "[HANDOFF] No previous mode saved"
+    fi
+    rm -f "$LOCK_FILE" "$PREV_MODE_FILE"
+    echo "[HANDOFF] guard=CLEAR"
+    ;;
+  -h|--help|help)
+    usage
+    ;;
+  *)
+    usage
+    ;;
+esac

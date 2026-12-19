@@ -1,0 +1,944 @@
+<div id="op-gaming-hud" class="op-hud-wrap" data-platform="pc" data-open="true" data-tab="performance">
+  <button id="op-ai-orb" class="op-ai-orb" type="button" aria-label="OverPulse AI Orb">
+    <span class="op-orb-face" aria-hidden="true">•‿•</span>
+  </button>
+  <span id="op-orb-status" class="op-orb-status" role="status" aria-live="polite"></span>
+
+  <aside class="op-panel" aria-label="OverPulse Gaming AI HUD">
+    <nav class="op-nav" role="tablist" aria-label="Gaming HUD sections">
+      <button class="op-tab" data-tab="controls" type="button" role="tab" aria-selected="false" aria-controls="op-panel-controls">Controls</button>
+      <button class="op-tab is-active" data-tab="performance" type="button" role="tab" aria-selected="true" aria-controls="op-panel-performance">Performance</button>
+      <button class="op-tab" data-tab="ai-boost" type="button" role="tab" aria-selected="false" aria-controls="op-panel-ai-boost">AI Boost</button>
+      <button class="op-tab" data-tab="keyboard" type="button" role="tab" aria-selected="false" aria-controls="op-panel-keyboard">Keyboard</button>
+      <button class="op-tab op-exit" data-tab="exit" type="button">Exit</button>
+    </nav>
+
+    <section class="op-main">
+      <header class="op-head">
+        <div>
+          <h2 id="op-panel-title">Performance</h2>
+          <span class="op-active-dot">Active</span>
+        </div>
+        <div class="op-plat-switch" role="group" aria-label="Target platform">
+          <button type="button" data-plat="android" aria-pressed="false">Android</button>
+          <button type="button" data-plat="pc" class="is-selected" aria-pressed="true">PC</button>
+        </div>
+      </header>
+
+      <div class="op-panels">
+        <section class="op-panel-body is-active" id="op-panel-performance" data-panel="performance" role="tabpanel">
+          <div class="op-card op-fps-card">
+            <div class="op-fps-num"><strong id="op-fps">120</strong><span>FPS</span></div>
+            <svg id="op-spark" viewBox="0 0 180 40" width="100%" height="40" aria-hidden="true">
+              <defs>
+                <linearGradient id="opGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="100%" stop-color="#c084fc" />
+                </linearGradient>
+              </defs>
+              <polyline id="op-spark-line" fill="none" stroke="url(#opGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="0,30 180,30" />
+            </svg>
+            <div class="op-metrics">
+              <div class="op-metric">
+                <div class="op-metric-head"><span>CPU</span><strong id="op-cpu-val">42%</strong></div>
+                <div class="op-bar"><span id="op-cpu-bar" style="width:42%"></span></div>
+              </div>
+              <div class="op-metric">
+                <div class="op-metric-head"><span>GPU</span><strong id="op-gpu-val">78%</strong></div>
+                <div class="op-bar"><span id="op-gpu-bar" style="width:78%"></span></div>
+              </div>
+              <div class="op-metric">
+                <div class="op-metric-head"><span>NPU</span><strong id="op-npu-val">65%</strong></div>
+                <div class="op-bar"><span id="op-npu-bar" style="width:65%"></span></div>
+              </div>
+            </div>
+            <div class="op-temp-row">
+              <span class="op-temp" id="op-temp">38°C</span>
+              <span class="op-muted" id="op-thermal-profile-label">OverPulse Max profile</span>
+            </div>
+          </div>
+
+          <div class="op-card op-toggle-list">
+            <button class="op-toggle" type="button" role="switch" aria-checked="true" data-set="ai_frame_gen">
+              <span><strong>AI Frame Gen</strong><small>Rendering and interpolation hook</small></span>
+              <span class="op-switch" aria-hidden="true"></span>
+            </button>
+            <button class="op-toggle" type="button" role="switch" aria-checked="true" data-set="dxvk_shader_cache">
+              <span><strong>DXVK Shader Cache</strong><small>FEX / Box64 / Proton / Wine</small></span>
+              <span class="op-switch" aria-hidden="true"></span>
+            </button>
+            <button class="op-toggle" type="button" role="switch" aria-checked="false" data-set="workload_lock">
+              <span><strong>Workload Lock</strong><small>Pauses background AI inference</small></span>
+              <span class="op-switch" aria-hidden="true"></span>
+            </button>
+          </div>
+
+          <div class="op-card">
+            <div class="op-card-title">Game Mode</div>
+            <div class="op-seg" role="group" aria-label="Game mode">
+              <button type="button" data-game-mode="fast" class="is-active" aria-pressed="true">Fast</button>
+              <button type="button" data-game-mode="medium" aria-pressed="false">Medium</button>
+              <button type="button" data-game-mode="save" aria-pressed="false">Save</button>
+            </div>
+            <div class="op-muted" id="op-game-mode-detail">Fast: top frame rate and full performance.</div>
+          </div>
+
+          <div class="op-card">
+            <div class="op-card-title">Thermal Profile</div>
+            <div class="op-seg" role="group" aria-label="Thermal profile">
+              <button type="button" data-profile="OverPulse Max" class="is-active" aria-pressed="true">OverPulse Max</button>
+              <button type="button" data-profile="Balanced" aria-pressed="false">Balanced</button>
+              <button type="button" data-profile="Battery" aria-pressed="false">Battery</button>
+            </div>
+            <div class="op-muted op-platform-detail" id="op-platform-detail">PC · auto compat layer · DXVK cache on</div>
+          </div>
+
+          <div class="op-card op-ultron-card">
+            <div class="op-card-title">Ultron Advisor</div>
+            <pre id="op-ultron-advice" class="op-advice">Tap the AI orb to scan CPU, GPU &amp; RAM for best game settings.</pre>
+          </div>
+        </section>
+
+        <section class="op-panel-body" id="op-panel-controls" data-panel="controls" role="tabpanel" hidden>
+          <div class="op-card">
+            <div class="op-card-title">Touch &amp; Display</div>
+            <button class="op-toggle" type="button" role="switch" aria-checked="true" data-set="touch_overlay">
+              <span><strong>Touch Overlay</strong><small>On-screen controls during gameplay</small></span>
+              <span class="op-switch" aria-hidden="true"></span>
+            </button>
+            <div class="op-seg op-seg-wrap" role="group" aria-label="Refresh rate">
+              <button type="button" data-hz="60" aria-pressed="false">60 Hz</button>
+              <button type="button" data-hz="90" aria-pressed="false">90 Hz</button>
+              <button type="button" data-hz="120" aria-pressed="true">120 Hz</button>
+              <button type="button" data-hz="144" aria-pressed="false">144 Hz</button>
+            </div>
+            <div class="op-muted">Renderer: <span id="op-renderer">skiavkthreaded</span></div>
+          </div>
+          <div class="op-card">
+            <div class="op-card-title">Quick Actions</div>
+            <p>Tap the orb for local Ultron help. Tabs switch between controls, live telemetry, AI boost, and key mappings.</p>
+            <button class="op-action" type="button" id="op-ask-ultron">Ask Ultron at 127.0.0.1:8081</button>
+          </div>
+        </section>
+
+        <section class="op-panel-body" id="op-panel-ai-boost" data-panel="ai-boost" role="tabpanel" hidden>
+          <div class="op-card">
+            <div class="op-card-title">AI Boost</div>
+            <button class="op-toggle" type="button" role="switch" aria-checked="true" data-set="ai_frame_gen">
+              <span><strong>AI Frame Gen</strong><small>Frame interpolation flag</small></span>
+              <span class="op-switch" aria-hidden="true"></span>
+            </button>
+            <div class="op-ai-endpoint">Ultron endpoint: http://127.0.0.1:8081/v1</div>
+            <div class="op-muted">Local-first routing. Cloud failover keys stay opt-in.</div>
+          </div>
+          <div class="op-card">
+            <div class="op-card-title">Thermal Guard</div>
+            <div class="op-muted">Workload Lock is <strong id="op-lock-state">CLEAR</strong>. When busy, background inference pauses.</div>
+          </div>
+          <div class="op-card">
+            <div class="op-card-title">Ask Ultron</div>
+            <form class="op-ask-form" id="op-ask-ultron-form">
+              <input class="op-ask-input" id="op-ask-ultron-input" type="text" maxlength="2000" placeholder="Ask about settings or heat..." autocomplete="off" aria-label="Ask Ultron a question" />
+              <button class="op-action" id="op-ask-ultron-send" type="submit">Ask</button>
+            </form>
+            <div id="op-ask-ultron-answer" class="op-advice" role="status" aria-live="polite">Ask local Ultron for a short tip.</div>
+          </div>
+        </section>
+
+        <section class="op-panel-body" id="op-panel-keyboard" data-panel="keyboard" role="tabpanel" hidden>
+          <div class="op-card">
+            <div class="op-card-title">Keyboard &amp; Gamepad</div>
+            <ul class="op-keys">
+              <li><kbd>Enter</kbd><span>Open the highlighted menu or game</span></li>
+              <li><kbd>Backspace</kbd><span>Return to the previous menu</span></li>
+              <li><kbd>D-pad</kbd><span>Move between HUD controls</span></li>
+              <li><kbd>Esc</kbd><span>Close the current overlay panel</span></li>
+              <li><kbd>CLI</kbd><span>overpulse-gaming-hud set &lt;key&gt; &lt;value&gt;</span></li>
+            </ul>
+            <div class="op-muted">Bindings follow your emulator or Android keyboard layout. The CLI stores every change as JSON.</div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </aside>
+
+  <button id="op-hud-reopen" class="op-hud-reopen" type="button" aria-label="Open OverPulse Gaming AI HUD" hidden>HUD</button>
+</div>
+
+<style>
+  #op-gaming-hud {
+    --op-accent: #38bdf8;
+    --op-accent-2: #c084fc;
+    --op-ink: #f8fafc;
+    --op-muted: rgba(226, 232, 240, 0.72);
+    --op-line: rgba(255, 255, 255, 0.16);
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    pointer-events: none;
+    color: var(--op-ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  #op-gaming-hud *,
+  #op-gaming-hud *::before,
+  #op-gaming-hud *::after { box-sizing: border-box; }
+  #op-gaming-hud .op-panel {
+    pointer-events: auto;
+    position: absolute;
+    top: max(12px, env(safe-area-inset-top, 12px));
+    right: max(12px, env(safe-area-inset-right, 12px));
+    width: min(364px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    padding: 14px;
+    border-radius: 24px;
+    border: 1px solid var(--op-line);
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.88), rgba(30, 27, 75, 0.78));
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+  }
+  #op-gaming-hud[data-open="false"] .op-panel { display: none; }
+  #op-gaming-hud .op-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--op-line);
+    scrollbar-width: thin;
+  }
+  #op-gaming-hud .op-tab {
+    flex: 0 0 auto;
+    border: 1px solid var(--op-line);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--op-muted);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #op-gaming-hud .op-tab.is-active {
+    color: #06121f;
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--op-accent), var(--op-accent-2));
+  }
+  #op-gaming-hud .op-tab.op-exit { color: #fecaca; }
+  #op-gaming-hud .op-tab:focus-visible,
+  #op-gaming-hud .op-toggle:focus-visible,
+  #op-gaming-hud .op-seg button:focus-visible,
+  #op-gaming-hud .op-action:focus-visible,
+  #op-gaming-hud .op-ai-orb:focus-visible,
+  #op-gaming-hud .op-hud-reopen:focus-visible,
+  #op-gaming-hud .op-plat-switch button:focus-visible {
+    outline: 2px solid var(--op-accent);
+    outline-offset: 2px;
+  }
+  #op-gaming-hud .op-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  #op-gaming-hud .op-head h2 { margin: 0; font-size: 1.05rem; }
+  #op-gaming-hud .op-active-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #86efac;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  #op-gaming-hud .op-active-dot::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.8);
+  }
+  #op-gaming-hud .op-plat-switch {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid var(--op-line);
+    background: rgba(2, 6, 23, 0.45);
+  }
+  #op-gaming-hud .op-plat-switch button {
+    border: 0;
+    background: transparent;
+    color: var(--op-muted);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #op-gaming-hud .op-plat-switch button.is-selected {
+    color: #06121f;
+    background: linear-gradient(135deg, var(--op-accent), var(--op-accent-2));
+  }
+  #op-gaming-hud .op-panels { display: grid; }
+  #op-gaming-hud .op-panel-body { display: grid; gap: 10px; }
+  #op-gaming-hud .op-panel-body[hidden] { display: none; }
+  #op-gaming-hud .op-card {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 18px;
+    border: 1px solid var(--op-line);
+    background: rgba(255, 255, 255, 0.055);
+  }
+  #op-gaming-hud .op-card-title {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--op-muted);
+  }
+  #op-gaming-hud .op-fps-num { display: flex; align-items: baseline; gap: 6px; }
+  #op-gaming-hud .op-fps-num strong { font-size: 2rem; line-height: 1; }
+  #op-gaming-hud .op-fps-num span { font-size: 0.68rem; font-weight: 700; color: var(--op-muted); }
+  #op-gaming-hud #op-spark { display: block; overflow: visible; }
+  #op-gaming-hud .op-metrics { display: grid; gap: 7px; }
+  #op-gaming-hud .op-metric-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: var(--op-muted);
+  }
+  #op-gaming-hud .op-metric-head strong { color: var(--op-ink); }
+  #op-gaming-hud .op-bar {
+    height: 5px;
+    margin-top: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+  }
+  #op-gaming-hud .op-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--op-accent), var(--op-accent-2));
+    transition: width 180ms ease;
+  }
+  #op-gaming-hud .op-temp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #op-gaming-hud .op-temp { font-weight: 800; font-size: 0.95rem; }
+  #op-gaming-hud .op-muted { color: var(--op-muted); font-size: 0.72rem; }
+  #op-gaming-hud .op-advice {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: inherit;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    color: #e2e8f0;
+  }
+  #op-gaming-hud .op-toggle-list { gap: 6px; }
+  #op-gaming-hud .op-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 10px;
+    border-radius: 14px;
+    border: 1px solid var(--op-line);
+    background: rgba(2, 6, 23, 0.28);
+    color: var(--op-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  #op-gaming-hud .op-toggle strong { display: block; font-size: 0.82rem; }
+  #op-gaming-hud .op-toggle small { display: block; color: var(--op-muted); font-size: 0.66rem; }
+  #op-gaming-hud .op-switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    transition: background 160ms ease;
+  }
+  #op-gaming-hud .op-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 160ms ease;
+  }
+  #op-gaming-hud .op-toggle[aria-checked="true"] .op-switch {
+    background: linear-gradient(135deg, var(--op-accent), var(--op-accent-2));
+  }
+  #op-gaming-hud .op-toggle[aria-checked="true"] .op-switch::after { transform: translateX(18px); }
+  #op-gaming-hud .op-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #op-gaming-hud .op-seg.op-seg-wrap { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #op-gaming-hud .op-seg button {
+    border: 1px solid var(--op-line);
+    border-radius: 12px;
+    background: rgba(2, 6, 23, 0.3);
+    color: var(--op-muted);
+    padding: 7px 6px;
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #op-gaming-hud .op-seg button.is-active {
+    color: #06121f;
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--op-accent), var(--op-accent-2));
+  }
+  #op-gaming-hud .op-platform-detail { line-height: 1.4; }
+  #op-gaming-hud .op-action {
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    border-radius: 14px;
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--op-ink);
+    padding: 9px 12px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #op-gaming-hud .op-ai-endpoint { font-size: 0.74rem; font-weight: 700; color: #7dd3fc; overflow-wrap: anywhere; }
+  #op-gaming-hud .op-ask-form { display: flex; gap: 6px; align-items: stretch; }
+  #op-gaming-hud .op-ask-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--op-line);
+    background: rgba(2, 6, 23, 0.42);
+    color: var(--op-ink);
+    font: inherit;
+    font-size: 0.74rem;
+  }
+  #op-gaming-hud .op-ask-input::placeholder { color: var(--op-muted); }
+  #op-gaming-hud .op-ask-input:focus-visible { outline: 2px solid var(--op-accent); outline-offset: 2px; }
+  #op-gaming-hud .op-ask-form .op-action { padding: 8px 12px; font-size: 0.72rem; }
+  #op-gaming-hud .op-ask-form .op-action[disabled] { opacity: 0.55; cursor: progress; }
+  #op-gaming-hud .op-keys { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+  #op-gaming-hud .op-keys li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 0.74rem;
+  }
+  #op-gaming-hud .op-keys kbd {
+    flex: 0 0 auto;
+    min-width: 42px;
+    text-align: center;
+    padding: 3px 6px;
+    border-radius: 7px;
+    border: 1px solid var(--op-line);
+    background: rgba(2, 6, 23, 0.45);
+    font: inherit;
+    font-size: 0.66rem;
+    font-weight: 700;
+  }
+  #op-gaming-hud .op-ai-orb {
+    pointer-events: auto;
+    position: absolute;
+    left: max(18px, env(safe-area-inset-left, 18px));
+    bottom: max(20px, env(safe-area-inset-bottom, 20px));
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 1px solid rgba(165, 243, 252, 0.7);
+    background: radial-gradient(circle at 35% 30%, rgba(125, 211, 252, 0.55), rgba(30, 27, 75, 0.86));
+    color: #e0f2fe;
+    box-shadow: 0 0 26px rgba(56, 189, 248, 0.55), inset 0 0 16px rgba(56, 189, 248, 0.3);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    font: inherit;
+  }
+  #op-gaming-hud .op-orb-face { font-size: 0.88rem; font-weight: 800; letter-spacing: 0.02em; }
+  #op-gaming-hud .op-orb-status {
+    pointer-events: none;
+    position: absolute;
+    left: max(18px, env(safe-area-inset-left, 18px));
+    bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 66px);
+    max-width: min(260px, calc(100vw - 36px));
+    padding: 7px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--op-line);
+    background: rgba(2, 6, 23, 0.82);
+    color: var(--op-ink);
+    font-size: 0.72rem;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 160ms ease, transform 160ms ease;
+  }
+  #op-gaming-hud .op-orb-status.is-visible { opacity: 1; transform: translateY(0); }
+  #op-gaming-hud .op-hud-reopen {
+    pointer-events: auto;
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right, 12px));
+    top: max(12px, env(safe-area-inset-top, 12px));
+    border: 1px solid rgba(165, 243, 252, 0.6);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.86);
+    color: var(--op-ink);
+    padding: 8px 14px;
+    font: inherit;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  }
+  @media (max-width: 420px) {
+    #op-gaming-hud .op-panel {
+      left: max(10px, env(safe-area-inset-left, 10px));
+      right: max(10px, env(safe-area-inset-right, 10px));
+      width: auto;
+      max-height: calc(100dvh - 20px);
+    }
+    #op-gaming-hud .op-seg.op-seg-wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #op-gaming-hud *,
+    #op-gaming-hud *::before,
+    #op-gaming-hud *::after { transition: none !important; }
+  }
+</style>
+
+<script>
+(function () {
+  "use strict";
+  const root = document.getElementById("op-gaming-hud");
+  if (!root) return;
+  const query = (selector) => root.querySelector(selector);
+  const TABS = { controls: "Controls", performance: "Performance", "ai-boost": "AI Boost", keyboard: "Keyboard" };
+  const PROFILES = ["OverPulse Max", "Balanced", "Battery"];
+  const GAME_MODES = ["fast", "medium", "save"];
+  const MODE_TO_PROFILE = { fast: "OverPulse Max", medium: "Balanced", save: "Battery" };
+  const PROFILE_TO_MODE = { "OverPulse Max": "fast", Balanced: "medium", Battery: "save" };
+  const MODE_DETAILS = {
+    fast: "Fast: top frame rate and full performance.",
+    medium: "Medium: balanced frame rate and heat.",
+    save: "Save: lower heat and longer battery life."
+  };
+  const PLATFORMS = ["auto", "android", "pc"];
+  const LAYERS = ["auto", "fex", "box64", "proton", "native"];
+  const TOKEN_RE = /^[A-Za-z0-9._-]{1,40}$/;
+  const DEFAULTS = {
+    schema: "overpulse-gaming-hud-v2",
+    platform: "auto",
+    active_tab: "performance",
+    game_mode: "fast",
+    ai_frame_gen: true,
+    thermal_profile: "OverPulse Max",
+    android: { refresh_hz: 120, touch_overlay: true, renderer: "skiavkthreaded", latch_unsignaled: true },
+    pc: { dxvk_shader_cache: true, compat_layer: "auto", dinput_override: "dinput8", borderless_fullscreen: true },
+    telemetry: { fps: 120, cpu: 42, gpu: 78, npu: 65, temp_c: 38, wave: [48, 52, 46, 55, 50, 62, 58, 76, 60, 54, 68, 72, 64, 59, 63] },
+    detected_platform: "pc",
+    active_platform: "pc",
+    workload_lock: false
+  };
+
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function asBool(value, fallback) {
+    if (typeof value === "boolean") return value;
+    if (typeof value === "string") {
+      const text = value.trim().toLowerCase();
+      if (["1", "true", "on", "yes"].indexOf(text) !== -1) return true;
+      if (["0", "false", "off", "no"].indexOf(text) !== -1) return false;
+    }
+    return fallback;
+  }
+  function asInt(value, fallback, low, high) {
+    if (typeof value === "boolean") return fallback;
+    const number = Number(value);
+    if (!Number.isFinite(number)) return fallback;
+    return Math.max(low, Math.min(high, Math.round(number)));
+  }
+  function cleanWave(wave) {
+    if (!Array.isArray(wave) || !wave.length) return DEFAULTS.telemetry.wave.slice();
+    return wave.slice(-20).map((item) => asInt(item, 50, 0, 100));
+  }
+  function normalize(raw) {
+    const source = raw && typeof raw === "object" ? raw : {};
+    const data = clone(DEFAULTS);
+    data.platform = PLATFORMS.indexOf(source.platform) !== -1 ? source.platform : "auto";
+    data.active_tab = Object.prototype.hasOwnProperty.call(TABS, source.active_tab) ? source.active_tab : "performance";
+    data.ai_frame_gen = asBool(source.ai_frame_gen, true);
+    const profile = PROFILES.indexOf(source.thermal_profile) !== -1 ? source.thermal_profile : "OverPulse Max";
+    const gameMode = typeof source.game_mode === "string" ? source.game_mode.trim().toLowerCase() : "";
+    if (GAME_MODES.indexOf(gameMode) !== -1) {
+      data.game_mode = gameMode;
+      data.thermal_profile = MODE_TO_PROFILE[gameMode];
+    } else {
+      data.game_mode = PROFILE_TO_MODE[profile] || "fast";
+      data.thermal_profile = profile;
+    }
+    const android = source.android && typeof source.android === "object" ? source.android : {};
+    data.android = {
+      refresh_hz: asInt(android.refresh_hz, 120, 30, 360),
+      touch_overlay: asBool(android.touch_overlay, true),
+      renderer: typeof android.renderer === "string" && TOKEN_RE.test(android.renderer) ? android.renderer : "skiavkthreaded",
+      latch_unsignaled: asBool(android.latch_unsignaled, true)
+    };
+    const pc = source.pc && typeof source.pc === "object" ? source.pc : {};
+    data.pc = {
+      dxvk_shader_cache: asBool(pc.dxvk_shader_cache, true),
+      compat_layer: LAYERS.indexOf(pc.compat_layer) !== -1 ? pc.compat_layer : "auto",
+      dinput_override: typeof pc.dinput_override === "string" && TOKEN_RE.test(pc.dinput_override) ? pc.dinput_override : "dinput8",
+      borderless_fullscreen: asBool(pc.borderless_fullscreen, true)
+    };
+    const telemetry = source.telemetry && typeof source.telemetry === "object" ? source.telemetry : {};
+    data.telemetry = {
+      fps: asInt(telemetry.fps, 120, 0, 1000),
+      cpu: asInt(telemetry.cpu, 42, 0, 100),
+      gpu: asInt(telemetry.gpu, 78, 0, 100),
+      npu: asInt(telemetry.npu, 65, 0, 100),
+      temp_c: asInt(telemetry.temp_c, 38, -40, 150),
+      wave: cleanWave(telemetry.wave)
+    };
+    data.detected_platform = source.detected_platform === "android" ? "android" : "pc";
+    data.active_platform = source.active_platform === "android" || source.active_platform === "pc"
+      ? source.active_platform
+      : (data.platform === "auto" ? data.detected_platform : data.platform);
+    data.workload_lock = asBool(source.workload_lock, false);
+    return data;
+  }
+
+  let state = normalize(DEFAULTS);
+  let open = true;
+  let statusTimer = null;
+  let ultronAskInFlight = false;
+
+  function activePlatform() {
+    return state.platform === "auto" ? state.active_platform : state.platform;
+  }
+  function getToggle(key) {
+    if (key === "ai_frame_gen") return state.ai_frame_gen;
+    if (key === "dxvk_shader_cache") return state.pc.dxvk_shader_cache;
+    if (key === "workload_lock") return state.workload_lock;
+    if (key === "touch_overlay") return state.android.touch_overlay;
+    return false;
+  }
+  function setToggle(key, value) {
+    if (key === "ai_frame_gen") state.ai_frame_gen = value;
+    else if (key === "dxvk_shader_cache") state.pc.dxvk_shader_cache = value;
+    else if (key === "workload_lock") state.workload_lock = value;
+    else if (key === "touch_overlay") state.android.touch_overlay = value;
+  }
+  function setText(selector, text) {
+    const el = query(selector);
+    if (el) el.textContent = String(text);
+  }
+  function setStatus(text) {
+    const el = query("#op-orb-status");
+    if (!el) return;
+    el.textContent = String(text || "");
+    el.classList.toggle("is-visible", Boolean(text));
+    if (statusTimer) clearTimeout(statusTimer);
+    if (text) {
+      statusTimer = setTimeout(function () {
+        el.textContent = "";
+        el.classList.remove("is-visible");
+      }, 3200);
+    }
+  }
+  function sparkPoints(wave) {
+    const values = Array.isArray(wave) && wave.length ? wave : DEFAULTS.telemetry.wave;
+    const step = values.length > 1 ? 180 / (values.length - 1) : 180;
+    return values.map(function (value, index) {
+      const x = values.length > 1 ? index * step : 90;
+      const y = 38 - (Math.max(0, Math.min(100, Number(value) || 0)) / 100) * 34;
+      return x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+  }
+
+  function render() {
+    const platform = activePlatform();
+    root.dataset.platform = platform;
+    root.dataset.open = open ? "true" : "false";
+    root.dataset.tab = open ? state.active_tab : "exit";
+
+    root.querySelectorAll(".op-tab[data-tab]").forEach(function (btn) {
+      const tab = btn.dataset.tab;
+      if (tab === "exit") return;
+      const selected = tab === state.active_tab;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-selected", selected ? "true" : "false");
+    });
+    root.querySelectorAll(".op-panel-body[data-panel]").forEach(function (panel) {
+      const show = panel.dataset.panel === state.active_tab;
+      panel.hidden = !show;
+      panel.classList.toggle("is-active", show);
+    });
+    setText("#op-panel-title", TABS[state.active_tab] || "Performance");
+
+    root.querySelectorAll("[data-plat]").forEach(function (btn) {
+      const selected = btn.dataset.plat === platform;
+      btn.classList.toggle("is-selected", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    root.querySelectorAll("[data-set]").forEach(function (btn) {
+      const checked = getToggle(btn.dataset.set);
+      btn.setAttribute("aria-checked", checked ? "true" : "false");
+    });
+    root.querySelectorAll("[data-hz]").forEach(function (btn) {
+      const selected = Number(btn.dataset.hz) === state.android.refresh_hz;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    root.querySelectorAll("[data-profile]").forEach(function (btn) {
+      const selected = btn.dataset.profile === state.thermal_profile;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    root.querySelectorAll("[data-game-mode]").forEach(function (btn) {
+      const selected = btn.dataset.gameMode === state.game_mode;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    setText("#op-game-mode-detail", MODE_DETAILS[state.game_mode] || MODE_DETAILS.fast);
+
+    const telemetry = state.telemetry;
+    setText("#op-fps", telemetry.fps);
+    setText("#op-cpu-val", telemetry.cpu + "%");
+    setText("#op-gpu-val", telemetry.gpu + "%");
+    setText("#op-npu-val", telemetry.npu + "%");
+    setText("#op-temp", telemetry.temp_c + "°C");
+    setText("#op-thermal-profile-label", state.thermal_profile + " profile");
+    const bars = [["#op-cpu-bar", telemetry.cpu], ["#op-gpu-bar", telemetry.gpu], ["#op-npu-bar", telemetry.npu]];
+    bars.forEach(function (entry) {
+      const bar = query(entry[0]);
+      if (bar) bar.style.width = Math.max(0, Math.min(100, entry[1])) + "%";
+    });
+    const spark = query("#op-spark-line");
+    if (spark) spark.setAttribute("points", sparkPoints(telemetry.wave));
+
+    setText("#op-renderer", state.android.renderer);
+    setText("#op-lock-state", state.workload_lock ? "BUSY" : "CLEAR");
+    const detail = platform === "android"
+      ? "Android · " + state.android.refresh_hz + " Hz · " + state.android.renderer + " · touch overlay " + (state.android.touch_overlay ? "on" : "off")
+      : "PC · " + state.pc.compat_layer + " compat layer · DXVK cache " + (state.pc.dxvk_shader_cache ? "on" : "off");
+    setText("#op-platform-detail", detail);
+    const reopen = query("#op-hud-reopen");
+    if (reopen) reopen.hidden = open;
+    root.classList.toggle("is-locked", state.workload_lock);
+  }
+
+  function applyLocal(key, value) {
+    if (key === "platform" && PLATFORMS.indexOf(value) !== -1) state.platform = value;
+    else if (key === "game_mode" && GAME_MODES.indexOf(value) !== -1) {
+      state.game_mode = value;
+      state.thermal_profile = MODE_TO_PROFILE[value];
+    }
+    else if (key === "thermal_profile" && PROFILES.indexOf(value) !== -1) {
+      state.thermal_profile = value;
+      state.game_mode = PROFILE_TO_MODE[value];
+    }
+    else if (key === "active_tab" && Object.prototype.hasOwnProperty.call(TABS, value)) state.active_tab = value;
+    else if (key === "refresh_hz") state.android.refresh_hz = asInt(value, state.android.refresh_hz, 30, 360);
+    else if (key === "compat_layer" && LAYERS.indexOf(value) !== -1) state.pc.compat_layer = value;
+    else if (key === "renderer" && typeof value === "string" && TOKEN_RE.test(value)) state.android.renderer = value;
+    else if (key === "ai_frame_gen" || key === "dxvk_shader_cache" || key === "workload_lock" || key === "touch_overlay") {
+      setToggle(key, asBool(value, getToggle(key)));
+    }
+    state.active_platform = state.platform === "auto" ? state.detected_platform : state.platform;
+  }
+
+  async function pushSet(key, value) {
+    applyLocal(key, value);
+    render();
+    try {
+      root.dispatchEvent(new CustomEvent("overpulse:gaming-hud-change", {
+        bubbles: true,
+        detail: { key: key, value: value, state: clone(state) }
+      }));
+    } catch (_) {}
+    try {
+      const response = await fetch("/api/gaming-hud", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set", key: key, value: value })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      if (data && typeof data === "object") {
+        state = normalize(data);
+        render();
+      }
+      return true;
+    } catch (_) {
+      setStatus("Saved in the HUD only. Hub server is offline.");
+      return false;
+    }
+  }
+
+  async function fetchAdvice() {
+    const adviceEl = query("#op-ultron-advice");
+    if (adviceEl) adviceEl.textContent = "Scanning CPU, GPU & RAM for best game settings...";
+    try {
+      const response = await fetch("/api/ultron/advise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game: "current game" })
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      const text = data && (data.advice || data.summary);
+      if (!data || data.ok === false || typeof text !== "string" || !text.trim()) {
+        throw new Error((data && data.error) || "No advice returned");
+      }
+      if (adviceEl) adviceEl.textContent = text;
+      return true;
+    } catch (_) {
+      if (adviceEl) adviceEl.textContent = "Ultron Advisor is offline. Local event sent to 127.0.0.1:8081.";
+      return false;
+    }
+  }
+
+  async function submitUltronQuestion(event) {
+    if (event && typeof event.preventDefault === "function") event.preventDefault();
+    if (ultronAskInFlight) return false;
+    const input = query("#op-ask-ultron-input");
+    const answerEl = query("#op-ask-ultron-answer");
+    const sendBtn = query("#op-ask-ultron-send");
+    const raw = input && typeof input.value === "string" ? input.value : "";
+    const question = raw.trim().replace(/\s+/g, " ").slice(0, 2000);
+    if (!question) {
+      if (answerEl) answerEl.textContent = "Type a short question for Ultron first.";
+      if (input && typeof input.focus === "function") input.focus();
+      return false;
+    }
+    ultronAskInFlight = true;
+    if (answerEl) answerEl.textContent = "Asking local Ultron...";
+    if (sendBtn) sendBtn.disabled = true;
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
+    try {
+      const options = {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: question })
+      };
+      if (controller) options.signal = controller.signal;
+      const response = await fetch("/api/ultron/ask", options);
+      let data = null;
+      try { data = await response.json(); } catch (_) { data = null; }
+      const text = data && typeof data.answer === "string" ? data.answer.trim() : "";
+      if (!response.ok || !data || data.ok === false || !text) {
+        const errorText = data && typeof data.error === "string" && data.error.trim()
+          ? data.error.trim().slice(0, 300)
+          : "HTTP " + response.status;
+        throw new Error(errorText);
+      }
+      if (answerEl) answerEl.textContent = text.slice(0, 8000);
+      if (input) input.value = "";
+      setStatus("Ultron answered.");
+      return true;
+    } catch (error) {
+      let message = "Ultron is offline.";
+      if (error && error.name === "AbortError") message = "Ultron took too long to answer.";
+      else if (error && typeof error.message === "string" && error.message.trim()) message = error.message.trim().slice(0, 300);
+      if (answerEl) answerEl.textContent = message;
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+      ultronAskInFlight = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+
+  function askUltron() {
+    try {
+      root.dispatchEvent(new CustomEvent("overpulse:ai-assist", {
+        bubbles: true,
+        detail: {
+          source: "gaming-hud",
+          slot: "command",
+          endpoint: "http://127.0.0.1:8081/v1",
+          active_platform: activePlatform()
+        }
+      }));
+    } catch (_) {}
+    setStatus(state.workload_lock
+      ? "Workload Lock is busy. Ultron stays paused."
+      : "Ultron is scanning game settings...");
+    fetchAdvice();
+  }
+
+  root.querySelectorAll(".op-tab[data-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const tab = btn.dataset.tab;
+      if (tab === "exit") {
+        open = false;
+        render();
+        return;
+      }
+      open = true;
+      pushSet("active_tab", tab);
+    });
+  });
+  const reopen = query("#op-hud-reopen");
+  if (reopen) {
+    reopen.addEventListener("click", function () {
+      open = true;
+      render();
+    });
+  }
+  root.querySelectorAll("[data-plat]").forEach(function (btn) {
+    btn.addEventListener("click", function () { pushSet("platform", btn.dataset.plat); });
+  });
+  root.querySelectorAll("[data-set]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const key = btn.dataset.set;
+      pushSet(key, !getToggle(key));
+    });
+  });
+  root.querySelectorAll("[data-profile]").forEach(function (btn) {
+    btn.addEventListener("click", function () { pushSet("thermal_profile", btn.dataset.profile); });
+  });
+  root.querySelectorAll("[data-game-mode]").forEach(function (btn) {
+    btn.addEventListener("click", function () { pushSet("game_mode", btn.dataset.gameMode); });
+  });
+  root.querySelectorAll("[data-hz]").forEach(function (btn) {
+    btn.addEventListener("click", function () { pushSet("refresh_hz", Number(btn.dataset.hz)); });
+  });
+  const orb = query("#op-ai-orb");
+  if (orb) orb.addEventListener("click", askUltron);
+  const ask = query("#op-ask-ultron");
+  if (ask) ask.addEventListener("click", askUltron);
+  const askForm = query("#op-ask-ultron-form");
+  if (askForm) askForm.addEventListener("submit", submitUltronQuestion);
+
+  async function load() {
+    try {
+      const response = await fetch("/api/gaming-hud");
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data && typeof data === "object") {
+        state = normalize(data);
+        render();
+      }
+    } catch (_) {}
+  }
+
+  render();
+  load();
+  setInterval(load, 6000);
+})();
+</script>

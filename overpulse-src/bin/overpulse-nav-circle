@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+NAV_JSON="${OVERPULSE_NAV_JSON:-$HOME/.config/overpulse/nav-circle.json}"
+LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-$HOME/.local/state/aicore/active_workload}"
+CMD="${1:-status}"
+ARG="${2:-}"
+
+python3 - "$NAV_JSON" "$LOCK_FILE" "$CMD" "$ARG" <<'PY'
+import copy
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lock_path = Path(sys.argv[2])
+cmd = sys.argv[3]
+arg = sys.argv[4]
+
+VALID_MODES = ("auto", "gaming", "relax", "entertainment")
+DEFAULT_ROWS = [
+    {"id": "display", "glyph": "◐", "label": "Display", "sub": "Brightness, eye comfort, colour, font size"},
+    {"id": "sound", "glyph": "♪", "label": "Sound", "sub": "Volume, vibration, Do Not Disturb"},
+    {"id": "gestures", "glyph": "⇆", "label": "Gestures", "sub": "Navigation, quick actions, motion"},
+    {"id": "privacy", "glyph": "◈", "label": "Privacy", "sub": "Permissions, account activity, data & privacy"},
+    {"id": "system", "glyph": "⚙", "label": "System", "sub": "Languages, time, backup, updates"},
+]
+DEFAULT_GESTURES = {
+    "tap": "home_or_hub",
+    "swipe_left": "back",
+    "swipe_right": "drawer_toggle",
+    "long_press": "ai_assist_local",
+}
+RUNTIME_KEYS = ("workload_busy", "effective_blur", "guard_state")
+
+
+def normalize(raw):
+    data = copy.deepcopy(raw) if isinstance(raw, dict) else {}
+    for key in RUNTIME_KEYS:
+        data.pop(key, None)
+    data["schema"] = "overpulse-nav-circle-v1"
+    data["enabled"] = bool(data.get("enabled", True))
+    mode = data.get("mode", "auto")
+    data["mode"] = mode if mode in VALID_MODES else "auto"
+    data["bottom_scrim"] = bool(data.get("bottom_scrim", True))
+    data["blur_when_idle"] = bool(data.get("blur_when_idle", True))
+    data["ai_endpoint"] = "http://127.0.0.1:8081/v1"
+    gestures = data.get("gestures")
+    gestures = gestures if isinstance(gestures, dict) else {}
+    data["gestures"] = {
+        "tap": str(gestures.get("tap", DEFAULT_GESTURES["tap"]))[:160],
+        "swipe_left": str(gestures.get("swipe_left", DEFAULT_GESTURES["swipe_left"]))[:160],
+        "swipe_right": str(gestures.get("swipe_right", DEFAULT_GESTURES["swipe_right"]))[:160],
+        "long_press": str(gestures.get("long_press", DEFAULT_GESTURES["long_press"]))[:160],
+    }
+    rows = data.get("rows")
+    if not isinstance(rows, list) or not rows:
+        data["rows"] = copy.deepcopy(DEFAULT_ROWS)
+    else:
+        data["rows"] = copy.deepcopy(rows[:12])
+    return data
+
+
+def atomic_write(dest, payload):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+        os.replace(tmp, dest)
+    except Exception:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+existing = {}
+if path.exists():
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        existing = {}
+
+data = normalize(existing)
+mutated = (not path.exists()) or (existing != data)
+if mutated:
+    atomic_write(path, data)
+
+
+def runtime_view(base):
+    busy = lock_path.exists()
+    view = copy.deepcopy(base)
+    view["workload_busy"] = busy
+    view["effective_blur"] = bool(base["blur_when_idle"] and not busy and base["mode"] == "auto")
+    return view
+
+
+if cmd == "status":
+    print("enabled" if data["enabled"] else "disabled")
+elif cmd == "json":
+    print(json.dumps(runtime_view(data)))
+elif cmd == "enable":
+    data["enabled"] = True
+    atomic_write(path, data)
+    print("enabled")
+elif cmd == "disable":
+    data["enabled"] = False
+    atomic_write(path, data)
+    print("disabled")
+elif cmd == "toggle":
+    data["enabled"] = not data["enabled"]
+    atomic_write(path, data)
+    print("enabled" if data["enabled"] else "disabled")
+elif cmd == "mode":
+    if arg not in VALID_MODES:
+        raise SystemExit(f"mode must be one of: {', '.join(VALID_MODES)}")
+    data["mode"] = arg
+    atomic_write(path, data)
+    print(arg)
+else:
+    raise SystemExit("Usage: overpulse-nav-circle status|json|enable|disable|toggle|mode <auto|gaming|relax|entertainment>")
+PY

@@ -1,0 +1,28 @@
+{
+  "schema": "overpulse-gaming-hud-v2",
+  "platform": "auto",
+  "active_tab": "performance",
+  "game_mode": "fast",
+  "ai_frame_gen": true,
+  "thermal_profile": "OverPulse Max",
+  "android": {
+    "refresh_hz": 120,
+    "touch_overlay": true,
+    "renderer": "skiavkthreaded",
+    "latch_unsignaled": true
+  },
+  "pc": {
+    "dxvk_shader_cache": true,
+    "compat_layer": "auto",
+    "dinput_override": "dinput8",
+    "borderless_fullscreen": true
+  },
+  "telemetry": {
+    "fps": 120,
+    "cpu": 42,
+    "gpu": 78,
+    "npu": 65,
+    "temp_c": 38,
+    "wave": [48, 52, 46, 55, 50, 62, 58, 76, 60, 54, 68, 72, 64, 59, 63]
+  }
+}

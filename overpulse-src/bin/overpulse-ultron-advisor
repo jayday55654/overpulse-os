@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Overpulse OS Ultron Advisor.
+# Reads the Gaming AI HUD state, workload lock, and RAM info, then prints JSON
+# advice for the best game settings. It is local, read-only, and needs no root.
+set -euo pipefail
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+  echo "Usage: overpulse-ultron-advisor [game]"
+  exit 0
+fi
+
+HUD_JSON="${OVERPULSE_GAMING_JSON:-${OVERPULSE_CFG_DIR:-$HOME/.config/overpulse}/gaming-hud.json}"
+LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-${OVERPULSE_STATE_DIR:-$HOME/.local/state/aicore}/active_workload}"
+MEMINFO="${OVERPULSE_MEMINFO:-/proc/meminfo}"
+GAME="${*:-current game}"
+
+python3 - "$HUD_JSON" "$LOCK_FILE" "$MEMINFO" "$GAME" <<'PY'
+import json
+import os
+import platform
+import sys
+from pathlib import Path
+
+hud_path = Path(sys.argv[1])
+lock_path = Path(sys.argv[2])
+meminfo_path = Path(sys.argv[3])
+game = " ".join(sys.argv[4].split())[:120] or "current game"
+VALID_PROFILES = ("OverPulse Max", "Balanced", "Battery")
+VALID_PLATFORMS = ("auto", "android", "pc")
+
+
+def detect_platform() -> str:
+    if os.environ.get("ANDROID_ROOT") or os.environ.get("PREFIX", "").startswith("/data/data/com.termux"):
+        return "android"
+    if platform.system().lower() in ("windows", "linux", "darwin"):
+        return "pc"
+    return "android"
+
+
+def as_bool(value, default: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in ("1", "true", "on", "yes"):
+            return True
+        if text in ("0", "false", "off", "no"):
+            return False
+    return default
+
+
+def as_int(value, default: int, low: int, high: int) -> int:
+    if isinstance(value, bool):
+        return default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, number))
+
+
+raw = {}
+if hud_path.exists():
+    try:
+        loaded = json.loads(hud_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            raw = loaded
+    except Exception:
+        raw = {}
+
+platform_mode = raw.get("platform") if raw.get("platform") in VALID_PLATFORMS else "auto"
+detected = detect_platform()
+active_platform = detected if platform_mode == "auto" else platform_mode
+profile = raw.get("thermal_profile") if raw.get("thermal_profile") in VALID_PROFILES else "OverPulse Max"
+ai_frame_gen = as_bool(raw.get("ai_frame_gen"), True)
+android = raw.get("android") if isinstance(raw.get("android"), dict) else {}
+pc = raw.get("pc") if isinstance(raw.get("pc"), dict) else {}
+telemetry = raw.get("telemetry") if isinstance(raw.get("telemetry"), dict) else {}
+fps = as_int(telemetry.get("fps"), 120, 0, 1000)
+cpu = as_int(telemetry.get("cpu"), 42, 0, 100)
+gpu = as_int(telemetry.get("gpu"), 78, 0, 100)
+npu = as_int(telemetry.get("npu"), 65, 0, 100)
+temp_c = as_int(telemetry.get("temp_c"), 38, -40, 150)
+refresh_hz = as_int(android.get("refresh_hz"), 120, 30, 360)
+dxvk_shader_cache = as_bool(pc.get("dxvk_shader_cache"), True)
+workload_lock = lock_path.exists()
+
+total_kb = 0
+avail_kb = 0
+try:
+    if meminfo_path.is_file():
+        for line in meminfo_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split()
+            if len(parts) < 2 or parts[0] not in ("MemTotal:", "MemAvailable:"):
+                continue
+            try:
+                kb = int(parts[1])
+            except ValueError:
+                continue
+            if parts[0] == "MemTotal:":
+                total_kb = kb
+            else:
+                avail_kb = kb
+except OSError:
+    pass
+total_mb = int(round(total_kb / 1024)) if total_kb > 0 else 0
+available_mb = int(round(avail_kb / 1024)) if avail_kb > 0 else 0
+if total_mb <= 0 or available_mb <= 0:
+    pressure = "unknown"
+elif available_mb < 1024 or available_mb < total_mb * 0.15:
+    pressure = "high"
+elif available_mb < 2048:
+    pressure = "medium"
+else:
+    pressure = "low"
+
+recommendations = []
+
+
+def add(setting: str, value, reason: str) -> None:
+    recommendations.append({"setting": setting, "value": value, "reason": reason})
+
+
+if temp_c >= 50:
+    if profile != "Battery":
+        add("thermal_profile", "Battery", f"Temperature is {temp_c}°C; Battery profile lowers heat.")
+elif temp_c >= 45:
+    if profile == "OverPulse Max":
+        add("thermal_profile", "Balanced", f"Temperature is {temp_c}°C; Balanced profile keeps frames stable.")
+
+if active_platform == "android" and temp_c >= 45 and refresh_hz > 60:
+    target = 60 if temp_c >= 52 else 90
+    if refresh_hz > target:
+        add("refresh_hz", target, f"Lower the refresh rate to {target} Hz while the device is warm.")
+
+if not ai_frame_gen and temp_c < 45:
+    add("ai_frame_gen", True, "AI Frame Gen is off; enable it for smoother frames while thermals are safe.")
+
+if not workload_lock and (cpu >= 60 or temp_c >= 48):
+    add("workload_lock", True, "CPU load or heat is high; Workload Lock pauses background AI inference.")
+
+if active_platform == "pc" and not dxvk_shader_cache:
+    add("dxvk_shader_cache", True, "DXVK Shader Cache is off; enable it to reduce shader stutter.")
+
+if pressure == "high":
+    add("background_apps", "close unused apps", f"Only {available_mb} MB RAM is free; close background apps before play.")
+
+lines = [f"{game} ({active_platform}) - {profile}, {refresh_hz} Hz"]
+if recommendations:
+    for item in recommendations[:4]:
+        lines.append(f"- {item['setting']}: {item['value']} - {item['reason']}")
+else:
+    lines.append("- Keep current settings; thermals and memory look safe.")
+ram_text = f"{available_mb} MB free" if available_mb > 0 else "unknown"
+lines.append(f"Temp {temp_c}°C | CPU {cpu}% | GPU {gpu}% | NPU {npu}% | RAM {ram_text}")
+summary = "\n".join(lines)
+
+print(json.dumps({
+    "schema": "overpulse-ultron-advice-v1",
+    "ok": True,
+    "game": game,
+    "platform": active_platform,
+    "advice": summary,
+    "summary": summary,
+    "recommendations": recommendations,
+    "telemetry": {
+        "fps": fps,
+        "cpu": cpu,
+        "gpu": gpu,
+        "npu": npu,
+        "temp_c": temp_c,
+        "refresh_hz": refresh_hz,
+    },
+    "memory": {
+        "total_mb": total_mb,
+        "available_mb": available_mb,
+        "pressure": pressure,
+    },
+    "thermal_profile": profile,
+    "ai_frame_gen": ai_frame_gen,
+    "workload_lock": workload_lock,
+    "source": "local-heuristic",
+}, indent=2))
+PY

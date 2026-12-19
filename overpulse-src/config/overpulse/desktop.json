@@ -1,0 +1,102 @@
+{
+  "schema": "overpulse-desktop-v1",
+  "mode": "desktop",
+  "wallpaper": "cyberpunk-tokyo",
+  "controls": {
+    "volume": 70,
+    "brightness": 80,
+    "display_hz": 120,
+    "dolby": "Cinema",
+    "ultron_ai": true,
+    "workload_profile": "Clear"
+  },
+  "toggles": {
+    "wifi": true,
+    "bluetooth": true,
+    "gaming_hud": false,
+    "audio": true
+  },
+  "notifications": [
+    {
+      "id": "pc-compat",
+      "group": "System",
+      "glyph": "PC",
+      "title": "PC Compatibility",
+      "body": "FEX-Emu, Box64, Proton and DInput bridge active.",
+      "tone": "cyan"
+    },
+    {
+      "id": "adreno-vulkan",
+      "group": "Linux Bridge",
+      "glyph": "VK",
+      "title": "Adreno / Vulkan Linux Bridge",
+      "body": "Adreno Vulkan bridge active for Linux and VM containers.",
+      "tone": "lavender"
+    },
+    {
+      "id": "calendar",
+      "group": "Schedule",
+      "glyph": "CAL",
+      "title": "Calendar",
+      "body": "Upcoming: Team Standup at 10:30 and Game Night at 20:00.",
+      "tone": "amber"
+    }
+  ],
+  "schedule": [
+    {
+      "id": "morning",
+      "time": "07:30",
+      "label": "Morning Relax",
+      "mode": "relax",
+      "enabled": true
+    },
+    {
+      "id": "work",
+      "time": "09:00",
+      "label": "Focus Work",
+      "mode": "auto",
+      "enabled": true
+    },
+    {
+      "id": "standup",
+      "time": "10:30",
+      "label": "Team Standup",
+      "mode": "auto",
+      "enabled": true
+    },
+    {
+      "id": "game",
+      "time": "18:00",
+      "label": "Gaming Session",
+      "mode": "gaming",
+      "enabled": true
+    },
+    {
+      "id": "gamenight",
+      "time": "20:00",
+      "label": "Game Night",
+      "mode": "gaming",
+      "enabled": true
+    },
+    {
+      "id": "night",
+      "time": "23:00",
+      "label": "Night Relax",
+      "mode": "relax",
+      "enabled": false
+    }
+  ],
+  "windows": {
+    "web": { "x": 40, "y": 72, "w": 520, "h": 380, "open": false, "minimized": false },
+    "files": { "x": 90, "y": 96, "w": 460, "h": 340, "open": false, "minimized": false },
+    "pc": { "x": 140, "y": 120, "w": 480, "h": 360, "open": false, "minimized": false },
+    "gaming": { "x": 190, "y": 144, "w": 460, "h": 320, "open": false, "minimized": false },
+    "terminal": { "x": 170, "y": 100, "w": 560, "h": 360, "open": false, "minimized": false },
+    "vm": { "x": 110, "y": 90, "w": 520, "h": 380, "open": false, "minimized": false },
+    "store": { "x": 150, "y": 110, "w": 520, "h": 380, "open": false, "minimized": false },
+    "settings": { "x": 120, "y": 88, "w": 480, "h": 400, "open": false, "minimized": false },
+    "trash": { "x": 160, "y": 140, "w": 400, "h": 300, "open": false, "minimized": false },
+    "power": { "x": 240, "y": 220, "w": 360, "h": 260, "open": false, "minimized": false }
+  },
+  "trash": []
+}

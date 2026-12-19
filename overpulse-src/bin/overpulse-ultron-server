@@ -1,0 +1,117 @@
+#!/system/bin/sh
+# OverPulse OS local Ultron llama.cpp server launcher.
+# Starts llama-server on 127.0.0.1:8080 with the tuned Ultron flags.
+set -eu
+
+fail() {
+  printf 'overpulse-ultron-server: %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Usage: overpulse-ultron-server [--print | --self-test | --help]
+
+Start the local Ultron llama-server for OverPulse OS.
+
+Defaults:
+  model: /data/local/ultron/model.gguf
+  host:  127.0.0.1
+  port:  8080
+
+Environment overrides:
+  OVERPULSE_ULTRON_MODEL  Path to the GGUF model
+  OVERPULSE_ULTRON_HOST   Bind address (default: 127.0.0.1)
+  OVERPULSE_ULTRON_PORT   Bind port (default: 8080)
+  OVERPULSE_ULTRON_BIN    llama-server binary name or path
+
+Options:
+  --print      Print the llama-server command without starting it
+  --self-test  Check the command and argument handling
+  -h, --help   Show this help
+EOF
+}
+
+MODEL="${OVERPULSE_ULTRON_MODEL:-/data/local/ultron/model.gguf}"
+HOST="${OVERPULSE_ULTRON_HOST:-127.0.0.1}"
+PORT="${OVERPULSE_ULTRON_PORT:-8080}"
+LLAMA_SERVER="${OVERPULSE_ULTRON_BIN:-llama-server}"
+TUNED_FLAGS='-fa on -ctk q8_0 -ctv q8_0 --spec-type ngram-mod:n_max=32,n_min=8 --parallel 1 -c 4096 -b 512 -ub 256'
+
+shell_quote() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./:=+-]*)
+      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+      ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+print_command() {
+  printf '%s \\\n  -m %s \\\n  --host %s --port %s \\\n  %s\n' \
+    "$(shell_quote "$LLAMA_SERVER")" "$(shell_quote "$MODEL")" \
+    "$(shell_quote "$HOST")" "$(shell_quote "$PORT")" "$TUNED_FLAGS"
+}
+
+run_self_test() {
+  case "$0" in
+    */*) self_path="$0" ;;
+    *) self_path="$(command -v "$0" 2>/dev/null || printf '%s' "$0")" ;;
+  esac
+  self_out="$(OVERPULSE_ULTRON_MODEL=/data/local/ultron/test.gguf OVERPULSE_ULTRON_HOST=127.0.0.2 OVERPULSE_ULTRON_PORT=18080 sh "$self_path" --print)"
+  printf '%s' "$self_out" | grep -qF -- '/data/local/ultron/test.gguf' \
+    || fail "self-test: model override missing"
+  printf 'ok    prints model override\n'
+  printf '%s' "$self_out" | grep -qF -- '--host 127.0.0.2 --port 18080' \
+    || fail "self-test: host/port override missing"
+  printf 'ok    prints host and port override\n'
+  printf '%s' "$self_out" | grep -qF -- '-fa on' \
+    || fail "self-test: flash attention flag missing"
+  printf 'ok    prints flash attention flag\n'
+  printf '%s' "$self_out" | grep -qF -- '-ctk q8_0 -ctv q8_0' \
+    || fail "self-test: q8_0 KV cache flags missing"
+  printf 'ok    prints q8_0 KV cache flags\n'
+  printf '%s' "$self_out" | grep -qF -- '--spec-type ngram-mod:n_max=32,n_min=8' \
+    || fail "self-test: speculative decoding flag missing"
+  printf 'ok    prints ngram speculative flag\n'
+  printf '%s' "$self_out" | grep -qF -- '-c 4096 -b 512 -ub 256' \
+    || fail "self-test: context and batch flags missing"
+  printf 'ok    prints context and batch flags\n'
+  if sh "$self_path" --bad-argument >/dev/null 2>&1; then
+    fail "self-test: unsupported argument was accepted"
+  fi
+  printf 'ok    rejects unknown argument\n'
+  printf 'result: 7 passed, 0 failed\n'
+}
+
+case "${1:-}" in
+  '') ;;
+  --print)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --print"
+    print_command
+    exit 0
+    ;;
+  --self-test)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --self-test"
+    run_self_test
+    exit 0
+    ;;
+  -h|--help)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --help"
+    usage
+    exit 0
+    ;;
+  *)
+    fail "unknown argument: $1 (use --help for usage)"
+    ;;
+esac
+
+if [ "$#" -ne 0 ]; then
+  fail "unexpected arguments: use --help for usage"
+fi
+
+LLAMA_BIN="$(command -v "$LLAMA_SERVER" 2>/dev/null || true)"
+[ -n "$LLAMA_BIN" ] || fail "llama-server not found: $LLAMA_SERVER"
+[ -f "$MODEL" ] || fail "model file not found: $MODEL"
+
+exec "$LLAMA_BIN" -m "$MODEL" --host "$HOST" --port "$PORT" $TUNED_FLAGS

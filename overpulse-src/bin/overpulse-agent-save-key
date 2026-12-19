@@ -1,0 +1,366 @@
+#!/system/bin/sh
+# OverPulse OS NVIDIA API key helper for AI Agent Settings.
+# Reads property names and defaults from the shared settings constants.
+set -eu
+
+fail() {
+  printf 'overpulse-agent-save-key: %s\n' "$*" >&2
+  exit 1
+}
+
+case "$0" in
+  */*) script_path="$0" ;;
+  *) script_path="$(command -v "$0" 2>/dev/null || printf '%s' "$0")" ;;
+esac
+script_dir="$(cd "$(dirname "$script_path")" 2>/dev/null && pwd || printf '/system/bin')"
+AGENT_SETTINGS_ENV="${OVERPULSE_AGENT_SETTINGS_ENV:-}"
+if [ -z "$AGENT_SETTINGS_ENV" ]; then
+  for candidate in \
+    "$script_dir/../etc/overpulse/agent-settings.env" \
+    "$script_dir/config/overpulse/agent-settings.env" \
+    "$script_dir/../config/overpulse/agent-settings.env"; do
+    if [ -f "$candidate" ]; then
+      AGENT_SETTINGS_ENV="$candidate"
+      break
+    fi
+  done
+fi
+if [ -z "$AGENT_SETTINGS_ENV" ] || [ ! -f "$AGENT_SETTINGS_ENV" ]; then
+  fail "missing shared settings constants (agent-settings.env)"
+fi
+. "$AGENT_SETTINGS_ENV"
+
+PROP_API_KEY="${OVERPULSE_AGENT_PROP_API_KEY:-}"
+PROP_MODEL="${OVERPULSE_AGENT_PROP_MODEL:-}"
+PROP_PREFER="${OVERPULSE_AGENT_PROP_PREFER_NVIDIA:-}"
+PROP_DRY_RUN="${OVERPULSE_AGENT_PROP_DRY_RUN:-}"
+DEFAULT_MODEL="${OVERPULSE_AGENT_DEFAULT_MODEL:-}"
+DEFAULT_PREFER="${OVERPULSE_AGENT_DEFAULT_PREFER_NVIDIA:-}"
+DEFAULT_DRY_RUN="${OVERPULSE_AGENT_DEFAULT_DRY_RUN:-}"
+[ -n "$PROP_API_KEY" ] || fail "missing OVERPULSE_AGENT_PROP_API_KEY in $AGENT_SETTINGS_ENV"
+[ -n "$PROP_MODEL" ] || fail "missing OVERPULSE_AGENT_PROP_MODEL in $AGENT_SETTINGS_ENV"
+[ -n "$PROP_PREFER" ] || fail "missing OVERPULSE_AGENT_PROP_PREFER_NVIDIA in $AGENT_SETTINGS_ENV"
+[ -n "$PROP_DRY_RUN" ] || fail "missing OVERPULSE_AGENT_PROP_DRY_RUN in $AGENT_SETTINGS_ENV"
+[ -n "$DEFAULT_MODEL" ] || fail "missing OVERPULSE_AGENT_DEFAULT_MODEL in $AGENT_SETTINGS_ENV"
+[ -n "$DEFAULT_PREFER" ] || fail "missing OVERPULSE_AGENT_DEFAULT_PREFER_NVIDIA in $AGENT_SETTINGS_ENV"
+[ -n "$DEFAULT_DRY_RUN" ] || fail "missing OVERPULSE_AGENT_DEFAULT_DRY_RUN in $AGENT_SETTINGS_ENV"
+
+usage() {
+  cat <<EOF
+Usage: overpulse-agent-save-key --stdin
+       overpulse-agent-save-key --status
+       overpulse-agent-save-key --clear
+       overpulse-agent-save-key --self-test
+
+Save the NVIDIA NIM API key for the OverPulse AI Agent Settings app.
+Pipe one key line on stdin with --stdin. The value is stored in
+$PROP_API_KEY.
+Set OVERPULSE_AGENT_SETTINGS_ENV to use another constants file.
+EOF
+}
+
+get_prop() {
+  getprop "$1" 2>/dev/null | tail -n 1 || true
+}
+
+trim() {
+  printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+}
+
+save_key() {
+  key="$(trim "$1")"
+  [ -n "$key" ] || fail "API key is empty"
+  case "$key" in
+    nvapi-*) ;;
+    *) fail "NVIDIA API keys start with nvapi-" ;;
+  esac
+  if printf '%s' "$key" | grep -q '[[:space:]]'; then
+    fail "API key must not contain spaces or newlines"
+  fi
+  if printf '%s' "$key" | LC_ALL=C grep -q '[^A-Za-z0-9._-]'; then
+    fail "API key contains unsupported characters"
+  fi
+  key_len="$(printf '%s' "$key" | wc -c | tr -d ' ')"
+  [ "$key_len" -le 91 ] || fail "API key is too long (Android property limit is 91 bytes)"
+  setprop "$PROP_API_KEY" "$key" >/dev/null 2>&1 || true
+  actual="$(get_prop "$PROP_API_KEY")"
+  if [ "$actual" != "$key" ]; then
+    fail "Could not save key. Run as adb shell on an OverPulse image with SELinux policy, or use the OverPulse AI Agent Settings app."
+  fi
+  printf 'Saved NVIDIA API key.\n'
+}
+
+clear_key() {
+  setprop "$PROP_API_KEY" "" >/dev/null 2>&1 || true
+  actual="$(get_prop "$PROP_API_KEY")"
+  if [ -n "$actual" ]; then
+    fail "Could not clear key. Run as adb shell on an OverPulse image with SELinux policy."
+  fi
+  printf 'Cleared NVIDIA API key.\n'
+}
+
+show_status() {
+  key="$(get_prop "$PROP_API_KEY")"
+  model="$(get_prop "$PROP_MODEL")"
+  [ -n "$model" ] || model="$DEFAULT_MODEL"
+  prefer="$(get_prop "$PROP_PREFER")"
+  [ -n "$prefer" ] || prefer="$DEFAULT_PREFER"
+  dry="$(get_prop "$PROP_DRY_RUN")"
+  [ -n "$dry" ] || dry="$DEFAULT_DRY_RUN"
+  if [ -z "$key" ]; then
+    printf 'NVIDIA API key: not set\n'
+  else
+    case "$key" in
+      nvapi-*) state="valid prefix" ;;
+      *) state="unexpected prefix" ;;
+    esac
+    printf 'NVIDIA API key: set (%s, value hidden)\n' "$state"
+  fi
+  printf 'NVIDIA model: %s\n' "$model"
+  printf 'Prefer NVIDIA cloud: %s\n' "$prefer"
+  printf 'Dry run: %s\n' "$dry"
+}
+
+find_tmp_base() {
+  for tmp_base in "${TMPDIR:-}" /data/local/tmp /tmp; do
+    [ -n "$tmp_base" ] || continue
+    if [ -d "$tmp_base" ] && [ -w "$tmp_base" ]; then
+      printf '%s' "$tmp_base"
+      return 0
+    fi
+  done
+  return 1
+}
+
+run_self_test() {
+  case "$0" in
+    */*) self_path="$0" ;;
+    *) self_path="$(command -v "$0" 2>/dev/null || printf '%s' "$0")" ;;
+  esac
+  tmp_base="$(find_tmp_base)" || {
+    printf 'FAIL: no writable temporary directory (/data/local/tmp or /tmp)\n' >&2
+    return 1
+  }
+  tmp_dir=""
+  if command -v mktemp >/dev/null 2>&1; then
+    tmp_dir="$(mktemp -d "$tmp_base/overpulse-agent-key.XXXXXX" 2>/dev/null || true)"
+  fi
+  if [ -z "$tmp_dir" ]; then
+    attempt=0
+    while [ "$attempt" -lt 10 ]; do
+      candidate="$tmp_base/overpulse-agent-key.$$.$attempt"
+      if mkdir "$candidate" 2>/dev/null; then
+        tmp_dir="$candidate"
+        break
+      fi
+      attempt=$((attempt + 1))
+    done
+  fi
+  if [ -z "$tmp_dir" ]; then
+    printf 'FAIL: cannot create temporary directory in %s\n' "$tmp_base" >&2
+    return 1
+  fi
+  trap 'rm -rf "$tmp_dir"' 0
+  fake_bin="$tmp_dir/bin"
+  prop_store="$tmp_dir/properties"
+  mkdir -p "$fake_bin"
+  : > "$prop_store"
+
+  if [ -x /system/bin/sh ]; then
+    fake_sh="/system/bin/sh"
+  else
+    fake_sh="$(command -v sh 2>/dev/null || printf '/bin/sh')"
+  fi
+  {
+    printf '#!%s\n' "$fake_sh"
+    cat <<'SH'
+[ "$#" -eq 2 ] || exit 2
+[ "${FAKE_SETPROP_FAIL:-0}" = "1" ] && exit 1
+key="$1"
+value="$2"
+case "$key" in
+  persist.overpulse.*) ;;
+  *) exit 3 ;;
+esac
+out="$FAKE_PROP_STORE.tmp.$$"
+grep -vF "$key=" "$FAKE_PROP_STORE" > "$out" 2>/dev/null || true
+printf '%s=%s\n' "$key" "$value" >> "$out"
+mv "$out" "$FAKE_PROP_STORE"
+SH
+  } > "$fake_bin/setprop"
+  {
+    printf '#!%s\n' "$fake_sh"
+    cat <<'SH'
+[ "$#" -eq 1 ] || exit 2
+[ -f "$FAKE_PROP_STORE" ] || exit 0
+grep -F "$1=" "$FAKE_PROP_STORE" 2>/dev/null | tail -n 1 | cut -d= -f2- || true
+SH
+  } > "$fake_bin/getprop"
+  chmod +x "$fake_bin/setprop" "$fake_bin/getprop"
+
+  FAKE_PROP_STORE="$prop_store"
+  export FAKE_PROP_STORE
+  PATH="$fake_bin:$PATH"
+  export PATH
+  out_file="$tmp_dir/out"
+  passed=0
+  failed=0
+  ok() { passed=$((passed + 1)); printf 'ok    %s\n' "$1"; }
+  bad() { failed=$((failed + 1)); printf 'FAIL  %s\n' "$1" >&2; }
+
+  if sh "$self_path" --help >"$out_file" 2>&1 && grep -qF 'Usage:' "$out_file"; then
+    ok "prints usage"
+  else
+    bad "prints usage"
+  fi
+
+  if printf 'nvapi-selftest-1234567890\n' | sh "$self_path" --stdin >"$out_file" 2>&1 \
+    && grep -qF 'Saved NVIDIA API key.' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-1234567890" ]; then
+    ok "saves key from stdin"
+  else
+    bad "saves key from stdin"
+  fi
+
+  if sh "$self_path" "nvapi-selftest-positional" >"$out_file" 2>&1; then
+    bad "rejects positional key argument"
+  elif grep -qF 'positional API keys are not accepted' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-1234567890" ]; then
+    ok "rejects positional key argument"
+  else
+    bad "rejects positional key argument"
+  fi
+
+  if printf 'nvapi-selftest-abcdef\n' | sh "$self_path" --stdin >"$out_file" 2>&1 \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+    ok "replaces key from stdin"
+  else
+    bad "replaces key from stdin"
+  fi
+
+  status_out="$(sh "$self_path" --status 2>&1 || true)"
+  if printf '%s' "$status_out" | grep -qF 'NVIDIA API key: set' \
+    && ! printf '%s' "$status_out" | grep -qF 'nvapi-selftest'; then
+    ok "status hides the saved key"
+  else
+    bad "status hides the saved key"
+  fi
+
+  if printf 'nvapi-selftest-noflag\n' | sh "$self_path" >"$out_file" 2>&1; then
+    bad "requires --stdin for key input"
+  elif grep -qF 'requires --stdin' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+    ok "requires --stdin for key input"
+  else
+    bad "requires --stdin for key input"
+  fi
+
+  if sh "$self_path" --status extra >"$out_file" 2>&1; then
+    bad "rejects extra arguments"
+  elif grep -qF 'unexpected arguments' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+    ok "rejects extra arguments"
+  else
+    bad "rejects extra arguments"
+  fi
+
+  if printf 'nvapi-selftest-extra\n' | sh "$self_path" --stdin extra >"$out_file" 2>&1; then
+    bad "rejects extra --stdin arguments"
+  elif grep -qF 'unexpected arguments' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+    ok "rejects extra --stdin arguments"
+  else
+    bad "rejects extra --stdin arguments"
+  fi
+
+  if printf 'nvapi-selftest-one\nnvapi-selftest-two\n' | sh "$self_path" --stdin >"$out_file" 2>&1; then
+    bad "rejects multi-line stdin"
+  elif grep -qF 'must be one line' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+    ok "rejects multi-line stdin"
+  else
+    bad "rejects multi-line stdin"
+  fi
+
+  printf '\n' | sh "$self_path" --stdin >"$out_file" 2>&1 && bad "rejects an empty key" || {
+    if [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+      ok "rejects an empty key"
+    else
+      bad "rejects an empty key"
+    fi
+  }
+
+  printf 'bad-key\n' | sh "$self_path" --stdin >"$out_file" 2>&1 && bad "rejects a key without nvapi- prefix" || {
+    if [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+      ok "rejects a key without nvapi- prefix"
+    else
+      bad "rejects a key without nvapi- prefix"
+    fi
+  }
+
+  long_key="nvapi-$(printf '%0100d' 0)"
+  printf '%s\n' "$long_key" | sh "$self_path" --stdin >"$out_file" 2>&1 && bad "rejects a key over 91 bytes" || {
+    if [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+      ok "rejects a key over 91 bytes"
+    else
+      bad "rejects a key over 91 bytes"
+    fi
+  }
+
+  if printf 'nvapi-selftest-rejected\n' | FAKE_SETPROP_FAIL=1 sh "$self_path" --stdin >"$out_file" 2>&1; then
+    bad "reports a rejected property write"
+  elif grep -qF 'Could not save key' "$out_file" \
+    && [ "$(getprop "$PROP_API_KEY")" = "nvapi-selftest-abcdef" ]; then
+    ok "reports a rejected property write"
+  else
+    bad "reports a rejected property write"
+  fi
+
+  if sh "$self_path" --clear >"$out_file" 2>&1 \
+    && [ -z "$(getprop "$PROP_API_KEY")" ] \
+    && sh "$self_path" --status 2>&1 | grep -qF 'NVIDIA API key: not set'; then
+    ok "clears the saved key"
+  else
+    bad "clears the saved key"
+  fi
+
+  printf 'result: %d passed, %d failed\n' "$passed" "$failed"
+  [ "$failed" -eq 0 ]
+}
+
+case "${1:-}" in
+  -h|--help|help)
+    [ "$#" -eq 1 ] || fail "unexpected arguments"
+    usage
+    ;;
+  --self-test)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --self-test"
+    run_self_test
+    ;;
+  --status)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --status"
+    show_status
+    ;;
+  --clear)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --clear"
+    clear_key
+    ;;
+  --stdin)
+    [ "$#" -eq 1 ] || fail "unexpected arguments for --stdin"
+    IFS= read -r key || true
+    extra=""
+    if IFS= read -r extra || [ -n "$extra" ]; then
+      fail "API key input must be one line; pipe only the key with --stdin"
+    fi
+    save_key "$key"
+    ;;
+  "")
+    fail "API key input requires --stdin. Pipe the key with --stdin or use --help."
+    ;;
+  -*)
+    fail "unknown option: $1"
+    ;;
+  *)
+    fail "positional API keys are not accepted. Pipe the key with --stdin."
+    ;;
+esac

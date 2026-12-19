@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Non-root keymapper and CPU/GPU profile hub for the staged Overpulse config.
+set -euo pipefail
+
+HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
+STAGE_ETC="$HOME_DIR/overpulse-os-stage/system/etc/overpulse"
+CFG_DIR="$HOME_DIR/.config/overpulse"
+WORKLOAD_FLAG="$HOME_DIR/.local/state/aicore/active_workload"
+SUB="${1:-status}"
+
+if [ -f "$STAGE_ETC/keymap-cpugpu-hub.json" ]; then
+  CFG="$STAGE_ETC/keymap-cpugpu-hub.json"
+else
+  CFG="$CFG_DIR/keymap-cpugpu-hub.json"
+fi
+if [ ! -f "$CFG" ] && [ -f "$HOME_DIR/overpulse-os-stage/system/etc/overpulse/keymap-cpugpu-hub.json" ]; then
+  CFG="$HOME_DIR/overpulse-os-stage/system/etc/overpulse/keymap-cpugpu-hub.json"
+fi
+if [ ! -f "$CFG" ] && [ -f "$CFG_DIR/keymap-cpugpu-hub.json" ]; then
+  CFG="$CFG_DIR/keymap-cpugpu-hub.json"
+fi
+
+case "$SUB" in
+  status)
+    echo "=== Overpulse Non-Root Keymapper & CPU/GPU Hub ==="
+    if [ -f "$CFG" ]; then cat "$CFG"; else echo "Config missing: $CFG"; fi
+    echo "Guard active: $([ -f "$WORKLOAD_FLAG" ] && echo "YES ($WORKLOAD_FLAG)" || echo "NO")"
+    ;;
+  profile)
+    prof="${2:-balanced}"
+    case "$prof" in
+      eco|balanced|performance) ;;
+      *) echo "Usage: overpulse-hub-tune profile {eco|balanced|performance}" >&2; exit 1 ;;
+    esac
+    if [ ! -f "$CFG" ]; then
+      echo "ERROR: config missing: $CFG (run overpulse-all-in.sh or overpulse layout-patch first)" >&2
+      exit 1
+    fi
+    python3 - "$CFG" "$prof" <<'PY'
+import json, os, sys
+p, prof = sys.argv[1], sys.argv[2]
+data = json.loads(open(p, encoding="utf-8").read())
+if not isinstance(data, dict):
+    raise SystemExit("Invalid keymap config")
+data.setdefault("cpu_gpu_nonroot_hub", {})["active_profile"] = prof
+tmp = f"{p}.tmp.{os.getpid()}"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+    f.write("\n")
+os.replace(tmp, p)
+json.load(open(p, encoding="utf-8"))
+print(f"Updated non-root CPU/GPU profile to: {prof}")
+PY
+    ;;
+  game-session)
+    state="${2:-start}"
+    mkdir -p "$(dirname "$WORKLOAD_FLAG")"
+    if [ "$state" = "start" ]; then
+      echo "keymapper-gaming-session" > "$WORKLOAD_FLAG"
+      echo "Workload guard set to BUSY for gaming + keymapper."
+    elif [ "$state" = "stop" ]; then
+      if [ -f "$WORKLOAD_FLAG" ] && ! grep -qx 'keymapper-gaming-session' "$WORKLOAD_FLAG"; then
+        echo "Another workload owns the guard; leaving $WORKLOAD_FLAG untouched."
+        exit 0
+      fi
+      rm -f "$WORKLOAD_FLAG"
+      echo "Workload guard cleared."
+    else
+      echo "Usage: overpulse-hub-tune game-session {start|stop}" >&2
+      exit 1
+    fi
+    ;;
+  ai-agent)
+    agent="${2:-aider}"
+    export OPENAI_API_BASE="http://127.0.0.1:8081/v1"
+    export OPENAI_API_KEY="local-no-key-needed"
+    if [ "$agent" = "aider" ] && command -v aider >/dev/null 2>&1; then
+      exec aider --openai-api-base "$OPENAI_API_BASE" --openai-api-key "$OPENAI_API_KEY"
+    elif [ "$agent" = "opencode" ] && command -v opencode >/dev/null 2>&1; then
+      exec opencode
+    else
+      echo "Agent '$agent' not installed yet. Run 'llama-server' on 127.0.0.1:8081 and install 'opencode' or 'aider'."
+    fi
+    ;;
+  *)
+    echo "Usage: overpulse-hub-tune {status|profile <eco|balanced|performance>|game-session <start|stop>|ai-agent <aider|opencode>}"
+    exit 1
+    ;;
+esac

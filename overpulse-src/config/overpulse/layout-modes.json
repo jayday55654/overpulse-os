@@ -1,0 +1,22 @@
+{
+  "schema": "overpulse-layout-modes-v1",
+  "default_mode": "futuristic-ai",
+  "modes": {
+    "classic-android": {
+      "label": "Standard Android",
+      "navigation": "standard-gestures-or-bar",
+      "ai_task_bar": false
+    },
+    "futuristic-ai": {
+      "label": "Futuristic AI OS",
+      "navigation": "compact-mini-dpad",
+      "ai_task_bar": true,
+      "mini_dpad": {
+        "left": "prev-page-or-home-if-none",
+        "center": "home",
+        "right": "next-page-or-home-if-none",
+        "swipe_horizontal": "page-or-home-if-none"
+      }
+    }
+  }
+}

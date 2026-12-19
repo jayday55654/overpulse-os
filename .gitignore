@@ -1,9 +1,0 @@
-.aicore/
-*.tmp
-*.part
-*.log
-.DS_Store
-__pycache__/
-*.pyc
-dist/
-device/overpulse/arm64/prebuilt/

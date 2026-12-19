@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CMD_JSON="${OVERPULSE_CMD_JSON:-${OVERPULSE_CFG_DIR:-$HOME/.config/overpulse}/command-center.json}"
+LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-${OVERPULSE_STATE_DIR:-$HOME/.local/state/aicore}/active_workload}"
+OP="${1:-status}"
+
+python3 - "$CMD_JSON" "$LOCK_FILE" "$OP" <<'PY'
+import copy
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lock_path = Path(sys.argv[2])
+op = sys.argv[3].strip().lower()
+
+
+def atomic_write(dest: Path, payload: dict) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".tmp_", suffix=".json")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+            f.write("\n")
+        os.replace(tmp, dest)
+    except Exception:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def normalize(raw) -> dict:
+    data = copy.deepcopy(raw) if isinstance(raw, dict) else {}
+    data["schema"] = "overpulse-command-center-v1"
+    data["slot"] = str(data.get("slot", "command"))[:80] or "command"
+    data["endpoint"] = str(data.get("endpoint", "http://127.0.0.1:8081/v1"))[:240] or "http://127.0.0.1:8081/v1"
+    data["hud_theme"] = str(data.get("hud_theme", "scifi-glass"))[:80] or "scifi-glass"
+    data["require_confirm_for_actions"] = bool(data.get("require_confirm_for_actions", True))
+    data["armed"] = bool(data.get("armed", False))
+    ultron = data.get("ultron") if isinstance(data.get("ultron"), dict) else {}
+    ultron["profile"] = "ultron-local-v1"
+    ultron["mode"] = str(ultron.get("mode", "command-center"))[:80] or "command-center"
+    ultron["allow_shell_execution"] = False
+    ultron["allow_adb_remote"] = False
+    ultron["voice_pipeline"] = str(ultron.get("voice_pipeline", "local-first"))[:80] or "local-first"
+    data["ultron"] = ultron
+    return data
+
+
+existing = {}
+if path.exists():
+    try:
+        existing = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        existing = {}
+
+data = normalize(existing)
+mutated = (not path.exists()) or (existing != data)
+busy = lock_path.exists()
+
+if op in ("-h", "--help", "help"):
+    print("Usage: overpulse-ultron status|json|endpoint|arm|standby")
+    raise SystemExit(0)
+
+if op == "endpoint":
+    if mutated:
+        atomic_write(path, data)
+    print(data["endpoint"])
+elif op == "json":
+    if mutated:
+        atomic_write(path, data)
+    out = dict(data)
+    out["workload_busy"] = busy
+    print(json.dumps(out, indent=2))
+elif op == "arm":
+    data["armed"] = not busy
+    atomic_write(path, data)
+    print("paused-workload" if busy else ("armed" if data["armed"] else "standby"))
+elif op == "standby":
+    data["armed"] = False
+    atomic_write(path, data)
+    print("standby")
+elif op == "status":
+    if mutated:
+        atomic_write(path, data)
+    print("paused-workload" if busy else ("armed" if data["armed"] else "standby"))
+else:
+    raise SystemExit("Usage: overpulse-ultron status|json|endpoint|arm|standby")
+PY

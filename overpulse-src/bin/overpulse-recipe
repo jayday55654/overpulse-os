@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REC_DIR="$HOME/.config/overpulse/recipes"
+mkdir -p "$REC_DIR"
+CMD="${1:-list}"
+NAME="${2:-}"
+
+case "$CMD" in
+  list)
+    ls -1 "$REC_DIR"/*.json 2>/dev/null || echo "No recipes yet. Create one with: overpulse-recipe init <game_id>"
+    ;;
+  init)
+    [ -n "$NAME" ] || { echo "Usage: overpulse-recipe init <game_id>"; exit 1; }
+    out="$REC_DIR/${NAME}.json"
+    [ -f "$out" ] && { echo "Recipe already exists: $out"; exit 0; }
+    cat <<JSON > "$out"
+{
+  "schema": "overpulse-recipe-v1",
+  "id": "$NAME",
+  "emulator": "fex",
+  "fex_target": "FEX-2612.1",
+  "box64_target": "v0.4.4",
+  "box64_dynacache": true,
+  "mode": "gaming",
+  "use_game_handoff": true,
+  "env": {
+    "FEX_TSOENABLED": "0",
+    "BOX64_DYNACACHE": "1"
+  }
+}
+JSON
+    echo "Created recipe: $out"
+    ;;
+  show)
+    [ -n "$NAME" ] && [ -f "$REC_DIR/${NAME}.json" ] || { echo "Recipe not found."; exit 1; }
+    python3 -m json.tool "$REC_DIR/${NAME}.json"
+    ;;
+  *)
+    echo "Usage: overpulse-recipe list | init <game_id> | show <game_id>"
+    exit 1
+    ;;
+esac

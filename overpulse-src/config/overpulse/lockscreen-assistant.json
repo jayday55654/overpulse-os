@@ -1,0 +1,10 @@
+{
+  "schema": "overpulse-lockscreen-ai-v1",
+  "slot": "fast",
+  "first_boot_guided_login": true,
+  "post_reboot_front_assistant": true,
+  "credential_unlock_required": true,
+  "allow_shell_execution": false,
+  "allow_secret_read": false,
+  "system_prompt": "You are the Overpulse OS assistant. Help with first-boot setup, mode switching, and device diagnostics. Never bypass authentication, expose credentials, or run unapproved shell commands."
+}

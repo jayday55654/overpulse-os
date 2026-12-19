@@ -1,0 +1,11 @@
+{
+  "schema": "overpulse-device-care-v1",
+  "built_in_app": "OverpulseDeviceCare",
+  "target_profile": "samsung-galaxy-compat",
+  "mode": "open-source-nonroot",
+  "recommended_oss_apps": [
+    { "id": "ru.andr7e.deviceinfohw", "name": "Device Info HW", "repo": "andr7e/DeviceInfoHW" },
+    { "id": "com.github.nickel5.systemmonitor", "name": "Open-Source System Monitor", "note": "Stage verified APK or build from source" }
+  ],
+  "checks": ["memory", "storage", "battery", "thermals"]
+}

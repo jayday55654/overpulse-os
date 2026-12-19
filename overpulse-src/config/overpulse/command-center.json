@@ -1,0 +1,15 @@
+{
+  "schema": "overpulse-command-center-v1",
+  "slot": "command",
+  "endpoint": "http://127.0.0.1:8081/v1",
+  "hud_theme": "scifi-glass",
+  "require_confirm_for_actions": true,
+  "armed": false,
+  "ultron": {
+    "profile": "ultron-local-v1",
+    "mode": "command-center",
+    "allow_shell_execution": false,
+    "allow_adb_remote": false,
+    "voice_pipeline": "local-first"
+  }
+}
