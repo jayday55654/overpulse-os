@@ -8,11 +8,12 @@
 #   1. Unpack .xz input and convert Android sparse input to raw ext4.
 #   2. Check that the image is an Android system image (not a Linux rootfs).
 #   3. Inject Overpulse OS files and init services (unless --no-inject).
-#   4. Check the ext4 filesystem with e2fsck.
-#   5. Write <name>-system.img (Android sparse when img2simg is available),
+#   4. Check AndVM app compatibility (ARM64 Android 10-17 GSI system image).
+#   5. Check the ext4 filesystem with e2fsck.
+#   6. Write <name>-system.img (Android sparse when img2simg is available),
 #      <name>-vbmeta.img (AVB verity and verification disabled) and optionally
 #      <name>-system.img.xz and <name>-fastboot-bundle.zip.
-#   6. Write <name>-SHA256SUMS and check it.
+#   7. Write <name>-SHA256SUMS and check it.
 #
 # Tools needed: debugfs, e2fsck, blkid, od, xz, sha256sum, python3.
 # Optional: simg2img/img2simg (android-sdk-libsparse-utils or android-platform-tools),
@@ -28,6 +29,7 @@ INJECT=1
 MAKE_VBMETA=1
 MAKE_XZ=0
 MAKE_BUNDLE=0
+SKIP_ANDVM_CHECK=0
 VBMETA_FLAGS=3
 AVBTOOL="${AVBTOOL:-}"
 BASE=""
@@ -50,12 +52,17 @@ Options:
                         and verification; same as fastboot --disable-verity
                         --disable-verification for a stock vbmeta)
       --xz              Also write <name>-system.img.xz
-      --zip             Also write <name>-fastboot-bundle.zip (images + docs)
+      --zip             Also write <name>-fastboot-bundle.zip (flash or AndVM import)
+      --skip-andvm-check  Skip the AndVM compatibility check (non-AndVM test images only)
       --avbtool PATH    Path to avbtool or avbtool.py (or set AVBTOOL)
   -h, --help            Show this help
 
 The base image must be an ext4 Android system image: a GSI system.img or the
 system.img from tools/build-aosp.sh. Raw ext4 and Android sparse ext4 work.
+The output must pass tools/check-andvm-image.sh unless --skip-andvm-check is
+given: ARM64 Android 10-17, standard GSI system layout, Overpulse init rc and
+boot hook. The fastboot bundle includes system.img, ANDVM.md, and the checker
+for AndVM import. AndVM does not need vbmeta.img.
 EOF
 }
 
@@ -68,6 +75,7 @@ while [ "$#" -gt 0 ]; do
     --vbmeta-flags) [ "$#" -ge 2 ] || die "--vbmeta-flags needs a value"; VBMETA_FLAGS="$2"; shift 2 ;;
     --xz) MAKE_XZ=1; shift ;;
     --zip) MAKE_BUNDLE=1; shift ;;
+    --skip-andvm-check) SKIP_ANDVM_CHECK=1; shift ;;
     --avbtool) [ "$#" -ge 2 ] || die "--avbtool needs a value"; AVBTOOL="$2"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --) shift; break ;;
@@ -154,13 +162,23 @@ if ! debugfs -R "cat $EXPECT_RC" "$WORK/base.raw" 2>/dev/null | grep -q 'start o
   die "init rc does not start the overpulse service: $EXPECT_RC"
 fi
 
-# 4. Check the modified ext4 filesystem.
+# 4. Check AndVM app compatibility (ARM64 Android 10-17 GSI system image).
+if [ "$SKIP_ANDVM_CHECK" = 0 ]; then
+  [ -f "$HERE/check-andvm-image.sh" ] || die "missing $HERE/check-andvm-image.sh"
+  if ! bash "$HERE/check-andvm-image.sh" "$WORK/base.raw" > "$WORK/andvm.log" 2>&1; then
+    cat "$WORK/andvm.log" >&2
+    die "AndVM compatibility check failed (use --skip-andvm-check only for non-Android 10-17 test images)"
+  fi
+  note "AndVM compatibility: PASS (ARM64 Android GSI; see docs/ANDVM.md)"
+fi
+
+# 5. Check the modified ext4 filesystem.
 if ! e2fsck -fn "$WORK/base.raw" > "$WORK/e2fsck.log" 2>&1; then
   cat "$WORK/e2fsck.log" >&2
   die "e2fsck found errors in the modified image"
 fi
 
-# 5. Write the system image.
+# 6. Write the system image.
 mkdir -p "$OUT_DIR"
 SYS_OUT="$OUT_DIR/$NAME-system.img"
 OUTPUTS=()
@@ -186,7 +204,7 @@ if [ "$MAKE_XZ" = 1 ]; then
   OUTPUTS+=("$NAME-system.img.xz")
 fi
 
-# 6. Write vbmeta with verity and verification disabled.
+# 7. Write vbmeta with verity and verification disabled.
 VBMETA_OUT=""
 if [ "$MAKE_VBMETA" = 1 ]; then
   VBMETA_OUT="$OUT_DIR/$NAME-vbmeta.img"
@@ -199,7 +217,7 @@ if [ "$MAKE_VBMETA" = 1 ]; then
   OUTPUTS+=("$NAME-vbmeta.img")
 fi
 
-# 7. Optional fastboot bundle: images, checksums, flashing docs and device tools.
+# 8. Optional fastboot bundle: images, checksums, flashing docs and device tools.
 if [ "$MAKE_BUNDLE" = 1 ]; then
   BUNDLE="$OUT_DIR/$NAME-fastboot-bundle.zip"
   B="$WORK/bundle"
@@ -210,8 +228,10 @@ if [ "$MAKE_BUNDLE" = 1 ]; then
     [ -f "$HERE/$f" ] && cp "$HERE/$f" "$B/tools/$f"
   done
   [ -f "$REPO/docs/FLASHING.md" ] && cp "$REPO/docs/FLASHING.md" "$B/FLASHING.md"
+  [ -f "$REPO/docs/ANDVM.md" ] && cp "$REPO/docs/ANDVM.md" "$B/ANDVM.md"
   [ -f "$REPO/docs/TESTING.md" ] && cp "$REPO/docs/TESTING.md" "$B/TESTING.md"
   [ -f "$REPO/docs/PHONE-ONLY.md" ] && cp "$REPO/docs/PHONE-ONLY.md" "$B/PHONE-ONLY.md"
+  [ -f "$HERE/check-andvm-image.sh" ] && cp "$HERE/check-andvm-image.sh" "$B/tools/check-andvm-image.sh"
   (
     cd "$B"
     find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS
@@ -236,7 +256,7 @@ PY
   OUTPUTS+=("$NAME-fastboot-bundle.zip")
 fi
 
-# 8. Checksums for all files written by this run.
+# 9. Checksums for all files written by this run.
 SUMS="$OUT_DIR/$NAME-SHA256SUMS"
 (
   cd "$OUT_DIR"
@@ -249,4 +269,4 @@ for f in "${OUTPUTS[@]}"; do
   ls -lh "$OUT_DIR/$f" | awk '{print "make-android-image: output: " $9 " (" $5 ")"}'
 done
 note "checksums: $SUMS"
-note "flash with fastboot; read docs/FLASHING.md or FLASHING.md inside the bundle first."
+note "flash with fastboot, or import system.img into AndVM; read FLASHING.md / ANDVM.md first."

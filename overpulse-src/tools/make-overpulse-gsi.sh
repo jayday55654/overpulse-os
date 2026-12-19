@@ -26,7 +26,7 @@ while [ "$#" -gt 0 ]; do
       MAKE_ARGS+=("$1" "$2")
       shift 2
       ;;
-    --xz|--zip|--no-vbmeta) MAKE_ARGS+=("$1"); shift ;;
+    --xz|--zip|--no-vbmeta|--skip-andvm-check) MAKE_ARGS+=("$1"); shift ;;
     -h|--help)
       echo "Usage: tools/make-overpulse-gsi.sh --launcher-apk APK [make-android-image options] <base-system.img[.xz]>"
       exit 0

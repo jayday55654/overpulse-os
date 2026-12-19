@@ -44,7 +44,7 @@ make_android_raw() {
   new_img "$out"
   img_mkdirs "$out" /system/etc/init
   img_mkdirs "$out" /system/bin
-  img_write "$out" /system/build.prop "ro.build.id=TESTGSI"
+  img_write "$out" /system/build.prop "$(printf 'ro.build.id=TESTGSI\nro.build.version.sdk=34\nro.product.cpu.abi=arm64-v8a\nro.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi')"
 }
 
 # --- Test 1: raw ext4 Android GSI image -> full image set ----
@@ -81,7 +81,7 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
         for name in zf.namelist():
             out.write(name + "\n")
 PY
-for f in system.img vbmeta.img SHA256SUMS FLASHING.md TESTING.md PHONE-ONLY.md tools/device-check.sh tools/verify-device.sh; do
+for f in system.img vbmeta.img SHA256SUMS FLASHING.md ANDVM.md TESTING.md PHONE-ONLY.md tools/device-check.sh tools/verify-device.sh tools/check-andvm-image.sh; do
   grep -qx "$f" "$TMP/zip.list" || fail "fastboot bundle missing $f"
 done
 mkdir -p "$TMP/bundle"
@@ -139,7 +139,7 @@ AI="$TMP/aosp.raw.img"
 new_img "$AI"
 img_mkdirs "$AI" /system/etc/init
 img_mkdirs "$AI" /system/opt/overpulse-os/hub-ui
-img_write "$AI" /system/build.prop "ro.build.id=AOSPTEST"
+img_write "$AI" /system/build.prop "$(printf 'ro.build.id=AOSPTEST\nro.build.version.sdk=34\nro.product.cpu.abi=arm64-v8a\nro.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi')"
 debugfs -w -R "write $REPO/device/overpulse/arm64/overpulse.rc /system/etc/init/overpulse.rc" "$AI" >/dev/null 2>&1 \
   || fail "could not stage AOSP init rc"
 debugfs -w -R "write $REPO/boot-hook.sh /system/opt/overpulse-os/boot-hook.sh" "$AI" >/dev/null 2>&1 \
@@ -155,4 +155,17 @@ img_has "$TMP/from-sparse5.raw" /system/opt/overpulse-os/boot-hook.sh || fail "A
 img_has "$TMP/from-sparse5.raw" /opt/overpulse-os/boot-hook.sh && fail "--no-inject still injected files"
 ok "--no-inject keeps the AOSP-built system image layout"
 
-echo "result: 5 passed, 0 failed"
+# --- Test 6: non-ARM64 image is rejected by the AndVM check -----------
+BADABI="$TMP/arm32.raw.img"
+new_img "$BADABI"
+img_mkdirs "$BADABI" /system/etc/init
+img_mkdirs "$BADABI" /system/bin
+img_write "$BADABI" /system/build.prop "$(printf 'ro.build.id=TESTARM32\nro.build.version.sdk=34\nro.product.cpu.abi=armeabi-v7a\nro.product.cpu.abilist=armeabi-v7a,armeabi')"
+if bash "$MAKE" --no-vbmeta --out-dir "$TMP/out6" --name bad-abi "$BADABI" > "$TMP/out6.log" 2>&1; then
+  fail "non-ARM64 image was accepted"
+fi
+grep -q 'not arm64-v8a' "$TMP/out6.log" || fail "unclear non-ARM64 error: $(cat "$TMP/out6.log")"
+[ ! -e "$TMP/out6/bad-abi-system.img" ] || fail "output was written for a non-ARM64 image"
+ok "non-ARM64 image is rejected by the AndVM check"
+
+echo "result: 6 passed, 0 failed"

@@ -7,8 +7,8 @@ for the Overpulse OS Android image set.
 > with no computer, do not flash. Follow [PHONE-ONLY.md](PHONE-ONLY.md). The
 > steps on this page need a host PC (Windows, Mac or Linux) with `adb` and
 > `fastboot` and an unlocked bootloader. Android emulators cannot flash a real
-> phone. Only Termux user-space mode and VM apps leave your main Android
-> system untouched (no root, no unlock, no data wipe).
+> phone. Only Termux user-space mode and VM apps (including AndVM) leave your
+> main Android system untouched (no root, no unlock, no data wipe).
 
 > **Read this first.** Flashing from a host PC (Windows, Mac or Linux) with
 > `adb`/`fastboot` needs an unlocked bootloader and erases all data. It
@@ -268,13 +268,17 @@ run `bash tools/device-check.sh`, then `bash install.sh` (or `bash setup.sh`).
 This runs in `$HOME` with no PC, no root and no flashing. The system image is
 optional. The same guide covers backup, safe exit and recovery.
 
-### VM apps (not tested)
+### VM apps (AndVM compatible)
 
 VM apps do not flash your phone. Install them only from official sources.
 
-- **AndVM** runs supported Android GSI images as a virtual machine on a
-  phone. It is **not tested** with Overpulse OS. It does not unlock the
-  bootloader or change your main Android system.
+- **AndVM** runs supported ARM64 Android 10–17 GSI images as a virtual machine
+  on a phone. Overpulse OS system images are built for AndVM compatibility:
+  import the ARM64 `system.img` (decompress `.img.xz` first; extract it from the
+  fastboot bundle if needed). AndVM does not need `vbmeta.img`, does not unlock
+  the bootloader, and does not change your main Android system. See
+  [ANDVM.md](ANDVM.md). AndVM needs an Android 11+ ARM64 host phone, plus a lot
+  of RAM and free storage.
 - **DroidDeck** is **not** an Android virtual machine and cannot boot Android
   system images. It runs a Linux desktop and Steam/Proton games on Android.
   GPU limits: Adreno 730 or newer for normal use; Mali, Xclipse and PowerVR

@@ -15,8 +15,8 @@ physical `arm64-v8a` Android 8.0+ phone.
 > **Data wipe safety:** Flashing a phone from a host PC (Windows, Mac or
 > Linux) with `adb`/`fastboot` needs an unlocked bootloader and erases all
 > data. Back up your files first. Android emulators cannot flash a real phone.
-> Only Termux user-space mode and VM apps leave your main Android system
-> untouched (no root, no unlock, no data wipe).
+> Only Termux user-space mode and VM apps (including AndVM) leave your main
+> Android system untouched (no root, no unlock, no data wipe).
 
 ## Hardware requirements (target phone)
 
@@ -147,12 +147,21 @@ Phone-only mode does not flash the phone and does not need a PC or root.
 4. Stop the worker and Hub UI, then run `bash uninstall.sh`. Reboot the phone
    and check that Android still starts normally. See `docs/PHONE-ONLY.md` for
    backup, safe exit and recovery steps.
-5. **VM apps:** AndVM runs supported Android GSI images as a virtual machine on
-   a phone. It is **not tested** with Overpulse OS. DroidDeck is **not** an
-   Android virtual machine and cannot boot Android system images; it runs a
-   Linux desktop and Steam/Proton games. GPU limits for DroidDeck: Adreno 730
-   or newer for normal use; Mali, Xclipse and PowerVR are experimental; Adreno
-   710 is not supported. Do not count a VM app run as a real-phone flash test.
+5. **AndVM app check (GSI compatibility):** Install AndVM from its official
+   source on an Android 11+ ARM64 phone. Import the ARM64 Overpulse OS GSI
+   `system.img` (decompress `.img.xz` first; extract `system.img` from the
+   fastboot bundle if needed). Select only the `system` partition. Do not
+   import `vbmeta.img`. Start the VM and check that it boots, the OverPulse
+   init services run, and the Hub UI / worker respond if included. Run
+   `bash tools/check-andvm-image.sh <system.img>` before import and record the
+   PASS output. Record the AndVM version, host phone model and Android version,
+   image name/commit/SHA-256, boot result, and any log snippet. This is a VM
+   compatibility test; do not count it as a real-phone flash test. See
+   `docs/ANDVM.md`.
+   **DroidDeck** is **not** an Android virtual machine and cannot boot Android
+   system images; it runs a Linux desktop and Steam/Proton games. GPU limits
+   for DroidDeck: Adreno 730 or newer for normal use; Mali, Xclipse and PowerVR
+   are experimental; Adreno 710 is not supported.
 
 ## Resilience, Stress & Hardware Checks
 

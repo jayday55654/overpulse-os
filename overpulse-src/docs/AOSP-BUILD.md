@@ -20,12 +20,14 @@ system image compiled by the Android build system.
 
 > **Phone-only users:** you cannot build AOSP on a phone. Use Termux
 > user-space mode (`docs/PHONE-ONLY.md`). VM apps do not change this: AndVM
-> runs supported Android GSI images as a VM on a phone (**not tested** with
-> Overpulse OS), and DroidDeck is **not** an Android VM and cannot boot Android
-> system images; it runs a Linux desktop and Steam/Proton games on Android
-> with GPU limits (Adreno 730+ normal; Mali, Xclipse, PowerVR experimental;
-> Adreno 710 unsupported). Only Termux user-space mode and VM apps leave the
-> main Android system untouched. Android emulators cannot flash a real phone.
+> runs supported ARM64 Android 10–17 GSI images as a VM on a phone, and
+> Overpulse OS is built for AndVM compatibility. Import the ARM64 `system.img`
+> into AndVM; `vbmeta.img` is not needed there. See `docs/ANDVM.md`. DroidDeck
+> is **not** an Android VM and cannot boot Android system images; it runs a
+> Linux desktop and Steam/Proton games on Android with GPU limits (Adreno 730+
+> normal; Mali, Xclipse, PowerVR experimental; Adreno 710 unsupported). Only
+> Termux user-space mode and VM apps (including AndVM) leave the main Android
+> system untouched. Android emulators cannot flash a real phone.
 
 ## Requirements
 
@@ -87,9 +89,9 @@ What the script does:
 
 Outputs in `dist/aosp/`:
 
-- `overpulse-os-2.5-aosp-arm64-system.img` (sparse ext4)
-- `overpulse-os-2.5-aosp-arm64-vbmeta.img` (AVB flags 3)
-- `overpulse-os-2.5-aosp-arm64-fastboot-bundle.zip`
+- `overpulse-os-2.5-aosp-arm64-system.img` (sparse ext4; passes the AndVM compatibility check)
+- `overpulse-os-2.5-aosp-arm64-vbmeta.img` (AVB flags 3; not needed by AndVM)
+- `overpulse-os-2.5-aosp-arm64-fastboot-bundle.zip` (includes `system.img`, `ANDVM.md`, and the AndVM checker)
 - `overpulse-os-2.5-aosp-arm64-SHA256SUMS`
 
 The target phone must be 64-bit ARM (`arm64-v8a`), Android 8.0 (API 26) or
@@ -99,8 +101,8 @@ better).
 Flash these with the steps in `docs/FLASHING.md`. Flashing from a host PC
 (Windows, Mac or Linux) with `adb`/`fastboot` needs an unlocked bootloader and
 erases all data. Back up your files first. Android emulators cannot flash a
-real phone. Only Termux user-space mode and VM apps leave your main Android
-system untouched (no root, no unlock, no data wipe).
+real phone. Only Termux user-space mode and VM apps (including AndVM) leave
+your main Android system untouched (no root, no unlock, no data wipe).
 
 Optional hardware acceleration (NPU/APU/TPU) is **not a feature yet** in
 Overpulse OS and is hardware and driver dependent. NPU-assisted upscaling or

@@ -52,6 +52,7 @@ jobs:
                    tools/test-inject-image.sh tools/check-setup-sync.sh \
                    tools/check-hub-sync.sh tools/check-theme-schema-sync.sh \
                    tools/make-android-image.sh \
+                   tools/check-andvm-image.sh tools/test-andvm-image.sh \
                    tools/build-launcher-apk.sh \
                    tools/inject-launcher-apk.sh tools/make-overpulse-gsi.sh \
                    tools/brand-overpulse-image.sh tools/test-brand-overpulse-image.sh \
@@ -296,6 +297,9 @@ jobs:
 
       - name: Image branding self-test
         run: bash tools/test-brand-overpulse-image.sh
+
+      - name: AndVM image compatibility self-test
+        run: bash tools/test-andvm-image.sh
 
       - name: Android image builder self-test
         env:

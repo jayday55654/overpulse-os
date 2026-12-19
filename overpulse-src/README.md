@@ -1,6 +1,6 @@
 # Overpulse OS (Android)
 
-Overpulse OS is an AI core gaming OS for Android phones. It runs in three ways:
+Overpulse OS is an AI core gaming OS for Android phones. It runs in four ways:
 
 1. **User-space mode (no root, no flashing):** a user-space runtime for Termux
    and PRoot sandboxes. Everything runs inside `$HOME` and `$PREFIX` without
@@ -12,6 +12,10 @@ Overpulse OS is an AI core gaming OS for Android phones. It runs in three ways:
 3. **AOSP source build:** the product tree in `device/overpulse/arm64` and
    `tools/build-aosp.sh` compile the system image from AOSP source. See
    [docs/AOSP-BUILD.md](docs/AOSP-BUILD.md).
+4. **AndVM VM mode (no root, no flashing):** import the ARM64
+   `overpulse-os-*-system.img` GSI image in the Android AndVM app. Overpulse OS
+   keeps standard Android GSI structure and is built for AndVM compatibility.
+   The main Android system stays untouched. See [docs/ANDVM.md](docs/ANDVM.md).
 
 > **Website overview and release status:** see
 > [docs/OVERVIEW.md](docs/OVERVIEW.md) for the public project summary, feature
@@ -24,8 +28,8 @@ steps, backup and recovery.
 > **Data wipe safety:** Flashing a phone from a host PC (Windows, Mac or
 > Linux) with `adb`/`fastboot` needs an unlocked bootloader and erases all
 > data. Back up your files first. Android emulators cannot flash a real phone.
-> Only Termux user-space mode and VM apps leave your main Android system
-> untouched (no root, no unlock, no data wipe).
+> Only Termux user-space mode and VM apps (including AndVM) leave your main
+> Android system untouched (no root, no unlock, no data wipe).
 
 **Backup and recovery note:** Back up your data and follow the backup, safe
 exit and recovery steps in [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md) before you
@@ -505,21 +509,25 @@ This mode does not change the Android system partition. To stop it, follow
 "Safe exit" in [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md). To remove it, run
 `bash uninstall.sh`.
 
-## Optional VM apps (not tested)
+## VM app compatibility (AndVM)
 
-These apps are not part of Overpulse OS. Install them only from official
-sources.
+**AndVM** ([andvm.cn/en](https://andvm.cn/en)) runs supported ARM64 Android
+10–17 GSI images as a virtual machine on a phone. Overpulse OS keeps standard
+Android system-image structure and is built for AndVM compatibility. Import
+`overpulse-os-2.5-arm64-system.img` (or extract `system.img` from the fastboot
+bundle; decompress `.img.xz` first). AndVM does not need `vbmeta.img`, does
+not unlock the bootloader, and does not change your main Android system. See
+[docs/ANDVM.md](docs/ANDVM.md). AndVM needs an ARM64 phone with Android 11 or
+newer for the host app, plus a lot of RAM and free storage.
 
-- **AndVM** ([andvm.cn/en](https://andvm.cn/en)) runs supported Android GSI
-  images as a virtual machine on a phone. It is **not tested** with Overpulse
-  OS. Virtual machine apps need a lot of RAM and free storage.
-- **DroidDeck** ([droid-deck.dev](https://droid-deck.dev/)) is **not** an
-  Android virtual machine and cannot boot Android system images. It runs a
-  Linux desktop and Steam/Proton games on Android. GPU limits: Adreno 730 or
-  newer for normal use; Mali, Xclipse and PowerVR are experimental; Adreno 710
-  is not supported.
+**DroidDeck** ([droid-deck.dev](https://droid-deck.dev/)) is **not** an
+Android virtual machine and cannot boot Android system images. It runs a Linux
+desktop and Steam/Proton games on Android. GPU limits: Adreno 730 or newer for
+normal use; Mali, Xclipse and PowerVR are experimental; Adreno 710 is not
+supported.
 
-Termux user-space mode is the recommended phone-only path.
+Install VM apps only from official sources. Termux user-space mode is still
+the simplest phone-only path.
 
 ## Optional Hardware Acceleration (NPU / Phone APU / AMD APU / TPU)
 
@@ -574,10 +582,11 @@ reboot after install, and uninstall with restore. Record `PASS`, `WARN` or
   `overpulse-os-2.5-arm64-system.img`, `.img.xz`, `-vbmeta.img`,
   `-fastboot-bundle.zip` and `-SHA256SUMS`.
 - `tools/make-android-image.sh` checks that the base image is an ext4 Android
-  system image, injects Overpulse OS and its init service, checks the
-  filesystem with `e2fsck`, writes Android sparse `system.img`, writes
-  `vbmeta.img` with AVB verity and verification disabled, and verifies all
-  checksums.
+  system image, injects Overpulse OS and its init service, checks AndVM
+  compatibility (`tools/check-andvm-image.sh`), checks the filesystem with
+  `e2fsck`, writes Android sparse `system.img`, writes `vbmeta.img` with AVB
+  verity and verification disabled, and verifies all checksums. The `--zip`
+  bundle includes `system.img`, `ANDVM.md`, and the AndVM checker.
 - `.github/workflows/build-aosp.yml` is a manual workflow for a self-hosted
   runner with enough disk for AOSP. Locally, use `bash tools/build-aosp.sh`
   (Android 14 default, about 250 GB free disk, JDK 17).
@@ -621,7 +630,7 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `overpulse-master-all.sh`, `tools/test-master-all.sh` | Final unified master: runs the agent master, smoke tests staged CLIs in an isolated HOME/state/lock tree, runs a gate audit for required files, executable CLIs, secret modes/checksum exclusion, slot health, lock state, and Ultron reachability; `--check-only` prints `GATE_PASS` only when all gates pass; self-test |
 | `bin/overpulse-os-patch`, `bin/overpulse-os-package`, `bin/overpulse-dev-profile`, `bin/overpulse-dev-doctor`, `bin/overpulse-super-optimize`, `bin/overpulse-layout-patch`, `bin/overpulse-hub-tune`, `bin/overpulse-su-gate`, `bin/overpulse-map-helper`, `bin/overpulse-camera-helper`, `bin/overpulse-device-care`, `bin/overpulse-bg-ai`, `bin/overpulse-ai-fast`, `bin/overpulse-ai-slot`, `bin/overpulse-mood-drawer`, `bin/overpulse-nav-circle`, `bin/overpulse-ultron`, `bin/overpulse-gaming-hud`, `bin/overpulse-profile-pack`, `bin/overpulse-game-handoff`, `bin/overpulse-snapshot`, `bin/overpulse-self-heal`, `bin/overpulse-bench-loop`, `bin/overpulse-recipe`, `bin/overpulse-plugin`, `bin/overpulse-sandbox` | Staged OS patch/package tools, dev-kit helpers, profile optimizer, layout switcher, keymapper helper, staged su gate, maps/camera helpers, device care, background AI roles, fast AI CLI, AI slot switcher, mood lock-screen drawer, navigation circle controller, profile pack import/export, game handoff, snapshots, self-heal, benchmark loop, recipes, plugin scanner, and sandbox |
 | `tools/build-launcher-apk.sh`, `tools/test-launcher-builder.sh` | Launcher APK builder with staged output, SDK auto-download, skip status, and self-test |
-| `tools/make-android-image.sh` | Build the flashable Android image set |
+| `tools/make-android-image.sh` | Build the Android image set with the AndVM compatibility check |
 | `tools/build-aosp.sh`, `device/overpulse/arm64/` | AOSP source build |
 | `overpulse-holo-ui-upgrade.sh`, `tools/test-holo-suite.sh` | AOSP 4D Holographic UI, Diamond App Drawer and AI Companion Suite generator and self-test |
 | `overpulse-unified-master-upgrade.sh`, `tools/test-unified-master.sh` | AOSP unified master upgrade: hardware auto-probe, Ultron orb bridge, PC compatibility bridge, Gaming AI HUD, Play certification with nested key-file scanning, private release-key and managed-config exclusion, local-endpoint key safety, automatic stale router regeneration with backup, and self-test |
@@ -629,6 +638,8 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `tools/device-check.sh`, `tools/verify-device.sh` | Phone checks: run on the phone, or with `--adb` from a PC |
 | `docs/PHONE-ONLY.md` | Use Overpulse OS with only a phone: Termux, backup, safe exit, recovery |
 | `docs/FLASHING.md` | Bootloader unlock, flashing, restore steps (needs a PC) |
+| `docs/ANDVM.md`, `tools/check-andvm-image.sh`, `tools/test-andvm-image.sh` | AndVM app compatibility guide, ARM64 Android 10–17 GSI checker, and self-test |
+| `AGENTS.md` | Project rules, including always-on AndVM compatibility |
 | `docs/AOSP-BUILD.md` | Source build requirements and steps |
 | `docs/OVERVIEW.md` | Public website overview, feature summary, links, and build status |
 | `docs/TESTING.md` | Old/new phone test matrix and report template |

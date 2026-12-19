@@ -157,7 +157,7 @@ hub with Games, Online Streaming, Steam Install, and GameHub tabs.
 
 - **Version:** v1.0 (Early Build / Preview)
 - **Target:** ARM64 Android (OverPulseDesktop app / AOSP staging for Android
-  14–17; agent settings target Android 17 QPR2)
+  14–17; agent settings target Android 17 QPR2; AndVM-compatible GSI image)
 - **Release image:** Full AOSP flashable image is not publicly released yet.
 - **Source:** <https://github.com/jayday55654/overpulse-os>
 
@@ -168,6 +168,7 @@ hub with Games, Online Streaming, Steam Install, and GameHub tabs.
 | PASS | AOSP staging passes. |
 | PASS | APK compilation passes. |
 | PASS | Agent Settings staging, helper self-test, and Kotlin compile check pass. |
+| PASS | AndVM image compatibility check self-test passes on ARM64 Android 10–17 GSI fixtures. |
 | PENDING | Full AOSP image builds are still pending. |
 | PENDING | Physical DeX / emulator boot validation is still pending. |
 | NOTE | Full AOSP flashable image is not publicly released yet. |

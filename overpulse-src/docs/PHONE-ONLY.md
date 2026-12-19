@@ -184,10 +184,13 @@ bash tools/verify-device.sh --out ~/verify-report.txt
 These apps are not part of Overpulse OS. Install them only from their official
 source. Do not install unknown APKs. Keep these limits in mind:
 
-- **AndVM** runs supported Android GSI images as a virtual machine on a phone.
-  It is **not tested** with Overpulse OS. It needs a lot of RAM and free
-  storage. It does not unlock the bootloader and does not change your main
-  Android system.
+- **AndVM** runs supported ARM64 Android 10–17 GSI images as a virtual machine
+  on a phone. Overpulse OS is built for AndVM compatibility: import the ARM64
+  `system.img` (decompress `.img.xz` first; extract it from the fastboot bundle
+  if needed). AndVM does not need `vbmeta.img`. It needs a lot of RAM and free
+  storage, and the host AndVM app needs Android 11 or newer on an ARM64 phone.
+  It does not unlock the bootloader and does not change your main Android
+  system. See [ANDVM.md](ANDVM.md).
 - **DroidDeck** is **not** an Android virtual machine and cannot boot Android
   system images. It runs a Linux desktop and Steam/Proton games on Android.
   GPU limits: Adreno 730 or newer for normal use; Mali, Xclipse and PowerVR
