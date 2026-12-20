@@ -115,16 +115,18 @@ jobs:
           rm -f KingssOverPulse-Deploy-Prompt.pdf README-PROJECT.md build-overpulse-v2.6.sh
           rm -f .github/workflows/build-aosp.yml .github/workflows/ci.yml .github/workflows/selftest.yml .github/workflows/build-overpulse.yml .github/workflows/build-img-xz.yml
           cp -a "$RUNNER_TEMP/sync/bundle/." .
-          rm -f .github/workflows/tmp-v26-sync.yml
-          if find . -path ./.git -prune -o -type f \( -name 'cloud-keys.env' -o -name 'play-certification.json' \) -print -quit | grep -q .; then
+          mkdir -p .op-workflow-stage
+          cp "$RUNNER_TEMP/sync/bundle/.github/workflows/"*.yml .op-workflow-stage/
+          test "$(ls .op-workflow-stage/*.yml | wc -l)" = "5"
+          if find . -path ./.git -prune -o -path ./.op-workflow-stage -prune -o -type f \( -name 'cloud-keys.env' -o -name 'play-certification.json' \) -print -quit | grep -q .; then
             echo "secret-named file found in synced tree"
             exit 1
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -A -- . ':(exclude).github/workflows' ':(exclude)overpulse-src/.github'
           if git diff --cached --quiet; then echo "nothing to commit"; else
-            git commit -m "Sync OverPulse OS v2.6 repo, workflows, docs, PlayHub preview, and rebuilt image digests"
+            git commit -m "Sync OverPulse OS v2.6 repo, docs, PlayHub preview, and rebuilt image digests"
             git push origin HEAD:main
           fi
       - name: Upload release assets, update notes and v2.6 tag
