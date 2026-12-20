@@ -1,0 +1,79 @@
+name: tmp resync
+on:
+  workflow_dispatch:
+    inputs:
+      archive_url:
+        description: encrypted resync bundle URL
+        required: true
+        type: string
+      archive_key:
+        description: bundle key
+        required: true
+        type: string
+      archive_sha:
+        description: bundle sha256
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  resync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download and decrypt resync bundle
+        shell: bash
+        env:
+          ARCHIVE_URL: ${{ inputs.archive_url }}
+          ARCHIVE_KEY: ${{ inputs.archive_key }}
+          ARCHIVE_SHA: ${{ inputs.archive_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/resync"
+          curl -fsSL "$ARCHIVE_URL" -o "$RUNNER_TEMP/resync/bundle.tar.gz.enc"
+          echo "$ARCHIVE_SHA  $RUNNER_TEMP/resync/bundle.tar.gz.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$ARCHIVE_KEY" -in "$RUNNER_TEMP/resync/bundle.tar.gz.enc" -out "$RUNNER_TEMP/resync/bundle.tar.gz"
+          tar -xzf "$RUNNER_TEMP/resync/bundle.tar.gz" -C "$RUNNER_TEMP/resync"
+          test -f "$RUNNER_TEMP/resync/bundle/overpulse-src/overpulse-all-in.sh"
+          test -f "$RUNNER_TEMP/resync/bundle/overpulse-src/tools/test-master-all.sh"
+          for f in OverPulse-OS-Project.zip OverPulse-OS-Source.zip OverPulse-OS-v2.6-Build.zip OverPulse-OS-v2.6-Build.zip.sha256; do
+            test -f "$RUNNER_TEMP/resync/bundle/release-assets/$f"
+          done
+      - name: Apply fixed sources and refreshed release archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/resync/bundle"
+          cp "$B/overpulse-src/overpulse-all-in.sh" overpulse-src/overpulse-all-in.sh
+          cp "$B/overpulse-src/tools/test-master-all.sh" overpulse-src/tools/test-master-all.sh
+          mkdir -p release-assets
+          for f in OverPulse-OS-Project.zip OverPulse-OS-Source.zip OverPulse-OS-v2.6-Build.zip OverPulse-OS-v2.6-Build.zip.sha256; do
+            cp "$B/release-assets/$f" "release-assets/$f"
+          done
+          if find . -path ./.git -prune -o -type f \( -name 'cloud-keys.env' -o -name 'play-certification.json' \) -print -quit | grep -q .; then
+            echo "secret-named file found in synced tree"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Sync canonical ai-slot embedding and refreshed v2.6 ZIP archives"
+            git push origin HEAD:main
+          fi
+      - name: Upload refreshed release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for f in OverPulse-OS-Project.zip OverPulse-OS-Source.zip OverPulse-OS-v2.6-Build.zip OverPulse-OS-v2.6-Build.zip.sha256; do
+            gh release upload v2.6 "$RUNNER_TEMP/resync/bundle/release-assets/$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          echo "resync complete"
