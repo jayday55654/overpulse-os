@@ -55,6 +55,11 @@ HTML
 cp "$REPO/overpulse-agent-master.sh" "$REPO_TMP/overpulse-agent-master.sh"
 cp "$REPO/overpulse-desktop-master.sh" "$REPO_TMP/overpulse-desktop-master.sh"
 chmod +x "$REPO_TMP/overpulse-agent-master.sh" "$REPO_TMP/overpulse-desktop-master.sh"
+# Agent master copies canonical payloads from the repo tree, not embedded copies.
+mkdir -p "$REPO_TMP/config/overpulse" "$REPO_TMP/tools"
+cp -a "$REPO/bin" "$REPO_TMP/bin"
+cp "$REPO/config/overpulse/models-manifest.json" "$REPO_TMP/config/overpulse/models-manifest.json"
+cp "$REPO/tools/merge-unified-mk.py" "$REPO_TMP/tools/merge-unified-mk.py"
 python3 - "$REPO_TMP/hub-ui/index.html" "$REPO_TMP/overpulse-all-in.sh" <<'PY'
 import sys
 from pathlib import Path
@@ -97,7 +102,7 @@ JSON
 APPLY_OUT="$TMP/apply.out"
 env -u AOSP_ROOT HOME="$HOME1" OVERPULSE_REPO_ROOT="$REPO_TMP" OVERPULSE_VERSION="3.0-gate" bash "$SCRIPT" > "$APPLY_OUT" 2>&1
 check_contains "apply prints MASTER_OK" "$APPLY_OUT" "MASTER_OK"
-check "packed archive exists" bash -c "find '$HOME1/overpulse-releases' -maxdepth 1 -name 'overpulse-os-3.0-gate-*.tar.gz' | grep -q ."
+check "packed archive exists" bash -c "find '$HOME1/overpulse-releases' -maxdepth 1 -type f \\( -name 'overpulse-os-3.0-gate-*.tar.gz' -o -name 'overpulse-os-3.0-gate-*.tar.zst' \\) | grep -q ."
 check "real user workload lock preserved" test -f "$HOME1/.local/state/aicore/active_workload"
 check "smoke did not change real desktop state" test ! -e "$HOME1/.local/state/overpulse/desktop-mode.state"
 check "smoke did not write real external state" test ! -e "$HOME1/.local/state/overpulse/external-display.state"

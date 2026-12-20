@@ -8766,7 +8766,15 @@ set -euo pipefail
 
 AICORE_DIR="$HOME/.local/share/aicore"
 CFG_DIR="$HOME/.config/overpulse"
-SLOTS_FILE="$AICORE_DIR/slots.json"
+SLOTS_FILE="${OVERPULSE_SLOTS_JSON:-$AICORE_DIR/slots.json}"
+if [ ! -f "$SLOTS_FILE" ]; then
+  STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$HOME/overpulse-os-stage}"
+  if [ -f "$STAGE_ROOT/system/etc/overpulse/aicore/slots.json" ]; then
+    SLOTS_FILE="$STAGE_ROOT/system/etc/overpulse/aicore/slots.json"
+  elif [ -f "/system/etc/overpulse/aicore/slots.json" ]; then
+    SLOTS_FILE="/system/etc/overpulse/aicore/slots.json"
+  fi
+fi
 LOCK_AI_FILE="$CFG_DIR/lockscreen-assistant.json"
 
 usage() {
@@ -8887,6 +8895,7 @@ if cmd in ("use", "set"):
             lock_data["slot"] = arg
             atomic_write_json(lock_path, lock_data)
     info = slots[arg] if isinstance(slots[arg], dict) else {}
+    print(f"active_slot={arg}")
     print(f"Active slot: {arg} ({info.get('label', arg)})")
     raise SystemExit(0)
 
