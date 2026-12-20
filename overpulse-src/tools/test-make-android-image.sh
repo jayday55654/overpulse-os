@@ -38,6 +38,12 @@ img_write() {
   printf '%s\n' "$text" > "$src"
   debugfs -w -R "write $src $dest" "$img" >/dev/null 2>&1 || fail "write $dest"
 }
+SELINUX_VALUE="$TMP/selinux_system_file"
+printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
+label_file() {
+  debugfs -w -R "ea_set -f $SELINUX_VALUE $2 security.selinux" "$1" >/dev/null 2>&1 \
+    || fail "label $2 with system_file"
+}
 
 make_android_raw() {
   local out="$1"
@@ -45,6 +51,7 @@ make_android_raw() {
   img_mkdirs "$out" /system/etc/init
   img_mkdirs "$out" /system/bin
   img_write "$out" /system/build.prop "$(printf 'ro.build.id=TESTGSI\nro.build.version.sdk=34\nro.product.cpu.abi=arm64-v8a\nro.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi')"
+  label_file "$out" /system/build.prop
 }
 
 # --- Test 1: raw ext4 Android GSI image -> full image set ----
@@ -146,6 +153,9 @@ debugfs -w -R "write $REPO/boot-hook.sh /system/opt/overpulse-os/boot-hook.sh" "
   || fail "could not stage AOSP boot hook"
 debugfs -w -R "write $REPO/hub-ui/index.html /system/opt/overpulse-os/hub-ui/index.html" "$AI" >/dev/null 2>&1 \
   || fail "could not stage AOSP hub UI"
+label_file "$AI" /system/build.prop
+label_file "$AI" /system/etc/init/overpulse.rc
+label_file "$AI" /system/opt/overpulse-os/boot-hook.sh
 if ! bash "$MAKE" --no-inject --no-vbmeta --out-dir "$TMP/out5" --name aosp-os "$AI" > "$TMP/out5.log" 2>&1; then
   cat "$TMP/out5.log" >&2
   fail "make-android-image failed with --no-inject"
