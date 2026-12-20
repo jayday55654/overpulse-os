@@ -40,6 +40,10 @@
   `docs/FIRST-BOOT-MODELS.md`, refreshed `docs/OVERVIEW.md`,
   `docs/FLASHING.md` for the system-only v2.6 image, and the website release,
   download, and PDF overview pages for v2.6. Protected AOSP files are kept.
+- Review pass: the v2.6 release image was rebuilt so its
+  `overpulse-set-home` and `overpulse-fetch-models.sh` copies match the
+  reviewed source; all checksums, docs, website, and archives were refreshed.
+  The dead PlayHub preview link was removed and replaced with release links.
 
 ## Unreleased
 - AI and Ultron audit merge: `overpulse-agent-master.sh` now runs the AI/Ultron

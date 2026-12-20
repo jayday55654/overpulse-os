@@ -11,8 +11,8 @@ not publicly released yet. The v2.6 Beta Full OS testing image for AndVM is on
 the v2.6 GitHub release:
 
 - `overpulse-os-2.6-a18-arm64-system.img.xz`
-- Size: 1,781,448,740 bytes (1698.9 MiB)
-- SHA-256: `1f7d84b855ffe44292c70354a787cdad4241a47efa3e10281f4e494ec9784fa6`
+- Size: 1,781,443,220 bytes (1698.9 MiB)
+- SHA-256: `618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a`
 
 Secrets, API keys, certificates, build outputs, and `.git` history are excluded.
 

@@ -151,8 +151,8 @@ drawer, and PlayHub gaming center when you are ready to go big.
 
 - **Image:** `overpulse-os-2.6-a18-arm64-system.img.xz` (Android 18 Beta ARM64
   GMS GSI system image, Android sparse ext4, XZ-compressed)
-- **Size:** 1,781,448,740 bytes (1698.9 MiB)
-- **SHA-256:** `1f7d84b855ffe44292c70354a787cdad4241a47efa3e10281f4e494ec9784fa6`
+- **Size:** 1,781,443,220 bytes (1698.9 MiB)
+- **SHA-256:** `618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a`
 - **Release:** <https://github.com/jayday55654/overpulse-os/releases/tag/v2.6>
 - **AndVM import:** select `overpulse-os-2.6-a18-arm64-system.img.xz` directly
   (IMG.XZ is accepted; do not unzip it for AndVM), select only the `system`
