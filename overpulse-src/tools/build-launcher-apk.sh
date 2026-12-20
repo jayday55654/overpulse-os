@@ -325,8 +325,8 @@ cp "$SRC_ROOT/hub-ui/index.html" "$WORK/assets/index.html"
   -I "$ANDROID_JAR" \
   --min-sdk-version 26 \
   --target-sdk-version 28 \
-  --version-code 25000 \
-  --version-name 2.5
+  --version-code 26000 \
+  --version-name 2.6
 
 # Compile Java and convert bytecode to dex.
 javac -source 8 -target 8 -Xlint:-options \
@@ -374,6 +374,18 @@ unzip -l "$OUT_FILE" | grep -q 'res/xml/network_security_config.xml' \
   || die "APK does not bundle network_security_config.xml"
 unzip -l "$OUT_FILE" | grep -q 'assets/index.html' \
   || die "APK does not bundle assets/index.html"
+"$AAPT2" dump xmltree "$OUT_FILE" --file AndroidManifest.xml \
+  | grep -q 'android:exported' \
+  || die "APK manifest is missing android:exported"
+"$AAPT2" dump xmltree "$OUT_FILE" --file AndroidManifest.xml \
+  | grep -q 'hardwareAccelerated' \
+  || die "APK manifest is missing hardwareAccelerated"
+grep -q 'LAUNCHER FALLBACK SCREEN' "$LAUNCHER_DIR/src/com/overpulse/launcher/MainActivity.java" \
+  || die "launcher source is missing crash fallback screen"
+grep -q 'setOnApplyWindowInsetsListener' "$LAUNCHER_DIR/src/com/overpulse/launcher/MainActivity.java" \
+  || die "launcher source is missing edge-to-edge WindowInsets handling"
+grep -q 'MAX_REFRESH_HZ = 120' "$LAUNCHER_DIR/src/com/overpulse/launcher/MainActivity.java" \
+  || die "launcher source is missing 120 Hz refresh support"
 
 write_checksum "$OUT_FILE"
 if [ "$STRICT_OUT" = "0" ]; then

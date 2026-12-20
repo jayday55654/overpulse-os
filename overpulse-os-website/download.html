@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Download &amp; Preview — OverPulse OS</title>
-  <meta name="description" content="Open the OverPulse PlayHub preview, download the PDF overview, view source, and check OverPulse OS release status. The full AOSP flashable image is not publicly released yet.">
+  <meta name="description" content="Download the OverPulse OS v2.6 Android 18 Beta ARM64 GSI testing image for AndVM, open the PlayHub preview, and check release status. Full AOSP image builds remain pending.">
   <meta name="theme-color" content="#040711">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -32,9 +32,13 @@
     <section class="page-hero">
       <div class="wrap">
         <span class="eyebrow">Downloads &amp; release status</span>
-        <h1>Try the preview.<br><span class="gradient-text">Track the build.</span></h1>
-        <p>OverPulse PlayHub is available now as a Web/PWA preview. The OverPulse OS ARM64 build is an early preview in progress.</p>
-        <div class="callout warn" style="margin-top: 24px;"><strong>Not available yet:</strong> The full AOSP flashable image is not publicly released yet. There is no flashable system image download on this page.</div>
+        <h1>Download v2.6.<br><span class="gradient-text">Import it in AndVM.</span></h1>
+        <p>OverPulse OS v2.6 is available as an Android 18 Beta ARM64 GSI testing image for AndVM. The OverPulse PlayHub Web/PWA preview is also available. The full AOSP flashable image is still in progress.</p>
+        <div class="callout" style="margin-top: 24px;"><strong>v2.6 Beta Full OS:</strong> <code>overpulse-os-2.6-a18-arm64-system.img.xz</code> is ready for AndVM import. Select the <code>system</code> partition only; no <code>vbmeta</code> is needed. The full AOSP flashable image is not released yet.</div>
+        <div class="hero-actions" style="margin-top: 20px;">
+          <a class="btn btn-primary" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download IMG.XZ</a>
+          <a class="btn btn-ghost" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz.sha256">SHA-256 checksum</a>
+        </div>
       </div>
     </section>
 
@@ -73,12 +77,39 @@
       </div>
     </section>
 
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Beta Full OS · v2.6 · Android 18 Beta ARM64 GSI</div>
+          <h2>OverPulse OS v2.6 for AndVM.</h2>
+          <p>Built on the official Android 18 Beta ARM64 GMS GSI (<code>gsi_gms_arm64-exp-DP21.261204.009-17239458-d83220d6.zip</code>). This is the fast patch route, not a full AOSP build.</p>
+        </div>
+        <article class="card">
+          <span class="status-tag live">Available now · AndVM</span>
+          <h3 style="margin-top: 16px;">overpulse-os-2.6-a18-arm64-system.img.xz</h3>
+          <p>Android sparse ext4 system image compressed with XZ. Size: <strong>1,781,448,740 bytes (1698.9 MiB)</strong>. SHA-256: <code style="overflow-wrap: anywhere;">1f7d84b855ffe44292c70354a787cdad4241a47efa3e10281f4e494ec9784fa6</code>.</p>
+          <ul class="check-list">
+            <li>Android sparse magic <code>3a ff 26 ed</code>; <code>e2fsck</code> clean; <code>xz -t</code> passes.</li>
+            <li>OverPulse Launcher (default HOME, stock launcher kept as fallback), Desktop Hub APK, PlayHub APK, v2.6 tools/configs, and static ARM64 bash/curl.</li>
+            <li>First-boot local GGUF model downloader: models download into user data after boot, never into the system image.</li>
+            <li>No API keys, <code>cloud-keys.env</code>, or <code>play-certification.json</code> in the image.</li>
+          </ul>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download IMG.XZ</a>
+            <a class="btn btn-ghost btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz.sha256">SHA-256 file</a>
+            <a class="btn btn-ghost btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/OverPulse-OS-Beta-Full-OS-IMPORT.txt">AndVM import steps</a>
+          </div>
+          <p style="margin-top: 16px; color: var(--muted);">AndVM import: Import VM → Select File → <code>overpulse-os-2.6-a18-arm64-system.img.xz</code> (IMG.XZ is accepted directly; do not unzip it for AndVM) → select the <code>system</code> partition only → Import → start the VM. After boot, run <code>overpulse-fetch-models.sh --check</code> and <code>overpulse-fetch-models.sh</code> in a shell to download the local model into user data, then import your API key with Agent Settings or <code>overpulse-agent-save-key --stdin</code>.</p>
+        </article>
+      </div>
+    </section>
+
     <section class="section">
       <div class="wrap">
         <div class="section-head">
           <div class="section-kicker">Build status</div>
           <h2>What passes today and what is still pending.</h2>
-          <p>Early preview means the software is testable in parts, but it is not a finished flashable release.</p>
+          <p>The v2.6 GSI image is testable in AndVM today. The full AOSP image build and physical-device boot validation are still pending.</p>
         </div>
         <div class="table-wrap">
           <table>
@@ -87,11 +118,13 @@
             </thead>
             <tbody>
               <tr><td><span class="status-tag live">PASS</span></td><td><strong>AOSP staging</strong></td><td>Staging for the agent settings app and support files passes.</td></tr>
-              <tr><td><span class="status-tag live">PASS</span></td><td><strong>APK compilation</strong></td><td>Launcher APK compilation passes.</td></tr>
-              <tr><td><span class="status-tag live">PASS</span></td><td><strong>Agent Settings checks</strong></td><td>Staging, helper self-test, and Kotlin compile check pass.</td></tr>
-              <tr><td><span class="status-tag pending">PENDING</span></td><td><strong>Full AOSP image build</strong></td><td>Full AOSP image builds are still pending.</td></tr>
-              <tr><td><span class="status-tag pending">PENDING</span></td><td><strong>Device validation</strong></td><td>Physical DeX and emulator boot validation are still pending.</td></tr>
-              <tr><td><span class="status-tag pending">NOTE</span></td><td><strong>Public image release</strong></td><td>Full AOSP flashable image is not publicly released yet.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>APK compilation</strong></td><td>Launcher, Desktop Hub, and PlayHub APK builds pass with the v2.6 web assets.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>Agent Settings checks</strong></td><td>Staging, helper self-test, and shared settings constants pass.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>v2.6 GSI image</strong></td><td>Sparse magic <code>3a ff 26 ed</code>, <code>e2fsck</code> clean, <code>xz -t</code> passes, AndVM checker passes, AOSP product check passes.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>Local model downloader</strong></td><td>Self-test 10/10; <code>--dry-run</code> and <code>--check</code> pass; resume, disk check, workload deferral, and SHA-256 checks pass.</td></tr>
+              <tr><td><span class="status-tag pending">PENDING</span></td><td><strong>Full AOSP image build</strong></td><td>Full AOSP image builds are still pending. The v2.6 image is an Android 18 Beta GSI patch build.</td></tr>
+              <tr><td><span class="status-tag pending">PENDING</span></td><td><strong>Device validation</strong></td><td>Physical DeX, Android 18 boot, and AndVM device boot validation are still pending.</td></tr>
+              <tr><td><span class="status-tag live">BETA</span></td><td><strong>v2.6 Beta Full OS</strong></td><td><code>overpulse-os-2.6-a18-arm64-system.img.xz</code> is available for AndVM testing. Full AOSP flashable image is not publicly released yet.</td></tr>
             </tbody>
           </table>
         </div>
@@ -107,8 +140,9 @@
         </div>
         <div class="card">
           <ul class="check-list" style="margin: 0;">
-            <li>The full AOSP flashable image is <strong>not publicly released yet</strong>.</li>
-            <li>AOSP features such as the 4D holographic UI suite are not installed by user-space Termux mode or prebuilt image injection.</li>
+            <li>The full AOSP flashable image is <strong>not publicly released yet</strong>. The v2.6 testing image is an Android 18 Beta ARM64 GSI patch build for AndVM.</li>
+            <li>AOSP features such as the 4D holographic UI suite or a compiled SELinux policy/SystemUI bridge are not installed by user-space Termux mode or this GSI patch image.</li>
+            <li>Model weights are not baked into <code>system.img</code>. Download them after boot into user data with <code>overpulse-fetch-models.sh</code>.</li>
             <li>Only use apps and files from their official sources. Do not install unknown APKs.</li>
             <li>Building from AOSP source needs a Linux PC or build server with large disk, RAM, and time. Do not build AOSP on a phone.</li>
             <li>Phone-only setup uses Termux and stays inside the Termux home folder; it does not change system files.</li>
@@ -127,6 +161,7 @@
           <div class="hero-actions" style="margin-top: 0;">
             <a class="btn btn-primary" href="features.html">Explore features</a>
             <a class="btn btn-ghost" href="agent-settings.html">Agent Settings</a>
+            <a class="btn btn-ghost" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download v2.6 IMG.XZ</a>
           </div>
         </div>
       </div>
@@ -141,7 +176,7 @@
             <img src="logo.svg" alt="" width="38" height="38">
             <span class="brand-text">OverPulse <span>OS</span></span>
           </a>
-          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The full AOSP flashable image is not publicly released yet.</p>
+          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
@@ -158,7 +193,7 @@
         </div>
       </div>
       <div class="footer-bottom">
-        <span>OverPulse OS · v1.0 Early Build Preview</span>
+        <span>OverPulse OS · v2.6 Beta Preview</span>
         <span>Static site · no trackers · no secrets</span>
       </div>
     </div>

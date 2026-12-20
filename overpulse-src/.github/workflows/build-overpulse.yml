@@ -1,4 +1,4 @@
-name: Build Overpulse OS v2.5
+name: Build Overpulse OS v2.6
 
 on:
   push:
@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           bash tools/build-launcher-apk.sh --out "$RUNNER_TEMP/OverpulseLauncher.apk"
 
-      - name: Build v2.5 ARM64 Android image set
+      - name: Build v2.6 Android 18 ARM64 GSI image set
         if: ${{ inputs.base_img_url != '' }}
         env:
           BASE_IMG_URL: ${{ inputs.base_img_url }}
@@ -93,7 +93,7 @@ jobs:
           curl -fSL "$BASE_IMG_URL" -o base-system.img
           bash tools/make-overpulse-gsi.sh \
             --launcher-apk "$RUNNER_TEMP/OverpulseLauncher.apk" \
-            --xz --zip --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
+            --xz --zip --out-dir dist --name overpulse-os-2.6-a18-arm64 base-system.img
           ls -lh dist
 
       - name: Create and verify release SHA256SUMS
@@ -102,16 +102,16 @@ jobs:
           (
             cd dist
             sha256sum overpulse-os-2.5-user-space.tar.gz > SHA256SUMS
-            if [ -f overpulse-os-2.5-arm64-SHA256SUMS ]; then
-              cat overpulse-os-2.5-arm64-SHA256SUMS >> SHA256SUMS
+            if [ -f overpulse-os-2.6-a18-arm64-SHA256SUMS ]; then
+              cat overpulse-os-2.6-a18-arm64-SHA256SUMS >> SHA256SUMS
             fi
             sha256sum -c SHA256SUMS
           )
           cat dist/SHA256SUMS
 
-      - name: Upload v2.5 artifacts
+      - name: Upload v2.6 artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: overpulse-os-2.5-artifacts
+          name: overpulse-os-2.6-artifacts
           path: dist/*
           if-no-files-found: error

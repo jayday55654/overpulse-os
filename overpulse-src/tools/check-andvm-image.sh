@@ -37,24 +37,27 @@ done
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# 1. Unpack xz input by magic bytes.
+# 1. Unpack xz input by magic bytes. Raw ext4 is read directly so large images
+# do not need a duplicate copy in the temp directory.
 MAGIC="$(od -An -tx1 -N6 "$IMAGE" | tr -d ' \n')"
+CANDIDATE="$IMAGE"
 case "$MAGIC" in
   fd377a585a00*)
     command -v xz >/dev/null 2>&1 || die "missing tool: xz"
     xz -dc "$IMAGE" > "$WORK/base.img" || die "xz could not unpack $IMAGE"
+    CANDIDATE="$WORK/base.img"
     ;;
-  *) cp "$IMAGE" "$WORK/base.img" ;;
 esac
 
 # 2. Convert Android sparse input to raw ext4.
-SMAGIC="$(od -An -tx1 -N4 "$WORK/base.img" | tr -d ' \n')"
+SMAGIC="$(od -An -tx1 -N4 "$CANDIDATE" | tr -d ' \n')"
 if [ "$SMAGIC" = "3aff26ed" ]; then
   command -v simg2img >/dev/null 2>&1 || die "sparse image needs simg2img"
-  simg2img "$WORK/base.img" "$WORK/base.raw" || die "simg2img failed"
+  [ "$CANDIDATE" = "$IMAGE" ] && cp "$CANDIDATE" "$WORK/base.img" && CANDIDATE="$WORK/base.img"
+  simg2img "$CANDIDATE" "$WORK/base.raw" || die "simg2img failed"
   RAW="$WORK/base.raw"
 else
-  RAW="$WORK/base.img"
+  RAW="$CANDIDATE"
 fi
 
 # 3. The image must be an ext4 Android system image.

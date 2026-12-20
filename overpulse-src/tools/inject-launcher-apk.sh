@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
 # Inject the Overpulse Launcher APK into an Android system image as a
-# privileged HOME app, and remove the stock Launcher3/Launcher3QuickStep.
+# privileged HOME app. By default the stock Launcher3/Launcher3QuickStep is
+# removed; pass --keep-stock to keep the stock launcher as a fallback.
 #
-# Usage: tools/inject-launcher-apk.sh <raw-ext4-image> <OverpulseLauncher.apk>
+# Usage: tools/inject-launcher-apk.sh [--keep-stock] <raw-ext4-image> <OverpulseLauncher.apk>
 set -euo pipefail
 
+KEEP_STOCK=0
+while [ "${1:-}" = "--keep-stock" ]; do
+  KEEP_STOCK=1
+  shift
+done
 IMG="${1:-}"
 APK="${2:-}"
 
 die() { printf 'inject-launcher-apk: %s\n' "$*" >&2; exit 1; }
 
 if [ -z "$IMG" ] || [ -z "$APK" ] || [ ! -f "$IMG" ] || [ ! -f "$APK" ]; then
-  echo "usage: $0 <raw-ext4-image> <OverpulseLauncher.apk>" >&2
+  echo "usage: $0 [--keep-stock] <raw-ext4-image> <OverpulseLauncher.apk>" >&2
   exit 2
 fi
 for t in debugfs blkid e2fsck; do
@@ -64,14 +70,24 @@ remove_tree() {
 }
 
 STOCK_REMOVED=0
-for d in "${STOCK_DIRS[@]}"; do
-  if img_has "$d"; then
-    remove_tree "$d"
-    img_has "$d" && die "could not remove stock launcher: $d"
-    STOCK_REMOVED=1
-    echo "inject-launcher-apk: removed stock launcher: $d"
-  fi
-done
+STOCK_KEPT=0
+if [ "$KEEP_STOCK" = 1 ]; then
+  for d in "${STOCK_DIRS[@]}"; do
+    if img_has "$d"; then
+      STOCK_KEPT=1
+      echo "inject-launcher-apk: keeping stock launcher as fallback: $d"
+    fi
+  done
+else
+  for d in "${STOCK_DIRS[@]}"; do
+    if img_has "$d"; then
+      remove_tree "$d"
+      img_has "$d" && die "could not remove stock launcher: $d"
+      STOCK_REMOVED=1
+      echo "inject-launcher-apk: removed stock launcher: $d"
+    fi
+  done
+fi
 
 # GSI images use the ext4 shared_blocks feature (deduplicated APKs). debugfs
 # does not track shared block references when it removes a file. Repair the
@@ -106,10 +122,13 @@ debugfs -w -R "sif $APP_PATH mode 0100644" "$TARGET" >/dev/null 2>&1 || true
 if ! debugfs -R "cat $APP_PATH" "$TARGET" 2>/dev/null | cmp -s - "$APK"; then
   die "launcher APK content does not match after injection: $APP_PATH"
 fi
-for d in "${STOCK_DIRS[@]}"; do
-  if img_has "$d"; then die "stock launcher still present in image: $d"; fi
-done
+if [ "$KEEP_STOCK" != 1 ]; then
+  for d in "${STOCK_DIRS[@]}"; do
+    if img_has "$d"; then die "stock launcher still present in image: $d"; fi
+  done
+fi
 e2fsck -fn "$TARGET" >/dev/null 2>&1 || die "e2fsck check failed after launcher injection"
 
 echo "inject-launcher-apk: launcher APK: $APP_PATH"
 echo "inject-launcher-apk: stock launcher removed: $STOCK_REMOVED"
+echo "inject-launcher-apk: stock launcher kept as fallback: $STOCK_KEPT"

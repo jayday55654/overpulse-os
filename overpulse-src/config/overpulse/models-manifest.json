@@ -1,0 +1,19 @@
+{
+  "schema": "overpulse-models-v1",
+  "updated": "2026-12-20",
+  "notes": "Public non-secret GGUF model sources for the first-boot OverPulse local AI downloader. No API keys or tokens belong in this file.",
+  "models": [
+    {
+      "id": "ultron-qwen2.5-0.5b",
+      "name": "Qwen2.5 0.5B Instruct (Q4_K_M) for Local Ultron",
+      "file": "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+      "url": "https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf",
+      "sha256": "6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653",
+      "size_bytes": 397808192,
+      "min_free_bytes": 536870912,
+      "role": "local-ultron",
+      "format": "gguf",
+      "default": true
+    }
+  ]
+}

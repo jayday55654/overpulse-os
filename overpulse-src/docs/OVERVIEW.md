@@ -3,7 +3,7 @@
 **OverPulse OS Phone HUD by Day. Desktop & Gaming Hub When Docked.**
 
 - **Version:** v1.0 Early Build / Preview
-- **Target:** ARM64 Android (AOSP target: Android 17 QPR2; preview image: Android 16)
+- **Target:** ARM64 Android (AOSP target: Android 17 QPR2; v2.6 preview image: Android 18 Beta ARM64 GMS GSI)
 - **Preview:** PlayHub Web/PWA Preview
 
 ## What is OverPulse OS?

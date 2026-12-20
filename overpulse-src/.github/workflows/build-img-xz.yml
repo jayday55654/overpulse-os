@@ -57,12 +57,12 @@ jobs:
           curl -fSL "$BASE_IMG_URL" -o base-system.img
           bash tools/make-overpulse-gsi.sh \
             --launcher-apk "$RUNNER_TEMP/OverpulseLauncher.apk" \
-            --xz --zip --out-dir dist --name overpulse-os-2.5-arm64 base-system.img
+            --xz --zip --out-dir dist --name overpulse-os-2.6-a18-arm64 base-system.img
           ls -lh dist
 
       - name: Upload Android image set
         uses: actions/upload-artifact@v4
         with:
-          name: overpulse-os-2.5-arm64-image-set
+          name: overpulse-os-2.6-a18-arm64-image-set
           path: dist/*
           if-no-files-found: error

@@ -1,0 +1,54 @@
+#!/system/bin/sh
+# Select OverpulseLauncher as the default HOME activity for user 0.
+# The stock launcher stays installed as a fallback if OverPulse fails.
+set -eu
+
+COMPONENT="${OVERPULSE_HOME_COMPONENT:-com.overpulse.launcher/.MainActivity}"
+PACKAGE="${OVERPULSE_HOME_PACKAGE:-com.overpulse.launcher}"
+LOCK="${OVERPULSE_SET_HOME_DONE:-/data/local/overpulse/state/default_home_set}"
+
+log() {
+  if command -v log >/dev/null 2>&1; then
+    log -t OverPulse "$*" >/dev/null 2>&1 || true
+  fi
+}
+
+if [ -f "$LOCK" ]; then
+  exit 0
+fi
+
+# Wait for package manager to know the injected privileged launcher.
+attempt=1
+while [ "$attempt" -le 30 ]; do
+  if command -v cmd >/dev/null 2>&1 && cmd package path "$PACKAGE" >/dev/null 2>&1; then
+    break
+  fi
+  if command -v pm >/dev/null 2>&1 && pm path "$PACKAGE" >/dev/null 2>&1; then
+    break
+  fi
+  attempt=$((attempt + 1))
+  sleep 1
+done
+
+set_ok=0
+if command -v cmd >/dev/null 2>&1; then
+  if cmd package set-home-activity --user 0 "$COMPONENT" >/dev/null 2>&1; then
+    set_ok=1
+  elif cmd package set-home-activity "$COMPONENT" >/dev/null 2>&1; then
+    set_ok=1
+  fi
+fi
+if [ "$set_ok" != 1 ] && command -v settings >/dev/null 2>&1; then
+  # Fallback for images where package-manager shell access is restricted.
+  settings put secure home_components "$COMPONENT" >/dev/null 2>&1 && set_ok=1 || true
+fi
+
+if [ "$set_ok" = 1 ]; then
+  mkdir -p "$(dirname "$LOCK")" 2>/dev/null || true
+  printf '%s\n' "$COMPONENT" > "$LOCK" 2>/dev/null || true
+  log "default HOME set to $COMPONENT"
+  exit 0
+fi
+
+log "default HOME was not changed; stock launcher remains available"
+exit 1

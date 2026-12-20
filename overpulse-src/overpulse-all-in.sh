@@ -2906,6 +2906,9 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       --blur: 18px;
       --radius: 26px;
       --shadow: 0 18px 46px rgba(5, 10, 24, 0.32);
+      --op-spring-snappy: cubic-bezier(0.2, 1.28, 0.32, 1);
+      --op-spring-soft: cubic-bezier(0.22, 1.16, 0.36, 1);
+      --op-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
     body[data-mode="relax"] { --bg-top: #162436; --bg-bottom: #9cb3c9; --accent: #2dd4bf; --accent-2: #99f6e4; }
     body[data-mode="gaming"] {
@@ -2950,9 +2953,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .mode-btn, .pill-btn {
       border: 1px solid var(--border); background: rgba(10, 14, 22, 0.35);
       color: var(--ink); padding: 8px 14px; border-radius: 999px; cursor: pointer; font-weight: 600;
-      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+      transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
     }
-    .mode-btn:hover, .pill-btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .mode-btn:hover, .pill-btn:hover { transform: translate3d(0, -1px, 0); border-color: var(--accent); }
+    .mode-btn:active, .pill-btn:active { transform: translate3d(0, 0, 0) scale(0.96); }
     .mode-btn.active { background: var(--accent); color: #091018; border-color: transparent; box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); }
 
     .hero-grid { display: grid; grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr); gap: 16px; }
@@ -3018,10 +3022,11 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .quick-tile {
       border: 1px solid rgba(21, 28, 40, 0.12); background: rgba(255, 255, 255, 0.62); color: var(--ink-dark);
       border-radius: 16px; padding: 10px 6px; display: grid; gap: 5px; justify-items: center;
-      font-size: 0.7rem; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, background 0.15s ease;
+      font-size: 0.7rem; font-weight: 700; cursor: pointer; transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
       box-shadow: 0 6px 16px rgba(20, 30, 55, 0.1);
     }
-    .quick-tile:hover { transform: translateY(-2px); }
+    .quick-tile:hover { transform: translate3d(0, -2px, 0); }
+    .quick-tile:active { transform: translate3d(0, 0, 0) scale(0.97); }
     .quick-tile .q-icon { width: 26px; height: 26px; border-radius: 10px; display: grid; place-items: center; background: rgba(21, 28, 40, 0.1); font-size: 0.9rem; }
     .quick-tile.active-tile { background: var(--ink-dark); color: #fff; border-color: transparent; }
     .quick-tile.active-tile .q-icon { background: rgba(255, 255, 255, 0.18); }
@@ -3040,10 +3045,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       background: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(12, 17, 27, 0.54));
       border: 1px solid var(--border); display: grid; gap: 10px;
       box-shadow: 0 14px 28px rgba(4, 8, 20, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      transition: transform 0.16s ease, border-color 0.16s ease;
+      transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
     }
     body[data-mode="gaming"] .widget { background: linear-gradient(145deg, rgba(255, 150, 60, 0.14), rgba(30, 12, 5, 0.62)); }
-    .widget:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .widget:hover { transform: translate3d(0, -2px, 0); border-color: var(--accent); }
     .widget.wide { grid-column: span 2; }
     .widget-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .widget-title { display: flex; align-items: center; gap: 9px; }
@@ -3060,13 +3065,13 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .radar { width: 190px; height: 190px; }
     .radar-grid { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1; }
     .radar-axis { stroke: rgba(255, 255, 255, 0.14); stroke-width: 1; }
-    .radar-area { fill: color-mix(in srgb, var(--accent) 26%, transparent); stroke: var(--accent); stroke-width: 2.4; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)); transition: all 0.35s ease; }
+    .radar-area { fill: color-mix(in srgb, var(--accent) 26%, transparent); stroke: var(--accent); stroke-width: 2.4; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)); transition: transform 320ms var(--op-spring-soft), opacity 280ms var(--op-ease-out); transform-box: fill-box; transform-origin: center; }
     .radar-label { fill: rgba(244, 247, 251, 0.72); font-size: 7px; font-weight: 700; letter-spacing: 0.04em; }
     .bars { display: grid; gap: 10px; }
     .bar-row { display: grid; gap: 4px; }
     .bar-head { display: flex; justify-content: space-between; font-size: 0.76rem; font-weight: 600; }
     .bar-track { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); width: 40%; transition: width 0.4s ease; }
+    .bar-fill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); transform-origin: left center; transform: scaleX(var(--bar-scale, 0.4)); transition: transform 380ms var(--op-spring-soft); }
     .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 14px; }
     .stat-box { padding: 10px 12px; border-radius: 16px; background: rgba(10, 14, 22, 0.32); border: 1px solid var(--border); }
     .stat-box .muted { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -3130,9 +3135,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .mode-app {
       display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 18px;
       border: 1px solid var(--border); background: rgba(10, 14, 22, 0.35); color: var(--ink);
-      cursor: pointer; text-align: left; font: inherit; transition: transform 0.15s ease, border-color 0.15s ease;
+      cursor: pointer; text-align: left; font: inherit; transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
     }
-    .mode-app:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .mode-app:hover { transform: translate3d(0, -2px, 0); border-color: var(--accent); }
+    .mode-app:active { transform: translate3d(0, 0, 0) scale(0.98); }
     .mode-app.active { border-color: var(--accent); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
     .mode-app-icon { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 13px; display: grid; place-items: center; font-size: 0.72rem; font-weight: 800; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
     .mode-app-text { display: grid; gap: 2px; min-width: 0; }
@@ -3208,7 +3214,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .mood-drawer {
       position: fixed; top: 10%; right: 12px; width: min(340px, 88vw); z-index: 130;
       border-radius: 24px; padding: 16px; touch-action: pan-y;
-      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 300ms var(--op-spring-soft);
       background: linear-gradient(150deg, rgba(255, 255, 255, 0.16), rgba(20, 16, 48, 0.72));
       border: 1px solid rgba(255, 255, 255, 0.24); color: #f8f7ff;
       backdrop-filter: blur(22px); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
@@ -3543,10 +3549,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       background: linear-gradient(145deg, #2b3854 0%, #182033 100%);
       border: 1.5px solid rgba(125, 211, 252, 0.2);
       box-shadow: 8px 8px 16px rgba(4, 8, 18, 0.55), -6px -6px 14px rgba(96, 130, 190, 0.14), inset 2px 2px 4px rgba(255, 255, 255, 0.1);
-      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+      transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
     }
-    .op_clay_circle_btn:hover { transform: translateY(-2px); border-color: rgba(56, 242, 255, 0.7); }
-    .op_clay_circle_btn:active { transform: translateY(0); box-shadow: inset 5px 5px 10px rgba(4, 8, 18, 0.6), inset -3px -3px 8px rgba(96, 130, 190, 0.14); }
+    .op_clay_circle_btn:hover { transform: translate3d(0, -2px, 0); border-color: rgba(56, 242, 255, 0.7); }
+    .op_clay_circle_btn:active { transform: translate3d(0, 0, 0) scale(0.96); box-shadow: inset 5px 5px 10px rgba(4, 8, 18, 0.6), inset -3px -3px 8px rgba(96, 130, 190, 0.14); }
     .op_clay_circle_btn.is-active {
       color: #7df6ff; border-color: rgba(56, 242, 255, 0.92);
       box-shadow: 0 0 22px rgba(56, 242, 255, 0.42), inset 0 0 14px rgba(56, 242, 255, 0.2), 5px 5px 12px rgba(4, 8, 18, 0.45);
@@ -3615,11 +3621,11 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .op-schedule-text span { font-size: 0.6rem; color: rgba(21, 28, 42, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .op-desktop-switch {
       width: 42px; height: 24px; flex: 0 0 42px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(21, 28, 42, 0.14);
-      background: rgba(21, 28, 42, 0.16); position: relative; transition: background 0.15s ease, border-color 0.15s ease;
+      background: rgba(21, 28, 42, 0.16); position: relative;
     }
     .op-desktop-switch::after {
       content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 999px;
-      background: #ffffff; box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25); transition: transform 0.15s ease;
+      background: #ffffff; box-shadow: 0 2px 5px rgba(15, 23, 42, 0.25); transition: transform 220ms var(--op-spring-snappy);
     }
     .op-desktop-switch.is-on { background: linear-gradient(135deg, #38f2ff, #60a5fa); border-color: rgba(14, 116, 144, 0.35); }
     .op-desktop-switch.is-on::after { transform: translateX(18px); }
@@ -3636,9 +3642,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .op-dock-app {
       min-width: 56px; display: grid; justify-items: center; gap: 3px; padding: 5px 7px; border-radius: 18px; cursor: pointer;
       border: 1px solid transparent; background: transparent; color: #e6f0ff; font: inherit; font-size: 0.58rem; font-weight: 800;
-      letter-spacing: 0.03em; transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+      letter-spacing: 0.03em; transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
     }
-    .op-dock-app:hover { transform: translateY(-2px); background: rgba(56, 242, 255, 0.08); }
+    .op-dock-app:hover { transform: translate3d(0, -2px, 0); background: rgba(56, 242, 255, 0.08); }
+    .op-dock-app:active { transform: translate3d(0, 0, 0) scale(0.95); }
     .op-dock-app.is-open { background: rgba(56, 242, 255, 0.13); border-color: rgba(56, 242, 255, 0.4); }
     .op-dock-app.is-minimized { opacity: 0.72; }
     .op-dock-icon {
@@ -3762,8 +3769,9 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     .op-drawer-tab { padding: 6px 11px; border-radius: 999px; border: 1px solid rgba(125, 211, 252, 0.26); background: rgba(10, 16, 30, 0.55); color: #cfe6ff; font: inherit; font-size: 0.58rem; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
     .op-drawer-tab.is-active { color: #06111e; background: linear-gradient(135deg, #38f2ff, #c4b5fd); border-color: transparent; }
     .op-drawer-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; padding: 6px 2px 2px; }
-    .op-crystal-tile { width: 78px; height: 78px; margin: 12px auto; padding: 0; transform: rotate(45deg); border-radius: 20px; border: 1.5px solid rgba(125, 211, 252, 0.48); background: linear-gradient(145deg, rgba(56, 242, 255, 0.2), rgba(192, 132, 252, 0.18)); color: #eef8ff; cursor: pointer; font: inherit; box-shadow: 8px 8px 18px rgba(2, 6, 16, 0.46), -4px -4px 12px rgba(96, 130, 190, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.24); transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; }
-    .op-crystal-tile:hover { transform: rotate(45deg) scale(1.06); border-color: rgba(56, 242, 255, 0.95); box-shadow: 0 0 24px rgba(56, 242, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+    .op-crystal-tile { width: 78px; height: 78px; margin: 12px auto; padding: 0; transform: rotate(45deg); transform-origin: 50% 50%; border-radius: 20px; border: 1.5px solid rgba(125, 211, 252, 0.48); background: linear-gradient(145deg, rgba(56, 242, 255, 0.2), rgba(192, 132, 252, 0.18)); color: #eef8ff; cursor: pointer; font: inherit; box-shadow: 8px 8px 18px rgba(2, 6, 16, 0.46), -4px -4px 12px rgba(96, 130, 190, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.24); transition: transform 260ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out); }
+    .op-crystal-tile:hover { transform: rotate(45deg) translate3d(0, 0, 0) scale(1.06); border-color: rgba(56, 242, 255, 0.95); box-shadow: 0 0 24px rgba(56, 242, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+    .op-crystal-tile:active { transform: rotate(45deg) translate3d(0, 0, 0) scale(0.94); }
     .op-crystal-inner { width: 100%; height: 100%; transform: rotate(-45deg); display: grid; place-items: center; align-content: center; gap: 1px; padding: 6px; text-align: center; }
     .op-crystal-inner strong { font-size: 0.74rem; font-weight: 900; color: #7df6ff; }
     .op-crystal-inner span { font-size: 0.5rem; font-weight: 800; line-height: 1.1; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3814,7 +3822,40 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       .op-desktop-dock { left: 50%; }
       .op-tactical-sliders { padding: 8px 9px; }
     }
-  </style>
+    /* overpulse-spring-motion-v2.6 */
+    .is-springing { will-change: transform, opacity; }
+    .op-desktop-window, .op-desktop-app-drawer, .op-shell-surface {
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    }
+    /* The app drawer overlay fades with opacity only; no stacked animated blur. */
+    .op-desktop-app-drawer { background: rgba(4, 8, 18, 0.86); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .op-drawer-card { transform-origin: 50% 58%; }
+    .op-desktop-window { transform-origin: 50% 45%; }
+    .op-drawer-tab, .op-workspace-tab, .op-topbar-round, .op-topbar-ultron, .op-win-btn, .scene-chip {
+      transition: transform 240ms var(--op-spring-snappy), opacity 220ms var(--op-ease-out);
+    }
+    .op-drawer-tab:hover, .op-workspace-tab:hover, .op-topbar-round:hover, .op-topbar-ultron:hover, .op-win-btn:hover, .scene-chip:hover {
+      transform: translate3d(0, -1px, 0);
+    }
+    .op-drawer-tab:active, .op-workspace-tab:active, .op-topbar-round:active, .op-topbar-ultron:active, .op-win-btn:active, .scene-chip:active {
+      transform: translate3d(0, 0, 0) scale(0.96);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+      .is-springing { will-change: auto !important; }
+    }
+  
+/* overpulse-desktop-polish-v2 */
+body[data-ui-mode="phone-hud"] .op-desktop-shell{display:none !important;}
+body[data-ui-mode="desktop-hub"] .op-phone-hud{display:none !important;}
+@media (min-width:981px){body[data-ui-mode="desktop-hub"],body[data-mode="desktop"]{height:100dvh;overscroll-behavior:none;}}
+.op-notice-list,.op-desktop-rail,.op-schedule-list{overscroll-behavior:contain;}
+</style>
 </head>
 <body data-mode="auto" data-ui-mode="phone-hud">
   <div class="shell">
@@ -4109,7 +4150,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
           <button class="op-topbar-round" id="desktop-back" type="button" aria-label="Back" title="Back">←</button>
           <button class="op-topbar-round" id="desktop-home" type="button" aria-label="Home" title="Home">⌂</button>
         </div>
-        <div class="op-topbar-brand"><span class="op-topbar-mode" id="desktop-workspace-mode">OVERPULSE DESKTOP</span><small>GAMING OS 2.5</small></div>
+        <div class="op-topbar-brand"><span class="op-topbar-mode" id="desktop-workspace-mode">OVERPULSE DESKTOP</span><small>GAMING OS 2.6</small></div>
         <button class="op-topbar-media" id="desktop-media-ticker" type="button" title="Switch local media ticker"><span class="op-media-eq" aria-hidden="true">▮▮▮</span><span class="op-media-track" id="desktop-media-label">Synthwave Mix</span></button>
         <div class="op-topbar-status">
           <span class="op-topbar-chip op-topbar-power" id="desktop-power-chip"><span class="op-chip-dot" aria-hidden="true"></span><span id="desktop-power-label">98% AC</span></span>
@@ -4290,6 +4331,132 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
   </section>
 
   <script>
+    /* Physics spring engine. Animates transform and opacity only; starts are
+       snappy, settles are soft, and a new call interrupts from current values. */
+    const OverPulseMotion = (() => {
+      const reduceQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      const active = new WeakMap();
+      const DEFAULTS = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 };
+      function reduced() { return Boolean(reduceQuery && reduceQuery.matches); }
+      function write(el, values, keys) {
+        if (keys.indexOf("opacity") !== -1) el.style.opacity = String(Math.max(0, Math.min(1, values.opacity)));
+        if (keys.some((k) => k !== "opacity")) {
+          el.style.transform = `translate3d(${values.x.toFixed(2)}px, ${values.y.toFixed(2)}px, 0) scale(${values.scale.toFixed(4)}) rotate(${values.rotate.toFixed(2)}deg)`;
+        }
+      }
+      function clear(el, keys) {
+        el.classList.remove("is-springing", "is-launching");
+        el.style.willChange = "";
+        if (keys.indexOf("opacity") !== -1) el.style.opacity = "";
+        if (keys.some((k) => k !== "opacity")) el.style.transform = "";
+      }
+      function spring(el, from, to, options) {
+        if (!el || !to) return () => {};
+        const opts = options || {};
+        const keys = Object.keys(to);
+        const prev = active.get(el);
+        const current = {};
+        const velocities = {};
+        keys.forEach((k) => {
+          const fallback = typeof to[k] === "number" ? to[k] : (DEFAULTS[k] ?? 0);
+          let base = from && typeof from[k] === "number" ? from[k] : fallback;
+          if (prev && typeof prev.current[k] === "number" && from && typeof from[k] === "number") base = prev.current[k];
+          current[k] = base;
+          velocities[k] = prev && typeof prev.velocities[k] === "number" && from && typeof from[k] === "number" ? prev.velocities[k] : 0;
+        });
+        if (prev) prev.cancel(false);
+        if (opts.className) el.classList.add(opts.className);
+        el.classList.add("is-springing");
+        if (reduced()) {
+          keys.forEach((k) => { if (typeof to[k] === "number") current[k] = to[k]; });
+          write(el, current, keys);
+          clear(el, keys);
+          if (opts.onDone) opts.onDone();
+          return () => {};
+        }
+        const stiffness = Number(opts.stiffness) || 360;
+        const damping = Number(opts.damping) || 32;
+        const mass = Number(opts.mass) || 1;
+        const delay = Number(opts.delay) || 0;
+        const clearOnDone = opts.clear !== false;
+        const handle = { current, velocities, raf: 0, cancel: null };
+        active.set(el, handle);
+        write(el, current, keys);
+        let last = 0;
+        let elapsed = 0;
+        function stop() {
+          if (handle.raf) cancelAnimationFrame(handle.raf);
+          handle.raf = 0;
+          if (active.get(el) === handle) active.delete(el);
+        }
+        handle.cancel = (applyFinal) => {
+          stop();
+          el.classList.remove("is-springing", "is-launching");
+          if (applyFinal) {
+            keys.forEach((k) => { if (typeof to[k] === "number") current[k] = to[k]; });
+            write(el, current, keys);
+            if (clearOnDone) clear(el, keys);
+          }
+        };
+        function tick(now) {
+          if (active.get(el) !== handle) return;
+          if (!last) last = now;
+          let dt = Math.min(0.033, Math.max(0, (now - last) / 1000));
+          last = now;
+          if (delay > 0) {
+            elapsed += dt * 1000;
+            if (elapsed < delay) { handle.raf = requestAnimationFrame(tick); return; }
+            dt = 0;
+          }
+          let settled = true;
+          if (dt > 0) {
+            const sub = dt > 0.0167 ? 2 : 1;
+            const step = dt / sub;
+            for (let s = 0; s < sub; s += 1) {
+              keys.forEach((k) => {
+                if (typeof to[k] !== "number") return;
+                const accel = (-stiffness * (current[k] - to[k]) - damping * velocities[k]) / mass;
+                velocities[k] += accel * step;
+                current[k] += velocities[k] * step;
+              });
+            }
+          }
+          keys.forEach((k) => {
+            if (typeof to[k] !== "number") return;
+            const posTol = k === "scale" ? 0.0008 : (k === "opacity" ? 0.001 : 0.03);
+            const velTol = k === "scale" ? 0.004 : 0.03;
+            if (Math.abs(current[k] - to[k]) > posTol || Math.abs(velocities[k]) > velTol) settled = false;
+          });
+          if (now - (handle.startedAt || (handle.startedAt = now)) > 1300) settled = true;
+          if (settled) {
+            keys.forEach((k) => { if (typeof to[k] === "number") current[k] = to[k]; });
+            write(el, current, keys);
+            stop();
+            el.classList.remove("is-springing", "is-launching");
+            if (clearOnDone) clear(el, keys);
+            if (opts.onDone) opts.onDone();
+            return;
+          }
+          write(el, current, keys);
+          handle.raf = requestAnimationFrame(tick);
+        }
+        handle.raf = requestAnimationFrame(tick);
+        return () => handle.cancel(false);
+      }
+      function reset(el) {
+        if (!el) return;
+        const prev = active.get(el);
+        if (prev) prev.cancel(false);
+        el.classList.remove("is-springing", "is-launching");
+        el.style.willChange = "";
+        el.style.transform = "";
+        el.style.opacity = "";
+      }
+      return { spring, reset, reduced };
+    })();
+    let renderedUiMode = document.body.dataset.uiMode || "phone-hud";
+    let renderedMode = document.body.dataset.mode || "auto";
+
     const FALLBACK = {
       active_mode: "auto",
       auto_rules: {
@@ -4732,7 +4899,12 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     function renderDesktopDrawer() {
       const drawer = document.getElementById("desktop-app-drawer");
       if (!drawer) return;
-      drawer.classList.toggle("hidden", !desktopState.drawerOpen);
+      if (desktopState.drawerOpen) {
+        delete drawer.dataset.springClosing;
+        drawer.classList.remove("hidden");
+      } else if (!drawer.dataset.springClosing) {
+        drawer.classList.add("hidden");
+      }
       document.querySelectorAll("[data-desktop-drawer-open]").forEach((btn) => btn.setAttribute("aria-expanded", desktopState.drawerOpen ? "true" : "false"));
       if (!desktopState.drawerOpen) return;
       const query = String(desktopState.drawerQuery || "").trim().toLowerCase();
@@ -4772,18 +4944,55 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       if (empty) empty.classList.toggle("hidden", filtered.length > 0);
     }
 
+    function springDrawerOpen(drawer, card) {
+      if (!drawer) return;
+      OverPulseMotion.spring(drawer, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 0 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 430, damping: 38 });
+      if (card) {
+        OverPulseMotion.spring(card, { x: 0, y: 28, scale: 0.88, rotate: -7, opacity: 0 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 330, damping: 27 });
+      }
+      drawer.querySelectorAll(".op-crystal-tile").forEach((tile, index) => {
+        OverPulseMotion.spring(tile, { x: 0, y: 14, scale: 0.72, rotate: 30, opacity: 0 }, { x: 0, y: 0, scale: 1, rotate: 45, opacity: 1 }, { stiffness: 430, damping: 30, delay: 24 + index * 16 });
+      });
+    }
+
     function toggleDesktopDrawer(force) {
       const open = typeof force === "boolean" ? force : !desktopState.drawerOpen;
       desktopState.drawerOpen = open;
-      if (open) toggleDesktopUltron(false);
-      renderDesktopDrawer();
+      const drawer = document.getElementById("desktop-app-drawer");
+      if (open) {
+        toggleDesktopUltron(false);
+        if (drawer) {
+          delete drawer.dataset.springClosing;
+          drawer.classList.remove("hidden");
+        }
+        renderDesktopDrawer();
+        const card = drawer ? drawer.querySelector(".op-drawer-card") : null;
+        springDrawerOpen(drawer, card);
+      } else {
+        document.querySelectorAll("[data-desktop-drawer-open]").forEach((btn) => btn.setAttribute("aria-expanded", "false"));
+        if (drawer && !drawer.classList.contains("hidden")) {
+          const card = drawer.querySelector(".op-drawer-card");
+          drawer.dataset.springClosing = "1";
+          OverPulseMotion.spring(drawer, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 0 }, { stiffness: 430, damping: 40 });
+          OverPulseMotion.spring(card, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { x: 0, y: 18, scale: 0.92, rotate: 5, opacity: 0 }, { stiffness: 430, damping: 38, onDone: () => {
+            if (!desktopState.drawerOpen) {
+              drawer.classList.add("hidden");
+              delete drawer.dataset.springClosing;
+              OverPulseMotion.reset(drawer);
+              OverPulseMotion.reset(card);
+            }
+          } });
+        } else {
+          renderDesktopDrawer();
+        }
+      }
     }
 
     function openDesktopDrawerApp(id) {
       const app = DESKTOP_APP_DRAWER.find((item) => item.id === id);
       if (!app) return;
-      desktopState.drawerOpen = false;
-      renderDesktopDrawer();
+      if (desktopState.drawerOpen) toggleDesktopDrawer(false);
+      else renderDesktopDrawer();
       const cfg = desktopState.config;
       if (cfg && cfg.windows && cfg.windows[app.target]) openDesktopApp(app.target);
     }
@@ -4795,6 +5004,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       cfg.wallpaper = next;
       desktopState.drawerOpen = false;
       renderDesktop();
+      const workspace = document.getElementById("desktop-workspace");
+      if (workspace) {
+        OverPulseMotion.spring(workspace, { x: 0, y: 10, scale: 0.988, rotate: 0, opacity: 0.62 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 340, damping: 32 });
+      }
       await desktopSave({ wallpaper: next });
     }
 
@@ -4898,6 +5111,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       const ws = document.getElementById("desktop-workspace");
       clampDesktopGeometry(app, desktopWindowEl(app), geom);
       renderDesktop();
+      const launchEl = desktopWindowEl(app);
+      if (launchEl) {
+        OverPulseMotion.spring(launchEl, { x: 0, y: 22, scale: 0.92, rotate: 0, opacity: 0 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 350, damping: 29 });
+      }
       focusDesktopWindow(app);
       saveDesktopWindow(app);
     }
@@ -5669,6 +5886,10 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         tab.addEventListener("click", () => {
           desktopState.drawerCategory = tab.dataset.desktopCategory || "all";
           renderDesktopDrawer();
+          const grid = document.getElementById("desktop-drawer-grid");
+          if (grid) {
+            OverPulseMotion.spring(grid, { x: 0, y: 10, scale: 0.985, rotate: 0, opacity: 0.35 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 380, damping: 32 });
+          }
         });
       });
       const drawer = document.getElementById("desktop-app-drawer");
@@ -5871,7 +6092,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
           return `
           <div class="bar-row">
             <div class="bar-head"><span>${esc(label)}</span><span>${esc(Math.round(safeVal))}%</span></div>
-            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(8, Math.min(100, safeVal))}%"></div></div>
+            <div class="bar-track"><div class="bar-fill" style="--bar-scale:${Math.max(0.08, Math.min(1, safeVal / 100)).toFixed(3)}"></div></div>
           </div>
         `;
         }).join("");
@@ -5934,10 +6155,45 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       if (ce) ce.textContent = s.llama_endpoint_ok || s.llama_running ? "127.0.0.1:8081 online" : "127.0.0.1:8081 offline";
     }
 
+    function animateSurfaceSwap(previousUiMode, nextUiMode) {
+      requestAnimationFrame(() => {
+        const enteringDesktop = nextUiMode === "desktop-hub";
+        const surface = enteringDesktop ? document.getElementById("desktop-shell") : document.querySelector("body > .shell");
+        if (!surface) return;
+        const dir = enteringDesktop ? 1 : -1;
+        OverPulseMotion.spring(surface, { x: 0, y: dir * 18, scale: 0.988, rotate: 0, opacity: 0 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 300, damping: 30 });
+      });
+    }
+
+    function animateModeContent(uiMode) {
+      requestAnimationFrame(() => {
+        const surface = uiMode === "desktop-hub" ? document.querySelector(".op-desktop-main") : document.querySelector("body > .shell");
+        if (!surface) return;
+        OverPulseMotion.spring(surface, { x: 0, y: 10, scale: 0.992, rotate: 0, opacity: 0.6 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 320, damping: 32 });
+      });
+    }
+
+    function setPhoneView(view) {
+      const next = view === "big" ? "big" : "home";
+      if (state.view === next) return;
+      state.view = next;
+      render();
+      requestAnimationFrame(() => {
+        const surface = document.querySelector("body > .shell");
+        if (!surface) return;
+        OverPulseMotion.spring(surface, { x: next === "big" ? 16 : -16, y: 0, scale: 0.992, rotate: 0, opacity: 0.68 }, { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1 }, { stiffness: 340, damping: 31 });
+      });
+    }
+
     function render() {
       const active = state.config.active_mode || "auto";
+      const nextUiMode = active === "desktop" ? "desktop-hub" : "phone-hud";
+      const previousUiMode = renderedUiMode;
+      const previousMode = renderedMode;
+      renderedUiMode = nextUiMode;
+      renderedMode = active;
       document.body.dataset.mode = active;
-      document.body.dataset.uiMode = active === "desktop" ? "desktop-hub" : "phone-hud";
+      document.body.dataset.uiMode = nextUiMode;
       const modeObj = (state.config.modes || {})[active] || {};
       document.getElementById("mode-subtitle").textContent = "• " + (modeObj.label || active);
       const surfaceNames = { relax: "Relax Deck", gaming: "Gaming HUD", entertainment: "Cinema Surface", "device-care": "Device Care", benchmark: "Benchmark HUD", desktop: "Desktop Mode" };
@@ -6033,6 +6289,8 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
       renderSchedule(active);
       renderModeApps(active);
       if (active === "desktop") renderDesktop();
+      if (previousUiMode !== nextUiMode) animateSurfaceSwap(previousUiMode, nextUiMode);
+      else if (previousMode !== active) animateModeContent(nextUiMode);
     }
 
     function renderModeApps(active) {
@@ -6642,8 +6900,8 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
     document.querySelectorAll("[data-mode-quick]").forEach((btn) => {
       btn.addEventListener("click", () => setMode(btn.dataset.modeQuick));
     });
-    document.getElementById("tab-home").onclick = () => { state.view = "home"; render(); };
-    document.getElementById("tab-big").onclick = () => { state.view = "big"; render(); };
+    document.getElementById("tab-home").onclick = () => setPhoneView("home");
+    document.getElementById("tab-big").onclick = () => setPhoneView("big");
     const tabDesktopBtn = document.getElementById("tab-desktop");
     if (tabDesktopBtn) tabDesktopBtn.onclick = () => setMode("desktop");
     document.getElementById("toggle-blur").onclick = toggleBlur;
@@ -6653,8 +6911,7 @@ cat <<'HTMLEOF' > "$HUB_DIR/index.html"
         if (q === "blur") {
           toggleBlur();
         } else if (q === "home" || q === "big") {
-          state.view = q;
-          render();
+          setPhoneView(q);
         } else if (q === "auto" || q === "relax" || q === "gaming") {
           setMode(q);
         }

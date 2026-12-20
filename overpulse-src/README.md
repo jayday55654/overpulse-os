@@ -514,11 +514,14 @@ This mode does not change the Android system partition. To stop it, follow
 **AndVM** ([andvm.cn/en](https://andvm.cn/en)) runs supported ARM64 Android
 10–17 GSI images as a virtual machine on a phone. Overpulse OS keeps standard
 Android system-image structure and is built for AndVM compatibility. Import
-`overpulse-os-2.5-arm64-system.img` (or extract `system.img` from the fastboot
-bundle; decompress `.img.xz` first). AndVM does not need `vbmeta.img`, does
-not unlock the bootloader, and does not change your main Android system. See
-[docs/ANDVM.md](docs/ANDVM.md). AndVM needs an ARM64 phone with Android 11 or
-newer for the host app, plus a lot of RAM and free storage.
+`overpulse-os-2.6-a18-arm64-system.img.xz` directly on the AndVM Select File
+screen (it accepts IMG.XZ; do not unzip it for AndVM), or extract `system.img`
+from a fastboot bundle for fastboot flashing. AndVM does not need `vbmeta.img`,
+does not unlock the bootloader, and does not change your main Android system.
+See [docs/ANDVM.md](docs/ANDVM.md) and
+[docs/FIRST-BOOT-MODELS.md](docs/FIRST-BOOT-MODELS.md). The v2.6 image is built
+on the official Android 18 Beta ARM64 GMS GSI. AndVM needs an ARM64 phone with
+Android 11 or newer for the host app, plus a lot of RAM and free storage.
 
 **DroidDeck** ([droid-deck.dev](https://droid-deck.dev/)) is **not** an
 Android virtual machine and cannot boot Android system images. It runs a Linux
@@ -579,14 +582,21 @@ reboot after install, and uninstall with restore. Record `PASS`, `WARN` or
   `.github/workflows/build-img-xz.yml` build the user-space `.tar.gz` and, when
   a GSI/system image URL is given, the Android image set with
   `tools/make-android-image.sh`:
-  `overpulse-os-2.5-arm64-system.img`, `.img.xz`, `-vbmeta.img`,
-  `-fastboot-bundle.zip` and `-SHA256SUMS`.
+  `overpulse-os-2.6-a18-arm64-system.img.xz` (and `.img` when unpacked),
+  optional `-vbmeta.img`, `-fastboot-bundle.zip`, and `-SHA256SUMS`. The v2.6
+  GSI image uses `tools/patch-a18-gsi.sh` on the Android 18 Beta GSI and packs
+  directly to sparse `.img.xz` with `tools/make-android-image.sh --no-inject
+  --no-vbmeta --xz --xz-only`; the bundled `tools/img2simg.py` writes Android
+  sparse output when `img2simg` is not installed.
 - `tools/make-android-image.sh` checks that the base image is an ext4 Android
   system image, injects Overpulse OS and its init service, checks AndVM
   compatibility (`tools/check-andvm-image.sh`), checks the filesystem with
   `e2fsck`, writes Android sparse `system.img`, writes `vbmeta.img` with AVB
   verity and verification disabled, and verifies all checksums. The `--zip`
-  bundle includes `system.img`, `ANDVM.md`, and the AndVM checker.
+  bundle includes `system.img`, `ANDVM.md`, and the AndVM checker. The
+  first-boot local model downloader is `bin/overpulse-fetch-models.sh` with a
+  non-secret `config/overpulse/models-manifest.json`; see
+  [docs/FIRST-BOOT-MODELS.md](docs/FIRST-BOOT-MODELS.md).
 - `.github/workflows/build-aosp.yml` is a manual workflow for a self-hosted
   runner with enough disk for AOSP. Locally, use `bash tools/build-aosp.sh`
   (Android 14 default, about 250 GB free disk, JDK 17).

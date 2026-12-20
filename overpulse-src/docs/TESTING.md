@@ -318,7 +318,7 @@ Copy this table into an issue or a file under `reports/` for each phone:
 
 - Model / codename:
 - Stock build ID and Android version (before flash):
-- Image tested: (GSI `overpulse-os-2.5-arm64-system.img` or AOSP `overpulse-os-2.5-aosp-arm64-system.img`, commit/tag):
+- Image tested: (GSI `overpulse-os-2.6-a18-arm64-system.img.xz` or AOSP `overpulse-os-2.5-aosp-arm64-system.img`, commit/tag):
 - Partition layout: A-only / A/B, dynamic: yes/no, slot used:
 - Bootloader unlock method:
 - Flash method: bootloader / fastbootd / Termux only
@@ -338,6 +338,11 @@ Copy this table into an issue or a file under `reports/` for each phone:
 | Hub UI offline styling / display modes | PASS / WARN / FAIL | |
 | Low-power scaling Auto/Eco/Balanced/Turbo | PASS / WARN / FAIL | |
 | Decoder capability + safe probe | PASS / WARN / FAIL | |
+| Launcher on Android 18 / AndVM (visible HOME, no black screen) | PASS / FAIL | |
+| Spring animations, reduced motion, 60/120 Hz smoothness | PASS / WARN / FAIL |
+| `overpulse-fetch-models.sh --check` / `--dry-run` | PASS / FAIL | |
+| Local GGUF model download, resume, and SHA-256 | PASS / WARN / FAIL | |
+| `overpulse-agent-save-key --stdin` + status | PASS / WARN / FAIL | |
 
 Notes, SELinux denials (`dmesg | grep avc`), boot time:
 ```

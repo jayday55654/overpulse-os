@@ -7,6 +7,17 @@ a system image, and packs it with `tools/make-android-image.sh`.
 It replaces staging files and copying them into a prebuilt image. You get a
 system image compiled by the Android build system.
 
+> **v2.6 fast GSI image:** the released v2.6 testing image is
+> `overpulse-os-2.6-a18-arm64-system.img.xz`. It is patched onto the official
+> Android 18 Beta ARM64 GMS GSI with `tools/patch-a18-gsi.sh` and packed with
+> `tools/make-android-image.sh --no-inject --no-vbmeta --xz --xz-only`; no
+> full AOSP sync is needed for that image. The protected AOSP files (product
+> makefiles, `Android.bp`, manifests, `tools/build-aosp.sh`,
+> `tools/device-check.sh`, and `docs/PHONE-ONLY.md`) stay intact for this
+> native build path. Future native builds still merge the latest agent master,
+> theme/schema fixer, and model downloader into the AOSP staging flow without
+> overwriting `overpulse_unified.mk`.
+
 > **What this build is and is not.** The `overpulse_arm64` product is a
 > GSI-style, system-as-root ARM64 image: it contains Android plus Overpulse
 > OS, but no kernel, boot image or vendor files. On a Project Treble phone the
@@ -130,7 +141,7 @@ handle conflicts without losing local edits.
 | `AOSP_VARIANT` | `userdebug` | Build variant (`userdebug` or `user`) |
 | `JOBS` | `nproc` | Parallel build jobs |
 | `OUT_DIR` | `dist/aosp` | Final output folder |
-| `IMAGE_NAME` | `overpulse-os-2.5-aosp-arm64` | Output file prefix |
+| `IMAGE_NAME` | `overpulse-os-2.5-aosp-arm64` (protected build script default; override as needed) | Output file prefix |
 | `OVERPULSE_MIN_DISK_GB` | `250` | Disk check threshold |
 | `OVERPULSE_SKIP_DISK_CHECK` | `0` | Set `1` to skip the disk check |
 | `OVERPULSE_SKIP_JAVA_CHECK` | `0` | Set `1` to skip the JDK 17 check |

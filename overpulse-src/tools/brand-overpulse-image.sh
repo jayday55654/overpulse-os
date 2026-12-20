@@ -47,15 +47,16 @@ src, dst = sys.argv[1], sys.argv[2]
 updates = {
     "ro.product.brand": "OVERPULSE",
     "ro.product.manufacturer": "OVERPULSE",
-    "ro.product.model": "OVERPULSE Gaming OS v2.5",
+    "ro.product.model": "OVERPULSE Gaming OS v2.6",
     "ro.product.name": "overpulse_arm64",
     "ro.product.system.brand": "OVERPULSE",
     "ro.product.system.manufacturer": "OVERPULSE",
-    "ro.product.system.model": "OVERPULSE Gaming OS v2.5",
+    "ro.product.system.model": "OVERPULSE Gaming OS v2.6",
     "ro.product.system.name": "overpulse_arm64",
-    "ro.build.display.id": "OVERPULSE_OS_2.5_ARM64",
-    "ro.build.description": "OVERPULSE Gaming OS v2.5 ARM64",
-    "ro.overpulse.version": "2.5",
+    "ro.build.display.id": "OVERPULSE_OS_2.6_A18_ARM64",
+    "ro.build.description": "OVERPULSE Gaming OS v2.6 Android 18 Beta ARM64",
+    "ro.overpulse.version": "2.6",
+    "ro.overpulse.base": "Android 18 Beta ARM64 GSI",
     "ro.overpulse.edition": "GAMING OS",
     "ro.overpulse.arch": "ARM64",
     "ro.overpulse.brand": "OVERPULSE",
@@ -108,9 +109,10 @@ fi
 for want in \
   "ro.product.brand=OVERPULSE" \
   "ro.product.system.brand=OVERPULSE" \
-  "ro.product.model=OVERPULSE Gaming OS v2.5" \
-  "ro.build.display.id=OVERPULSE_OS_2.5_ARM64" \
-  "ro.overpulse.version=2.5" \
+  "ro.product.model=OVERPULSE Gaming OS v2.6" \
+  "ro.build.display.id=OVERPULSE_OS_2.6_A18_ARM64" \
+  "ro.overpulse.version=2.6" \
+  "ro.overpulse.base=Android 18 Beta ARM64 GSI" \
   "ro.overpulse.edition=GAMING OS"; do
   grep -qxF "$want" "$WORK/build.prop.new" || die "missing property: $want"
 done
@@ -118,4 +120,4 @@ done
 e2fsck -fn "$IMG" >/dev/null 2>&1 || die "e2fsck check failed after branding"
 
 echo "brand-overpulse-image: updated $PROP_PATH"
-echo "brand-overpulse-image: brand=OVERPULSE edition=GAMING OS version=2.5"
+echo "brand-overpulse-image: brand=OVERPULSE edition=GAMING OS version=2.6 base=Android 18 Beta GSI"

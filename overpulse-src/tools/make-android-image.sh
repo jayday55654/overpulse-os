@@ -10,9 +10,10 @@
 #   3. Inject Overpulse OS files and init services (unless --no-inject).
 #   4. Check AndVM app compatibility (ARM64 Android 10-17 GSI system image).
 #   5. Check the ext4 filesystem with e2fsck.
-#   6. Write <name>-system.img (Android sparse when img2simg is available),
-#      <name>-vbmeta.img (AVB verity and verification disabled) and optionally
-#      <name>-system.img.xz and <name>-fastboot-bundle.zip.
+#   6. Write <name>-system.img as Android sparse ext4 (img2simg when found,
+#      otherwise the bundled pure-Python tools/img2simg.py), optional
+#      <name>-system.img.xz and <name>-fastboot-bundle.zip, and optionally
+#      <name>-vbmeta.img (AVB verity and verification disabled).
 #   7. Write <name>-SHA256SUMS and check it.
 #
 # Tools needed: debugfs, e2fsck, blkid, od, xz, sha256sum, python3.
@@ -23,7 +24,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 
-NAME="overpulse-os-2.5-arm64"
+NAME="overpulse-os-2.6-a18-arm64"
 OUT_DIR="$REPO/dist/android"
 INJECT=1
 MAKE_VBMETA=1
@@ -33,6 +34,8 @@ SKIP_ANDVM_CHECK=0
 VBMETA_FLAGS=3
 AVBTOOL="${AVBTOOL:-}"
 BASE=""
+IN_PLACE=0
+XZ_ONLY=0
 
 die() { printf 'make-android-image: %s\n' "$*" >&2; exit 1; }
 note() { printf 'make-android-image: %s\n' "$*"; }
@@ -45,13 +48,17 @@ Build a flashable Android image set from an ARM64 GSI or AOSP system image.
 
 Options:
   -o, --out-dir DIR     Output folder (default: dist/android under the repo)
-  -n, --name NAME       File name prefix (default: overpulse-os-2.5-arm64)
+  -n, --name NAME       File name prefix (default: overpulse-os-2.6-a18-arm64)
       --no-inject       Do not inject files; the image already contains Overpulse
       --no-vbmeta       Do not create vbmeta.img
       --vbmeta-flags N  AVB flags for vbmeta.img (default: 3, disables verity
                         and verification; same as fastboot --disable-verity
                         --disable-verification for a stock vbmeta)
       --xz              Also write <name>-system.img.xz
+      --xz-only         Write only the sparse .img.xz (stream sparse data to xz;
+                        requires --xz; keeps no uncompressed system.img)
+      --in-place        Use a raw ext4 input directly without copying it to a
+                        temp work dir (requires --no-inject; the input is not modified)
       --zip             Also write <name>-fastboot-bundle.zip (flash or AndVM import)
       --skip-andvm-check  Skip the AndVM compatibility check (non-AndVM test images only)
       --avbtool PATH    Path to avbtool or avbtool.py (or set AVBTOOL)
@@ -74,6 +81,8 @@ while [ "$#" -gt 0 ]; do
     --no-vbmeta) MAKE_VBMETA=0; shift ;;
     --vbmeta-flags) [ "$#" -ge 2 ] || die "--vbmeta-flags needs a value"; VBMETA_FLAGS="$2"; shift 2 ;;
     --xz) MAKE_XZ=1; shift ;;
+    --xz-only) XZ_ONLY=1; MAKE_XZ=1; shift ;;
+    --in-place) IN_PLACE=1; shift ;;
     --zip) MAKE_BUNDLE=1; shift ;;
     --skip-andvm-check) SKIP_ANDVM_CHECK=1; shift ;;
     --avbtool) [ "$#" -ge 2 ] || die "--avbtool needs a value"; AVBTOOL="$2"; shift 2 ;;
@@ -88,6 +97,12 @@ done
 [ -f "$BASE" ] || die "base image not found: $BASE"
 case "$NAME" in ''|.|..|*/*) die "invalid --name: '$NAME'" ;; esac
 case "$VBMETA_FLAGS" in ''|*[!0-9]*) die "--vbmeta-flags must be a number" ;; esac
+if [ "$IN_PLACE" = 1 ] && [ "$INJECT" = 1 ]; then
+  die "--in-place requires --no-inject"
+fi
+if [ "$XZ_ONLY" = 1 ] && [ "$MAKE_XZ" != 1 ]; then
+  die "--xz-only requires --xz"
+fi
 
 for t in debugfs e2fsck blkid od xz sha256sum python3; do
   command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"
@@ -95,6 +110,7 @@ done
 if [ "$INJECT" = 1 ]; then
   [ -f "$HERE/inject-image.sh" ] || die "missing $HERE/inject-image.sh"
 fi
+[ -f "$HERE/img2simg.py" ] || die "missing $HERE/img2simg.py"
 if [ "$MAKE_VBMETA" = 1 ]; then
   if [ -z "$AVBTOOL" ]; then
     AVBTOOL="$(command -v avbtool 2>/dev/null || true)"
@@ -111,26 +127,34 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 # 1. Unpack xz input (by magic bytes, not by file name).
-MAGIC="$(od -An -tx1 -N6 "$BASE" | tr -d ' \n')"
-case "$MAGIC" in
-  fd377a585a00*)
-    note "unpacking xz image"
-    xz -dc "$BASE" > "$WORK/base.img" || die "xz could not unpack $BASE"
-    ;;
-  *)
-    cp "$BASE" "$WORK/base.img"
-    ;;
-esac
-
-# Convert an Android sparse ext4 image to raw ext4.
-SMAGIC="$(od -An -tx1 -N4 "$WORK/base.img" | tr -d ' \n')"
-if [ "$SMAGIC" = "3aff26ed" ]; then
-  command -v simg2img >/dev/null 2>&1 || die "base image is Android sparse; install simg2img (package android-sdk-libsparse-utils or android-platform-tools)"
-  note "converting Android sparse image to raw"
-  simg2img "$WORK/base.img" "$WORK/base.raw" || die "simg2img failed"
-  rm -f "$WORK/base.img"
+if [ "$IN_PLACE" = 1 ]; then
+  MAGIC="$(od -An -tx1 -N6 "$BASE" | tr -d ' \n')"
+  SMAGIC="$(od -An -tx1 -N4 "$BASE" | tr -d ' \n')"
+  case "$MAGIC" in fd377a585a00*) die "--in-place needs a raw ext4 image, not xz" ;; esac
+  case "$SMAGIC" in 3aff26ed) die "--in-place needs a raw ext4 image, not sparse" ;; esac
+  ln -s "$(cd "$(dirname "$BASE")" && pwd)/$(basename "$BASE")" "$WORK/base.raw"
 else
-  mv "$WORK/base.img" "$WORK/base.raw"
+  MAGIC="$(od -An -tx1 -N6 "$BASE" | tr -d ' \n')"
+  case "$MAGIC" in
+    fd377a585a00*)
+      note "unpacking xz image"
+      xz -dc "$BASE" > "$WORK/base.img" || die "xz could not unpack $BASE"
+      ;;
+    *)
+      cp "$BASE" "$WORK/base.img"
+      ;;
+  esac
+
+  # Convert an Android sparse ext4 image to raw ext4.
+  SMAGIC="$(od -An -tx1 -N4 "$WORK/base.img" | tr -d ' \n')"
+  if [ "$SMAGIC" = "3aff26ed" ]; then
+    command -v simg2img >/dev/null 2>&1 || die "base image is Android sparse; install simg2img (package android-sdk-libsparse-utils or android-platform-tools)"
+    note "converting Android sparse image to raw"
+    simg2img "$WORK/base.img" "$WORK/base.raw" || die "simg2img failed"
+    rm -f "$WORK/base.img"
+  else
+    mv "$WORK/base.img" "$WORK/base.raw"
+  fi
 fi
 
 # 2. The base must be an ext4 Android system image.
@@ -166,6 +190,8 @@ fi
 if [ "$SKIP_ANDVM_CHECK" = 0 ]; then
   [ -f "$HERE/check-andvm-image.sh" ] || die "missing $HERE/check-andvm-image.sh"
   if ! bash "$HERE/check-andvm-image.sh" "$WORK/base.raw" > "$WORK/andvm.log" 2>&1; then
+    # Android 18 Beta GSIs report SDK 37 (Android 17) in build.prop; that is
+    # accepted by check-andvm-image.sh. Only skip for non-Android test images.
     cat "$WORK/andvm.log" >&2
     die "AndVM compatibility check failed (use --skip-andvm-check only for non-Android 10-17 test images)"
   fi
@@ -178,30 +204,42 @@ if ! e2fsck -fn "$WORK/base.raw" > "$WORK/e2fsck.log" 2>&1; then
   die "e2fsck found errors in the modified image"
 fi
 
-# 6. Write the system image.
+# 6. Write the system image as Android sparse ext4.
 mkdir -p "$OUT_DIR"
 SYS_OUT="$OUT_DIR/$NAME-system.img"
+SYS_XZ="$SYS_OUT.xz"
+RAW_BYTES="$(stat -c %s "$WORK/base.raw")"
 OUTPUTS=()
-if command -v img2simg >/dev/null 2>&1; then
-  note "writing Android sparse image: $SYS_OUT"
-  img2simg "$WORK/base.raw" "$SYS_OUT" || die "img2simg failed"
+if [ "$XZ_ONLY" = 1 ]; then
+  note "streaming Android sparse image to xz: $SYS_XZ"
+  ( set -o pipefail; python3 "$HERE/img2simg.py" "$WORK/base.raw" - | xz -T0 -6 -c > "$SYS_XZ" ) \
+    || die "sparse xz encoding failed"
+  xz -t "$SYS_XZ" || die "xz check failed"
+  python3 "$HERE/img2simg.py" --check-xz "$SYS_XZ" "$WORK/base.raw" || die "sparse xz check failed"
+  SYS_FORMAT="Android sparse ext4 (xz-only stream)"
+  OUTPUTS+=("$NAME-system.img.xz")
+else
+  if command -v img2simg >/dev/null 2>&1; then
+    note "writing Android sparse image: $SYS_OUT"
+    img2simg "$WORK/base.raw" "$SYS_OUT" || die "img2simg failed"
+  else
+    note "img2simg not found; writing Android sparse image with tools/img2simg.py"
+    python3 "$HERE/img2simg.py" "$WORK/base.raw" "$SYS_OUT" || die "img2simg.py failed"
+  fi
   if command -v simg2img >/dev/null 2>&1; then
     simg2img "$SYS_OUT" /dev/null || die "sparse image check failed"
   fi
+  python3 "$HERE/img2simg.py" --check "$SYS_OUT" "$WORK/base.raw" || die "sparse image check failed"
   SYS_FORMAT="Android sparse ext4"
-else
-  note "img2simg not found; writing raw ext4 system image (fastboot accepts raw images)"
-  cp "$WORK/base.raw" "$SYS_OUT"
-  SYS_FORMAT="raw ext4"
-fi
-OUTPUTS+=("$NAME-system.img")
+  OUTPUTS+=("$NAME-system.img")
 
-if [ "$MAKE_XZ" = 1 ]; then
-  SYS_XZ="$SYS_OUT.xz"
-  note "compressing system image: $SYS_XZ"
-  xz -T0 -6 -c "$SYS_OUT" > "$SYS_XZ" || die "xz failed"
-  xz -t "$SYS_XZ" || die "xz check failed"
-  OUTPUTS+=("$NAME-system.img.xz")
+  if [ "$MAKE_XZ" = 1 ]; then
+    note "compressing system image: $SYS_XZ"
+    xz -T0 -6 -c "$SYS_OUT" > "$SYS_XZ" || die "xz failed"
+    xz -t "$SYS_XZ" || die "xz check failed"
+    python3 "$HERE/img2simg.py" --check-xz "$SYS_XZ" "$WORK/base.raw" || die "sparse xz check failed"
+    OUTPUTS+=("$NAME-system.img.xz")
+  fi
 fi
 
 # 7. Write vbmeta with verity and verification disabled.

@@ -26,20 +26,22 @@ image:
 
 | File | What it is |
 | --- | --- |
-| `overpulse-os-2.5-arm64-system.img` | Android `system` partition image (sparse ext4, or raw ext4 when `img2simg` is missing) |
-| `overpulse-os-2.5-arm64-system.img.xz` | The same image compressed with xz. Unpack it before flashing: `xz -d file.img.xz` |
-| `overpulse-os-2.5-arm64-vbmeta.img` | Empty AVB metadata with verity and verification disabled (flags 3) |
-| `overpulse-os-2.5-arm64-fastboot-bundle.zip` | The images, `SHA256SUMS`, this guide, `TESTING.md` and the device scripts |
-| `overpulse-os-2.5-arm64-SHA256SUMS` | Checksums for the files above |
+| `overpulse-os-2.6-a18-arm64-system.img.xz` | v2.6 Android 18 Beta ARM64 GSI system image (Android sparse ext4, xz-compressed). Unpack it before flashing: `xz -d file.img.xz` |
+| `overpulse-os-2.6-a18-arm64-system.img` | The unpacked Android `system` partition image (Android sparse ext4) |
+| `overpulse-os-2.6-a18-arm64-SHA256SUMS` | Checksum manifest for generated image files |
 
-Check the checksums before you flash:
+Check the checksum before you flash:
 
 ```bash
-sha256sum -c overpulse-os-2.5-arm64-SHA256SUMS
+sha256sum -c overpulse-os-2.6-a18-arm64-system.img.xz.sha256
 ```
 
-AOSP-built images have the name `overpulse-os-2.5-aosp-arm64-*` and use the
-same flashing steps.
+For AndVM, import `overpulse-os-2.6-a18-arm64-system.img.xz` directly with the
+`system` partition only and no `vbmeta` (see [ANDVM.md](ANDVM.md)). The v2.6
+fast GSI route does not create `vbmeta.img`. The protected full AOSP build path
+in `tools/build-aosp.sh` keeps its existing default output prefix
+`overpulse-os-2.5-aosp-arm64-*` until the pending native AOSP merge; its
+outputs use the same fastboot steps.
 
 ## Flash requirements
 
@@ -133,7 +135,7 @@ fastboot). The normal bootloader cannot write it.
 Unzip the fastboot bundle first:
 
 ```bash
-unzip overpulse-os-2.5-arm64-fastboot-bundle.zip -d overpulse-flash
+unzip overpulse-os-2.6-a18-arm64-fastboot-bundle.zip -d overpulse-flash
 cd overpulse-flash
 sha256sum -c SHA256SUMS
 ```

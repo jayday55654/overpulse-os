@@ -1,4 +1,4 @@
-name: Build Overpulse OS from AOSP source
+name: Build Overpulse OS v2.6 from AOSP source (protected native path)
 
 on:
   workflow_dispatch:
@@ -42,6 +42,6 @@ jobs:
       - name: Upload AOSP image set
         uses: actions/upload-artifact@v4
         with:
-          name: overpulse-os-2.5-aosp-arm64
+          name: overpulse-os-v2.6-aosp-artifacts
           path: dist/aosp/*
           if-no-files-found: error

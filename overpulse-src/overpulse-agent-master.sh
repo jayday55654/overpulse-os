@@ -1059,15 +1059,18 @@ on post-fs-data
     mkdir /data/local/overpulse 0771 system system
     mkdir /data/local/overpulse/config 0771 system system
     mkdir /data/local/overpulse/state 0771 system system
+    mkdir /data/local/overpulse/tmp 0771 system system
 
 on boot
     setenv HOME /data/local/overpulse
+    setenv TMPDIR /data/local/overpulse/tmp
     setenv OVERPULSE_CFG_DIR /data/local/overpulse/config
     setenv OVERPULSE_STATE_DIR /data/local/overpulse/state
     setenv OVERPULSE_WORKLOAD_LOCK /data/local/overpulse/state/active_workload
     exec - system system -- /system_ext/bin/overpulse-first-boot
 
 on property:sys.boot_completed=1
+    exec_background - system system -- /system/bin/sh /system_ext/bin/overpulse-set-home
     exec_background - system system -- /system_ext/bin/overpulse-optimize
 
 on property:persist.sys.overpulse.gaming=1
@@ -1583,12 +1586,20 @@ for f in dex-parity.json desktop-theme.json zorin-layout.json hub-manifest.json 
   fi
 done
 
-for b in overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release; do
+for b in overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release overpulse-fetch-models overpulse-set-home; do
   if [ -f "$BIN_SRC/$b" ] && [ ! -f "$BIN_DIR/$b" ]; then
     cp -f "$BIN_SRC/$b" "$BIN_DIR/$b"
     chmod 0755 "$BIN_DIR/$b"
   fi
 done
+
+# First-boot local AI model directory (user data only, no baked model weights).
+MODEL_DIR="${OVERPULSE_MODEL_DIR:-$HOME_DIR/.local/share/aicore/models}"
+mkdir -p "$MODEL_DIR"
+printf 'model_dir=%s\n' "$MODEL_DIR" > "$STATE_DIR/models-setup.state" 2>/dev/null || true
+if [ -f "$ETC/models-manifest.json" ] && [ ! -f "$CFG_DIR/models-manifest.json" ]; then
+  cp -f "$ETC/models-manifest.json" "$CFG_DIR/models-manifest.json"
+fi
 EOF
 
 atomic_write "$STAGE_BIN/overpulse-pack-release" 0755 <<'EOF'
@@ -1660,6 +1671,29 @@ for tool in overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpuls
   cp -f "$STAGE_BIN/$tool" "$BIN_DIR/$tool"
   chmod 0755 "$BIN_DIR/$tool"
 done
+# First-boot model downloader, manifest, and default-HOME selector.
+if [ -f "$SCRIPT_DIR/bin/overpulse-fetch-models.sh" ]; then
+  backup_if_exists "$STAGE_BIN/overpulse-fetch-models"
+  cp -f "$SCRIPT_DIR/bin/overpulse-fetch-models.sh" "$STAGE_BIN/overpulse-fetch-models"
+  chmod 0755 "$STAGE_BIN/overpulse-fetch-models"
+  check_bash_syntax "$STAGE_BIN/overpulse-fetch-models"
+  backup_if_exists "$BIN_DIR/overpulse-fetch-models"
+  cp -f "$STAGE_BIN/overpulse-fetch-models" "$BIN_DIR/overpulse-fetch-models"
+  chmod 0755 "$BIN_DIR/overpulse-fetch-models"
+fi
+if [ -f "$SCRIPT_DIR/config/overpulse/models-manifest.json" ]; then
+  backup_if_exists "$STAGE_ETC/models-manifest.json"
+  cp -f "$SCRIPT_DIR/config/overpulse/models-manifest.json" "$STAGE_ETC/models-manifest.json"
+  chmod 0644 "$STAGE_ETC/models-manifest.json"
+fi
+if [ -f "$SCRIPT_DIR/bin/overpulse-set-home" ]; then
+  backup_if_exists "$STAGE_BIN/overpulse-set-home"
+  cp -f "$SCRIPT_DIR/bin/overpulse-set-home" "$STAGE_BIN/overpulse-set-home"
+  chmod 0755 "$STAGE_BIN/overpulse-set-home"
+  backup_if_exists "$BIN_DIR/overpulse-set-home"
+  cp -f "$STAGE_BIN/overpulse-set-home" "$BIN_DIR/overpulse-set-home"
+  chmod 0755 "$BIN_DIR/overpulse-set-home"
+fi
 
 # 8. Stage OverPulse PlayHub built-in web bundle (resolved before writes)
 if [ -n "$PLAYHUB_DIST" ]; then
@@ -1713,7 +1747,7 @@ if [ -n "${AOSP_ROOT:-}" ] && [ -d "$AOSP_ROOT/packages/apps" ]; then
   DEVICE_INIT="$DEVICE_COMMON/init"
   mkdir -p "$DEVICE_BIN" "$DEVICE_CFG/aicore" "$DEVICE_CFG/desktop" "$DEVICE_CFG/linux/addons/filee" "$DEVICE_PERMS" "$DEVICE_INIT"
 
-  AOSP_TOOLS="overpulse-ai-route overpulse-ai-slot overpulse-desktop-mode overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release overpulse-first-boot"
+  AOSP_TOOLS="overpulse-ai-route overpulse-ai-slot overpulse-desktop-mode overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release overpulse-first-boot overpulse-fetch-models overpulse-set-home"
   SYS_EXT_BIN="$STAGE_ROOT/system_ext/bin"
   mkdir -p "$SYS_EXT_BIN"
   for tool in $AOSP_TOOLS; do
@@ -1735,7 +1769,7 @@ if [ -n "${AOSP_ROOT:-}" ] && [ -d "$AOSP_ROOT/packages/apps" ]; then
 
   copy_dev_config "$STAGE_AICORE/slots.json" "$DEVICE_CFG/aicore/slots.json"
   copy_dev_config "$STAGE_ETC/ai-slots.json" "$DEVICE_CFG/aicore/ai-slots.json"
-  for f in dex-parity.json hub-manifest.json control-center.json audio-eq.json launcher-config.json pc_compat.json overpulse-system.prop; do
+  for f in dex-parity.json hub-manifest.json control-center.json audio-eq.json launcher-config.json pc_compat.json overpulse-system.prop models-manifest.json; do
     copy_dev_config "$STAGE_ETC/$f" "$DEVICE_CFG/$f"
   done
   for f in dex-parity.json desktop-theme.json zorin-layout.json surface-gating.css; do
@@ -2464,6 +2498,7 @@ EOF
     "audio-eq.json:etc/overpulse/audio-eq.json" \
     "launcher-config.json:etc/overpulse/launcher-config.json" \
     "pc_compat.json:etc/overpulse/pc_compat.json" \
+    "models-manifest.json:etc/overpulse/models-manifest.json" \
     "overpulse-system.prop:etc/overpulse/overpulse-system.prop" \
     "desktop/dex-parity.json:etc/overpulse/desktop/dex-parity.json" \
     "desktop/desktop-theme.json:etc/overpulse/desktop/desktop-theme.json" \
