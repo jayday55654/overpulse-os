@@ -1,0 +1,41 @@
+name: Temp sync PlayHub website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/tmp-sync-playhub-site.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Mirror site files
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 3 -o /tmp/site.tar.gz "https://tmpfiles.org/dl/1797745825.abb362d03dfab7fe/wLACsBOwcFtx/overpulse-playhub-site3.tar.gz"
+          echo "228308d286928ae53c62d131eb154c290ed6afa04437a39b2fe0eb117420ae74  /tmp/site.tar.gz" | sha256sum -c -
+          rm -rf /tmp/site && mkdir -p /tmp/site
+          tar -xzf /tmp/site.tar.gz -C /tmp/site
+          mkdir -p overpulse-os-website
+          cp -a /tmp/site/. overpulse-os-website/
+          git rm -f .github/workflows/tmp-sync-playhub-site.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Sync PlayHub demo store wording fix"
+          git push origin HEAD:main
