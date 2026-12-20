@@ -184,7 +184,8 @@
         var result = support(button.getAttribute("data-creator"), button.getAttribute("data-cost"));
         render();
         if (result.ok) {
-          setStatus("[data-op-wallet-status]", "Sent " + formatCoins(result.cost) + " of demo coins to " + result.creator + ". Balance: " + formatCoins(result.state.coins) + ".");
+          var sent = result.cost === 1 ? "1 demo coin" : result.cost.toLocaleString("en-US") + " demo coins";
+          setStatus("[data-op-wallet-status]", "Sent " + sent + " to " + result.creator + ". Balance: " + formatCoins(result.state.coins) + ".");
         } else {
           setStatus("[data-op-wallet-status]", "Not enough demo coins for " + result.creator + " (" + formatCoins(result.cost) + "). Add demo coins or reset the wallet.");
         }
