@@ -228,7 +228,36 @@ jobs:
           test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/desktop.json"
           test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/stack-versions-2026.json"
           test -f "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/llama-fast-flags.env"
-          python3 -c 'import json; [json.load(open(p)) for p in ["$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/stack-versions.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/obtainium-apps.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/gaming-profiles.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/layout-modes.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/keymap-cpugpu-hub.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/device-care.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/maps-sources.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/camera-ai.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/os_modes.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/modes.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/opencode/opencode.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/background-ai-roles.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/first-boot.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/ai-slots.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/lockscreen-assistant.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/mood-lockscreen.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/nav-circle.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/command-center.json", "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse/stack-versions-2026.json"]]'
+          python3 - "$RUNNER_TEMP/aosp-stage/device/overpulse/arm64/prebuilt/overpulse-os/config/overpulse" <<'PY'
+          import json, sys
+          from pathlib import Path
+          base = Path(sys.argv[1])
+          names = [
+              "stack-versions.json",
+              "obtainium-apps.json",
+              "gaming-profiles.json",
+              "layout-modes.json",
+              "keymap-cpugpu-hub.json",
+              "device-care.json",
+              "maps-sources.json",
+              "camera-ai.json",
+              "os_modes.json",
+              "modes.json",
+              "opencode/opencode.json",
+              "background-ai-roles.json",
+              "first-boot.json",
+              "ai-slots.json",
+              "lockscreen-assistant.json",
+              "mood-lockscreen.json",
+              "nav-circle.json",
+              "command-center.json",
+              "stack-versions-2026.json",
+          ]
+          for name in names:
+              with (base / name).open(encoding="utf-8") as fh:
+                  json.load(fh)
+          print(f"validated {len(names)} staged config JSON files")
+          PY
 
       - name: PC edition self-test
         run: bash aicore-pc.sh selftest
