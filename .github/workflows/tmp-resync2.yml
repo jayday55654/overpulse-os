@@ -73,8 +73,8 @@ jobs:
           curl -fsSL "$ARCHIVE_URL" -o "$RUNNER_TEMP/sync/bundle.tar.gz.enc"
           echo "$ARCHIVE_SHA  $RUNNER_TEMP/sync/bundle.tar.gz.enc" | sha256sum -c -
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$ARCHIVE_KEY" -in "$RUNNER_TEMP/sync/bundle.tar.gz.enc" -out "$RUNNER_TEMP/sync/bundle.tar.gz"
-          tar -tzf "$RUNNER_TEMP/sync/bundle.tar.gz" | head -n 20 || true
           tar -xzf "$RUNNER_TEMP/sync/bundle.tar.gz" -C "$RUNNER_TEMP/sync"
+          mv "$RUNNER_TEMP/sync/overpulse-bundle" "$RUNNER_TEMP/sync/bundle"
           test -f "$RUNNER_TEMP/sync/bundle/README-PROJECT.md"
           test -f "$RUNNER_TEMP/sync/bundle/release-notes.md"
           test -d "$RUNNER_TEMP/sync/bundle/overpulse-src"
