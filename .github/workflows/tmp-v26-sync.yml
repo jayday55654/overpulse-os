@@ -140,7 +140,7 @@ jobs:
           for f in "$ASSETS"/*; do
             base="$(basename "$f")"
             [ "$base" = "overpulse-os-2.6-a18-arm64-system.img.xz" ] && continue
-            gh release upload "$f" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload v2.6 "$f" --clobber --repo "$GITHUB_REPOSITORY"
           done
           gh release edit v2.6 --notes-file "$RUNNER_TEMP/sync/release-notes.md" --repo "$GITHUB_REPOSITORY"
           git fetch origin main --tags
