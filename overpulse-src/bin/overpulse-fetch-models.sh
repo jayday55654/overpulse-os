@@ -35,7 +35,7 @@ Default destination: $HOME/.local/share/aicore/models, or
 
 Options:
   --dry-run       Show the download plan and checks without downloading
-  --check         Check manifest, tools, storage, disk space and model SHA-256
+  --check         Read-only check of manifest, tools, storage, disk space and model SHA-256
   --list          List configured models and installed state
   --all           Select every configured model (default: default models)
   --model ID      Select one model by id
@@ -284,12 +284,14 @@ check_storage_for_row() {
     fail "existing model fails SHA-256 for $id: $dest (remove it and run again)"
   fi
   part_size="$(file_size "$part")"
-  [ "$size" -eq 0 ] || {
-    if [ "$part_size" -gt "$size" ]; then
+  if [ "$size" -gt 0 ] && [ "$part_size" -gt "$size" ]; then
+    if [ "$mode" = "download" ] && [ "$DRY_RUN" = 0 ]; then
       rm -f "$part"
-      part_size=0
+    else
+      note "model $id: partial file is larger than expected ($part_size bytes); it will be removed on download"
     fi
-  }
+    part_size=0
+  fi
   total_needed="$minfree"
   [ "$size" -eq 0 ] || total_needed="$size"
   if [ "$minfree" -gt "$total_needed" ]; then
@@ -298,7 +300,11 @@ check_storage_for_row() {
   if [ "$size" -eq 0 ]; then
     total_needed=$((total_needed + 134217728))
   fi
-  free_now="$(available_bytes "$MODEL_DIR")"
+  probe_dir="$MODEL_DIR"
+  while [ ! -d "$probe_dir" ] && [ "$probe_dir" != "/" ] && [ "$probe_dir" != "." ]; do
+    probe_dir="$(dirname "$probe_dir")"
+  done
+  free_now="$(available_bytes "$probe_dir")"
   is_uint "$free_now" || fail "cannot read free space for $MODEL_DIR"
   need_now=$((total_needed - part_size))
   if [ "$need_now" -lt 0 ]; then
@@ -665,8 +671,12 @@ fi
 
 if [ "$CHECK_ONLY" = 1 ]; then
   note "manifest: $MANIFEST (valid)"
-  note "destination: $MODEL_DIR"
-  ensure_model_dir
+  if [ -d "$MODEL_DIR" ]; then
+    note "destination: $MODEL_DIR"
+    [ -w "$MODEL_DIR" ] || fail "model directory is not writable: $MODEL_DIR"
+  else
+    note "destination: $MODEL_DIR (not created; --check is read-only)"
+  fi
   curl_bin="${OVERPULSE_CURL_BIN:-curl}"
   if command -v "$curl_bin" >/dev/null 2>&1; then
     note "curl: available ($(command -v "$curl_bin"))"
@@ -700,7 +710,9 @@ fi
 
 if [ "$LIST_ONLY" = 0 ]; then
   resolve_model_dir
-  if [ "$DRY_RUN" = 1 ] || [ "$CHECK_ONLY" = 1 ] || [ "$FORCE" = 1 ]; then
+  if [ "$CHECK_ONLY" = 1 ]; then
+    : # --check is read-only; never create the destination or delete partial files
+  elif [ "$DRY_RUN" = 1 ] || [ "$FORCE" = 1 ]; then
     ensure_model_dir
   elif [ ! -d "$MODEL_DIR" ]; then
     ensure_model_dir

@@ -26,14 +26,16 @@ Then open `http://localhost:8000/`.
 The OverPulse OS v2.6 Beta Full OS image for AndVM is available now:
 `overpulse-os-2.6-a18-arm64-system.img.xz` on the v2.6 GitHub release
 (Android 18 Beta ARM64 GMS GSI system image, `system` partition only, no
-`vbmeta`). The full AOSP flashable image is not publicly released yet. The
-OverPulse PlayHub Web/PWA preview is also available now.
+`vbmeta`). The full AOSP flashable image is not publicly released yet.
+OverPulse PlayHub is included in the v2.6 image as an app and in the Desktop
+Hub. The standalone PlayHub Web/PWA preview link is not reachable at this
+time.
 
 ## Links
 
 - Source: https://github.com/jayday55654/overpulse-os
 - v2.6 release: https://github.com/jayday55654/overpulse-os/releases/tag/v2.6
 - v2.6 AndVM image: https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz
-- PlayHub preview: https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app
+- Live website: https://jayday55654.github.io/overpulse-os-website-/
 
 This repository contains only the static website. It does not contain API keys, secrets, certificates, or build outputs.

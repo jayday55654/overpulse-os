@@ -2,9 +2,10 @@
 
 **OverPulse OS Phone HUD by Day. Desktop & Gaming Hub When Docked.**
 
-- **Version:** v1.0 Early Build / Preview
-- **Target:** ARM64 Android (AOSP target: Android 17 QPR2; v2.6 preview image: Android 18 Beta ARM64 GMS GSI)
-- **Preview:** PlayHub Web/PWA Preview
+- **Version:** v2.6 Beta Preview
+- **Target:** ARM64 Android (v2.6 testing image: Android 18 Beta ARM64 GMS GSI;
+  AOSP build path: Android 17 QPR2 staging, Android 14 default)
+- **Release:** v2.6 Beta Full OS for AndVM (Android 18 Beta ARM64 GSI patch)
 
 ## What is OverPulse OS?
 
@@ -146,19 +147,32 @@ drawer, and PlayHub gaming center when you are ready to go big.
 
 ## Download and release status
 
-### Available now: OverPulse PlayHub Preview (Web / PWA)
+### Available now: OverPulse OS v2.6 Beta Full OS for AndVM
 
-Launch the live Web/PWA preview of OverPulse PlayHub. Explore the unified gaming
-hub with Games, Online Streaming, Steam Install, and GameHub tabs.
+- **Image:** `overpulse-os-2.6-a18-arm64-system.img.xz` (Android 18 Beta ARM64
+  GMS GSI system image, Android sparse ext4, XZ-compressed)
+- **Size:** 1,781,448,740 bytes (1698.9 MiB)
+- **SHA-256:** `1f7d84b855ffe44292c70354a787cdad4241a47efa3e10281f4e494ec9784fa6`
+- **Release:** <https://github.com/jayday55654/overpulse-os/releases/tag/v2.6>
+- **AndVM import:** select `overpulse-os-2.6-a18-arm64-system.img.xz` directly
+  (IMG.XZ is accepted; do not unzip it for AndVM), select only the `system`
+  partition, and do not add `vbmeta`. See [ANDVM.md](ANDVM.md) and
+  [FIRST-BOOT-MODELS.md](FIRST-BOOT-MODELS.md).
+- **Not in the image:** model weights (download them after boot into user
+  data) and API keys, `cloud-keys.env`, or `play-certification.json`.
 
-**Link:** <https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app>
+OverPulse PlayHub is included in the OS image as an app and in the Desktop
+Hub. The standalone PlayHub Web/PWA preview link is not reachable at this
+time.
 
-### OverPulse OS (ARM64) - v1.0 Coming Soon / View Source
+### OverPulse OS (ARM64)
 
-- **Version:** v1.0 (Early Build / Preview)
+- **Version:** v2.6 (Beta Full OS for AndVM; the full AOSP flashable image is
+  not publicly released yet)
 - **Target:** ARM64 Android (OverPulseDesktop app / AOSP staging for Android
-  14–17; agent settings target Android 17 QPR2; AndVM-compatible GSI image)
-- **Release image:** Full AOSP flashable image is not publicly released yet.
+  14–17; agent settings target Android 17 QPR2; v2.6 testing image on Android
+  18 Beta GSI)
+- **Release image:** v2.6 AndVM testing image on the v2.6 GitHub release.
 - **Source:** <https://github.com/jayday55654/overpulse-os>
 
 ### Current build status
@@ -166,11 +180,14 @@ hub with Games, Online Streaming, Steam Install, and GameHub tabs.
 | Status | Check |
 | --- | --- |
 | PASS | AOSP staging passes. |
-| PASS | APK compilation passes. |
+| PASS | APK compilation passes (launcher, Desktop Hub, PlayHub). |
 | PASS | Agent Settings staging, helper self-test, and Kotlin compile check pass. |
-| PASS | AndVM image compatibility check self-test passes on ARM64 Android 10–17 GSI fixtures. |
+| PASS | AndVM image compatibility check self-test passes on ARM64 Android 10–18 Beta GSI fixtures. |
+| PASS | v2.6 GSI image checks pass: sparse magic, `e2fsck`, `xz -t`, AndVM checker, and AOSP product check. |
+| PASS | Local model downloader self-test passes (10/10); no model weights are in the image. |
 | PENDING | Full AOSP image builds are still pending. |
-| PENDING | Physical DeX / emulator boot validation is still pending. |
+| PENDING | Physical DeX, Android 18, and AndVM device boot validation are still pending. |
+| BETA | v2.6 Beta Full OS image is available for AndVM testing. |
 | NOTE | Full AOSP flashable image is not publicly released yet. |
 
 ## Master script compatibility (reference)
@@ -205,5 +222,6 @@ hub with Games, Online Streaming, Steam Install, and GameHub tabs.
 
 ## Links
 
-- **PlayHub Preview:** <https://ais-pre-s4ndnphutjc4qvklhksigc-431295256445.us-west2.run.app>
+- **v2.6 release:** <https://github.com/jayday55654/overpulse-os/releases/tag/v2.6>
+- **Public website:** <https://jayday55654.github.io/overpulse-os-website-/>
 - **GitHub (source and releases):** <https://github.com/jayday55654/overpulse-os>

@@ -19,7 +19,7 @@ Overpulse OS is an AI core gaming OS for Android phones. It runs in four ways:
 
 > **Website overview and release status:** see
 > [docs/OVERVIEW.md](docs/OVERVIEW.md) for the public project summary, feature
-> list, PlayHub preview link, and current build status.
+> list, release links, and current build status.
 
 **Phone-only setup:** you can do everything on the phone with Termux. No PC,
 no USB cable and no root. See [docs/PHONE-ONLY.md](docs/PHONE-ONLY.md) for the
@@ -641,6 +641,9 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `bin/overpulse-os-patch`, `bin/overpulse-os-package`, `bin/overpulse-dev-profile`, `bin/overpulse-dev-doctor`, `bin/overpulse-super-optimize`, `bin/overpulse-layout-patch`, `bin/overpulse-hub-tune`, `bin/overpulse-su-gate`, `bin/overpulse-map-helper`, `bin/overpulse-camera-helper`, `bin/overpulse-device-care`, `bin/overpulse-bg-ai`, `bin/overpulse-ai-fast`, `bin/overpulse-ai-slot`, `bin/overpulse-mood-drawer`, `bin/overpulse-nav-circle`, `bin/overpulse-ultron`, `bin/overpulse-gaming-hud`, `bin/overpulse-profile-pack`, `bin/overpulse-game-handoff`, `bin/overpulse-snapshot`, `bin/overpulse-self-heal`, `bin/overpulse-bench-loop`, `bin/overpulse-recipe`, `bin/overpulse-plugin`, `bin/overpulse-sandbox` | Staged OS patch/package tools, dev-kit helpers, profile optimizer, layout switcher, keymapper helper, staged su gate, maps/camera helpers, device care, background AI roles, fast AI CLI, AI slot switcher, mood lock-screen drawer, navigation circle controller, profile pack import/export, game handoff, snapshots, self-heal, benchmark loop, recipes, plugin scanner, and sandbox |
 | `tools/build-launcher-apk.sh`, `tools/test-launcher-builder.sh` | Launcher APK builder with staged output, SDK auto-download, skip status, and self-test |
 | `tools/make-android-image.sh` | Build the Android image set with the AndVM compatibility check |
+| `tools/patch-a18-gsi.sh`, `tools/img2simg.py` | Android 18 Beta GSI fast-patch builder and pure-Python Android sparse writer/checker |
+| `bin/overpulse-fetch-models.sh`, `config/overpulse/models-manifest.json`, `tools/test-fetch-models.sh` | First-boot local GGUF model downloader, non-secret manifest, and self-test (models stay in user data) |
+| `bin/overpulse-set-home` | Sets OverPulse Launcher as default HOME and keeps the stock launcher as fallback |
 | `tools/build-aosp.sh`, `device/overpulse/arm64/` | AOSP source build |
 | `overpulse-holo-ui-upgrade.sh`, `tools/test-holo-suite.sh` | AOSP 4D Holographic UI, Diamond App Drawer and AI Companion Suite generator and self-test |
 | `overpulse-unified-master-upgrade.sh`, `tools/test-unified-master.sh` | AOSP unified master upgrade: hardware auto-probe, Ultron orb bridge, PC compatibility bridge, Gaming AI HUD, Play certification with nested key-file scanning, private release-key and managed-config exclusion, local-endpoint key safety, automatic stale router regeneration with backup, and self-test |
@@ -648,7 +651,8 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `tools/device-check.sh`, `tools/verify-device.sh` | Phone checks: run on the phone, or with `--adb` from a PC |
 | `docs/PHONE-ONLY.md` | Use Overpulse OS with only a phone: Termux, backup, safe exit, recovery |
 | `docs/FLASHING.md` | Bootloader unlock, flashing, restore steps (needs a PC) |
-| `docs/ANDVM.md`, `tools/check-andvm-image.sh`, `tools/test-andvm-image.sh` | AndVM app compatibility guide, ARM64 Android 10–17 GSI checker, and self-test |
+| `docs/ANDVM.md`, `tools/check-andvm-image.sh`, `tools/test-andvm-image.sh` | AndVM app compatibility guide, ARM64 Android 10–18 Beta GSI checker, and self-test |
+| `docs/FIRST-BOOT-MODELS.md` | First-boot local model download and API key import guide (v2.6) |
 | `AGENTS.md` | Project rules, including always-on AndVM compatibility |
 | `docs/AOSP-BUILD.md` | Source build requirements and steps |
 | `docs/OVERVIEW.md` | Public website overview, feature summary, links, and build status |

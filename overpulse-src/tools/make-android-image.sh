@@ -56,7 +56,7 @@ Options:
                         --disable-verification for a stock vbmeta)
       --xz              Also write <name>-system.img.xz
       --xz-only         Write only the sparse .img.xz (stream sparse data to xz;
-                        requires --xz; keeps no uncompressed system.img)
+                        keeps no uncompressed system.img; cannot be used with --zip)
       --in-place        Use a raw ext4 input directly without copying it to a
                         temp work dir (requires --no-inject; the input is not modified)
       --zip             Also write <name>-fastboot-bundle.zip (flash or AndVM import)
@@ -100,8 +100,8 @@ case "$VBMETA_FLAGS" in ''|*[!0-9]*) die "--vbmeta-flags must be a number" ;; es
 if [ "$IN_PLACE" = 1 ] && [ "$INJECT" = 1 ]; then
   die "--in-place requires --no-inject"
 fi
-if [ "$XZ_ONLY" = 1 ] && [ "$MAKE_XZ" != 1 ]; then
-  die "--xz-only requires --xz"
+if [ "$XZ_ONLY" = 1 ] && [ "$MAKE_BUNDLE" = 1 ]; then
+  die "--zip cannot be used with --xz-only (the bundle needs the unpacked sparse system.img; drop --zip or --xz-only)"
 fi
 
 for t in debugfs e2fsck blkid od xz sha256sum python3; do
@@ -208,7 +208,6 @@ fi
 mkdir -p "$OUT_DIR"
 SYS_OUT="$OUT_DIR/$NAME-system.img"
 SYS_XZ="$SYS_OUT.xz"
-RAW_BYTES="$(stat -c %s "$WORK/base.raw")"
 OUTPUTS=()
 if [ "$XZ_ONLY" = 1 ]; then
   note "streaming Android sparse image to xz: $SYS_XZ"

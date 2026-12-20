@@ -1,5 +1,46 @@
 # Changelog
 
+## v2.6 - 2026-12-20
+- Android 18 Beta ARM64 GSI "Beta Full OS" testing image for AndVM:
+  `overpulse-os-2.6-a18-arm64-system.img.xz` (Android 18 Beta ARM64 GMS GSI,
+  Android sparse ext4, XZ-compressed, `system` partition only, no `vbmeta`).
+  Built with `tools/patch-a18-gsi.sh` and the pure-Python sparse writer
+  `tools/img2simg.py`; published on the v2.6 GitHub release with SHA-256 files
+  and `IMPORT-IN-ANDVM.txt`.
+- Layer 1: latest agent master (PlayHub with UpdateCache, AI/Ultron routing
+  with slots/endpoints and `groq -> gemini -> openrouter -> local` failover,
+  loopback 8080 to 8081 fallback, `NO_PROXY` loopback bypass, workload
+  deferral), theme/schema configs (`hub-manifest.json`, `dex-parity.json`,
+  `control-center.json`, `audio-eq.json`), and Agent Settings constants with
+  `overpulse-agent-save-key` and `overpulse-ultron-server`.
+- Layer 2: first-boot local model downloader `bin/overpulse-fetch-models.sh`
+  with non-secret `config/overpulse/models-manifest.json`. Downloads public
+  GGUF models into user data only with `curl -C -` resume, free-space check,
+  workload deferral, SHA-256 verification, `--dry-run`, read-only `--check`,
+  `--list`, and a 10-case `--self-test`. No model weights are baked into the
+  image. See `docs/FIRST-BOOT-MODELS.md`.
+- Layer 3: no API keys, `cloud-keys.env`, or `play-certification.json` in the
+  source, image, ZIPs, website, or checksums. Import keys after boot with
+  `overpulse-agent-save-key --stdin` or Agent Settings.
+- Launcher and UI: hardened OverPulse Launcher (try/catch Activity, WebView, JS
+  bridge, and Ultron loopback with a visible fallback screen), exported
+  MAIN/HOME, missing-WebView handling, Android 16-18 WindowInsets, and default
+  HOME set by `bin/overpulse-set-home` with the stock launcher kept as
+  fallback. Hub UI adds interruptible transform/opacity spring animations with
+  `prefers-reduced-motion`, 120 Hz mode selection, and preserved `data-ui-mode`
+  and Samsung DeX gating.
+- Runtime: static ARM64 `bash` and `curl`, public CA bundle, and DNS fallback
+  for the GSI (which has neither bash nor curl). Desktop Hub, PlayHub, and
+  OverPulse Launcher APKs are injected; stock launcher stays installed.
+- `tools/make-android-image.sh`: `--xz-only` streams a sparse `.img.xz`
+  directly and rejects `--zip`; `--check` in the model downloader is read-only;
+  `overpulse-set-home` only writes its done-lock after `set-home-activity`
+  succeeds.
+- Docs and website: updated `docs/ANDVM.md`, added
+  `docs/FIRST-BOOT-MODELS.md`, refreshed `docs/OVERVIEW.md`,
+  `docs/FLASHING.md` for the system-only v2.6 image, and the website release,
+  download, and PDF overview pages for v2.6. Protected AOSP files are kept.
+
 ## Unreleased
 - AI and Ultron audit merge: `overpulse-agent-master.sh` now runs the AI/Ultron
   audit checks inside its own `run_audit` (no duplicate script). It verifies
