@@ -69,16 +69,15 @@ jobs:
           ARCHIVE_SHA: ${{ inputs.archive_sha }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/sync"
+          mkdir -p "$RUNNER_TEMP/sync/bundle" "$RUNNER_TEMP/sync/release-assets"
           curl -fsSL "$ARCHIVE_URL" -o "$RUNNER_TEMP/sync/bundle.tar.gz.enc"
           echo "$ARCHIVE_SHA  $RUNNER_TEMP/sync/bundle.tar.gz.enc" | sha256sum -c -
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$ARCHIVE_KEY" -in "$RUNNER_TEMP/sync/bundle.tar.gz.enc" -out "$RUNNER_TEMP/sync/bundle.tar.gz"
           tar -tzf "$RUNNER_TEMP/sync/bundle.tar.gz" > "$RUNNER_TEMP/sync/list.txt"
           head -n 25 "$RUNNER_TEMP/sync/list.txt" || true
-          tar -xzf "$RUNNER_TEMP/sync/bundle.tar.gz" -C "$RUNNER_TEMP/sync"
+          tar -xzf "$RUNNER_TEMP/sync/bundle.tar.gz" -C "$RUNNER_TEMP/sync/bundle"
           test -f "$RUNNER_TEMP/sync/bundle/README-PROJECT.md"
           test -f "$RUNNER_TEMP/sync/bundle/release-notes.md"
-          mkdir -p "$RUNNER_TEMP/sync/release-assets"
           cp -a "$RUNNER_TEMP/sync/bundle/release-assets/." "$RUNNER_TEMP/sync/release-assets/"
           cp "$RUNNER_TEMP/sync/bundle/release-notes.md" "$RUNNER_TEMP/sync/release-notes.md"
       - name: Reconstruct rebuilt image and verify digest
