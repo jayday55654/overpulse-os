@@ -43,10 +43,10 @@ sha256sum -c overpulse-os-2.6-a18-arm64-system.img.xz.sha256
 
 For AndVM, import `overpulse-os-2.6-a18-arm64-system.img.xz` directly with the
 `system` partition only and no `vbmeta` (see [ANDVM.md](ANDVM.md)). The v2.6
-fast GSI route does not create `vbmeta.img`. The protected full AOSP build path
-in `tools/build-aosp.sh` keeps its existing default output prefix
-`overpulse-os-2.5-aosp-arm64-*` until the pending native AOSP merge; images
-from that path may include `vbmeta.img` and a fastboot bundle.
+fast GSI route does not create `vbmeta.img`. The full AOSP build path in
+`tools/build-aosp.sh` uses the default output prefix
+`overpulse-os-2.6-a18-arm64-*`; images from that path may include `vbmeta.img`
+and a fastboot bundle.
 
 ## Flash requirements
 

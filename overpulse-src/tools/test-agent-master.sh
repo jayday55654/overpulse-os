@@ -233,11 +233,23 @@ for f in "$STAGE1/system/etc/overpulse/launcher-config.json" \
 done
 
 # Tool mirror and syntax
-TOOLS="overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-first-boot overpulse-pack-release"
+TOOLS="overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-first-boot overpulse-pack-release overpulse-fetch-models overpulse-fetch-models.sh overpulse-set-home"
 for tool in $TOOLS; do
   check "$tool staged and executable" test -x "$STAGE1/system/bin/$tool"
   check "$tool mirrored and executable" test -x "$HOME1/bin/$tool"
   check "$tool passes bash -n" bash -n "$STAGE1/system/bin/$tool"
+done
+# Byte-for-byte drift checks against canonical repo sources.
+check "drift: first-boot staged copy" cmp -s "$REPO/bin/overpulse-first-boot" "$STAGE1/system/bin/overpulse-first-boot"
+check "drift: first-boot user copy" cmp -s "$REPO/bin/overpulse-first-boot" "$HOME1/bin/overpulse-first-boot"
+check "drift: set-home staged copy" cmp -s "$REPO/bin/overpulse-set-home" "$STAGE1/system/bin/overpulse-set-home"
+check "drift: set-home user copy" cmp -s "$REPO/bin/overpulse-set-home" "$HOME1/bin/overpulse-set-home"
+check "drift: fetch-models staged copy" cmp -s "$REPO/bin/overpulse-fetch-models.sh" "$STAGE1/system/bin/overpulse-fetch-models"
+check "drift: fetch-models.sh staged copy" cmp -s "$REPO/bin/overpulse-fetch-models.sh" "$STAGE1/system/bin/overpulse-fetch-models.sh"
+check "drift: fetch-models user copy" cmp -s "$REPO/bin/overpulse-fetch-models.sh" "$HOME1/bin/overpulse-fetch-models.sh"
+for canonical in overpulse-ai-slot overpulse-ultron-audit overpulse-optimize overpulse-pack-release; do
+  check "drift: $canonical staged copy" cmp -s "$REPO/bin/$canonical" "$STAGE1/system/bin/$canonical"
+  check "drift: $canonical user copy" cmp -s "$REPO/bin/$canonical" "$HOME1/bin/$canonical"
 done
 check_contains "ai-route sets NO_PROXY for loopback" "$STAGE1/system/bin/overpulse-ai-route" 'NO_PROXY'
 check_contains "ultron audit checks 8080 first" "$STAGE1/system/bin/overpulse-ultron-audit" 'for port in (8080, 8081)'
@@ -426,6 +438,11 @@ check "first-boot copies control center" test -f "$HOME2/.config/overpulse/contr
 check "first-boot copies audio eq" test -f "$HOME2/.config/overpulse/audio-eq.json"
 check "first-boot copies editable tools" test -x "$HOME2/bin/overpulse-convert"
 check "first-boot copies desktop mode tool" test -x "$HOME2/bin/overpulse-desktop-mode"
+check "first-boot seeds canonical set-home" cmp -s "$REPO/bin/overpulse-set-home" "$HOME2/bin/overpulse-set-home"
+check "first-boot seeds canonical fetch-models.sh" cmp -s "$REPO/bin/overpulse-fetch-models.sh" "$HOME2/bin/overpulse-fetch-models.sh"
+check "first-boot seeds canonical first-boot" cmp -s "$REPO/bin/overpulse-first-boot" "$HOME2/bin/overpulse-first-boot"
+check "first-boot seeds canonical optimize" cmp -s "$REPO/bin/overpulse-optimize" "$HOME2/bin/overpulse-optimize"
+check "first-boot seeds canonical pack-release" cmp -s "$REPO/bin/overpulse-pack-release" "$HOME2/bin/overpulse-pack-release"
 check_contains "first-boot seeds desktop-mode.state" "$HOME2/.local/state/overpulse/desktop-mode.state" "phone"
 check_contains "first-boot seeds phone-hud.state" "$HOME2/.local/state/overpulse/phone-hud.state" "active"
 check_contains "first-boot seeds external-display.state" "$HOME2/.local/state/overpulse/external-display.state" "disconnected"
@@ -435,12 +452,18 @@ check_contains "first-boot seeds audio-eq.state" "$HOME2/.local/state/overpulse/
 # Pack release: NUL-safe filenames, secret exclusion, checksum validation, bad version
 printf 'spaced content\n' > "$STAGE1/system/etc/overpulse/space test.txt"
 RELEASES="$TMP/releases"
+list_archive() {
+  case "$1" in
+    *.tar.zst) zstd -dc "$1" | tar -tf - ;;
+    *) tar -tzf "$1" ;;
+  esac
+}
 run_capture "pack-release succeeds" 0 env HOME="$HOME1" OVERPULSE_STAGE_ROOT="$STAGE1" OVERPULSE_RELEASE_OUT="$RELEASES" "$HOME1/bin/overpulse-pack-release" 2.5-agent
-ARCHIVE="$(find "$RELEASES" -maxdepth 1 -name 'overpulse-os-2.5-agent-*.tar.gz' | head -n 1)"
+ARCHIVE="$(find "$RELEASES" -maxdepth 1 -type f \( -name 'overpulse-os-2.5-agent-*.tar.gz' -o -name 'overpulse-os-2.5-agent-*.tar.zst' \) | head -n 1)"
 check "archive and sha256 exist" test -s "$ARCHIVE" -a -s "${ARCHIVE}.sha256"
 check "archive sha256 verifies" bash -c "cd '$RELEASES' && sha256sum -c '$(basename "$ARCHIVE").sha256' >/dev/null"
-if tar -tzf "$ARCHIVE" | grep -F 'space test.txt' >/dev/null; then pass "archive keeps spaced filename"; else fail "archive keeps spaced filename"; fi
-if tar -tzf "$ARCHIVE" | grep -qE 'cloud-keys\.env|play-certification\.json'; then fail "archive excludes secrets"; else pass "archive excludes secrets"; fi
+if list_archive "$ARCHIVE" | grep -F 'space test.txt' >/dev/null; then pass "archive keeps spaced filename"; else fail "archive keeps spaced filename"; fi
+if list_archive "$ARCHIVE" | grep -qE 'cloud-keys\.env|play-certification\.json'; then fail "archive excludes secrets"; else pass "archive excludes secrets"; fi
 if [ -f "$STAGE1/SHA256SUMS" ] && ! grep -qE 'cloud-keys\.env|play-certification\.json' "$STAGE1/SHA256SUMS" && (cd "$STAGE1" && sha256sum -c SHA256SUMS >/dev/null); then
   pass "stage checksums verify and exclude secrets"
 else
@@ -603,9 +626,9 @@ for name, env in (("groq", "GROQ_API_KEY"), ("gemini", "GEMINI_API_KEY"), ("open
 PY
 then pass "fresh slots keep groq -> gemini -> openrouter chain"; else fail "fresh slots keep groq -> gemini -> openrouter chain"; fi
 check "fresh stage excludes secrets" bash -c "! find '$FRESH_HOME/overpulse-os-stage' \( -name cloud-keys.env -o -name play-certification.json \) -print -quit | grep -q ."
-FRESH_ARCHIVE="$(find "$FRESH_HOME/overpulse-releases" -maxdepth 1 -name 'overpulse-os-2.5-fresh-*.tar.gz' | head -n 1)"
+FRESH_ARCHIVE="$(find "$FRESH_HOME/overpulse-releases" -maxdepth 1 -type f \( -name 'overpulse-os-2.5-fresh-*.tar.gz' -o -name 'overpulse-os-2.5-fresh-*.tar.zst' \) | head -n 1)"
 check "fresh archive exists" test -s "$FRESH_ARCHIVE"
-check "fresh archive excludes secrets" bash -c "! tar -tzf '$FRESH_ARCHIVE' | grep -qE 'cloud-keys\\.env|play-certification\\.json'"
+check "fresh archive excludes secrets" bash -c "! { case '$FRESH_ARCHIVE' in *.tar.zst) zstd -dc '$FRESH_ARCHIVE';; *) cat '$FRESH_ARCHIVE';; esac; } | tar -tf - | grep -qE 'cloud-keys\\.env|play-certification\\.json'"
 check "fresh stage checksums exclude secrets" bash -c "[ -f '$FRESH_HOME/overpulse-os-stage/SHA256SUMS' ] && ! grep -qE 'cloud-keys\\.env|play-certification\\.json' '$FRESH_HOME/overpulse-os-stage/SHA256SUMS' && (cd '$FRESH_HOME/overpulse-os-stage' && sha256sum -c SHA256SUMS >/dev/null)"
 
 # .gitignore keeps private AI keys and certification out of git.
@@ -707,6 +730,10 @@ mkdir -p "$OUTER/overpulse-src" "$OUTER_AOSP/packages/apps" \
   "$OUTER_AOSP/device/overpulse/arm64" "$PLAYHUB_APP" "$FAKEBIN"
 cp "$SCRIPT" "$OUTER/overpulse-src/overpulse-agent-master.sh"
 cp "$REPO/overpulse-desktop-master.sh" "$OUTER/overpulse-src/overpulse-desktop-master.sh"
+cp -R "$REPO/bin" "$OUTER/overpulse-src/bin"
+cp -R "$REPO/config" "$OUTER/overpulse-src/config"
+mkdir -p "$OUTER/overpulse-src/tools"
+cp "$REPO/tools/merge-unified-mk.py" "$OUTER/overpulse-src/tools/merge-unified-mk.py"
 cp -R "$REPO_TMP/hub-ui" "$OUTER/overpulse-src/hub-ui"
 cp "$REPO_TMP/overpulse-all-in.sh" "$OUTER/overpulse-src/overpulse-all-in.sh"
 printf 'PRODUCT_NAME := overpulse_arm64\n' > "$OUTER_AOSP/device/overpulse/arm64/overpulse_arm64.mk"

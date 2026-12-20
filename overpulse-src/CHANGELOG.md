@@ -44,6 +44,21 @@
   `overpulse-set-home` and `overpulse-fetch-models.sh` copies match the
   reviewed source; all checksums, docs, website, and archives were refreshed.
   The dead PlayHub preview link was removed and replaced with release links.
+- Repo, build, and drift hardening: `overpulse-first-boot` now uses the
+  canonical `bin/overpulse-set-home` and `bin/overpulse-fetch-models.sh` files
+  instead of embedded copies, with `tools/check-first-boot-drift.sh` failing on
+  any byte difference. `tools/build-aosp.sh` stages the agent master (PlayHub
+  and `UpdateCache.kt`) plus the theme/schema fixer and merges
+  `overpulse_unified.mk` entries via `tools/merge-unified-mk.py`; protected
+  AOSP files are unchanged. Root `.github/workflows/build-aosp.yml` targets
+  `[self-hosted, linux, x64, aosp]`, uses `working-directory: overpulse-src`,
+  and repacks with `make-android-image.sh --no-inject --no-vbmeta --xz`;
+  `.github/workflows/ci.yml` adds hosted syntax, checksum, drift, staging, and
+  unit checks. Added `tools/verify-android18-boot.sh` and its mock-adb test
+  (HOME launcher, crash logcat, WebView provider, SELinux denials, model check,
+  two reboots, pass/fail report). Added the public `playhub/` preview page with
+  no keys, and repacked the v2.6 image with refreshed digests across the
+  release, website, PDFs, and ZIPs.
 
 ## Unreleased
 - AI and Ultron audit merge: `overpulse-agent-master.sh` now runs the AI/Ultron

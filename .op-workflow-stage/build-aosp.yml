@@ -1,0 +1,79 @@
+name: Build OverPulse OS v2.6 from AOSP source (self-hosted)
+
+on:
+  workflow_dispatch:
+    inputs:
+      aosp_tag:
+        description: "AOSP manifest tag or branch"
+        required: false
+        type: string
+        default: "android-14.0.0_r1"
+      variant:
+        description: "Build variant: userdebug or user"
+        required: false
+        type: choice
+        default: "userdebug"
+        options:
+          - userdebug
+          - user
+
+permissions:
+  contents: read
+
+# AOSP needs about 250-400 GB disk. GitHub-hosted runners cannot build it;
+# run this job on a self-hosted Linux x64 runner with the "aosp" label.
+# Working directory is overpulse-src because this checkout is the repo root
+# and the product source tree lives in overpulse-src/.
+defaults:
+  run:
+    working-directory: overpulse-src
+
+env:
+  IMAGE_NAME: overpulse-os-2.6-a18-arm64
+
+jobs:
+  build-aosp:
+    name: Build AOSP system image and repack AndVM .img.xz
+    runs-on: [self-hosted, linux, x64, aosp]
+    timeout-minutes: 1440
+    steps:
+      - name: Checkout OverPulse OS repo
+        uses: actions/checkout@v4
+
+      - name: Build AOSP systemimage (staging, agent master, theme fixer, merge)
+        env:
+          AOSP_TAG: ${{ inputs.aosp_tag }}
+          AOSP_VARIANT: ${{ inputs.variant }}
+          OVERPULSE_SKIP_PACK: "1"
+        run: |
+          set -euo pipefail
+          bash tools/build-aosp.sh
+          SYS="${AOSP_DIR:-$HOME/aosp}/out/target/product/${PRODUCT:-overpulse_arm64}/system.img"
+          test -f "$SYS"
+          ls -lh "$SYS"
+
+      - name: Final repack with make-android-image.sh (no inject, no vbmeta, xz)
+        shell: bash
+        run: |
+          set -euo pipefail
+          AOSP_DIR="${AOSP_DIR:-$HOME/aosp}"
+          SYS="$AOSP_DIR/out/target/product/${PRODUCT:-overpulse_arm64}/system.img"
+          test -f "$SYS"
+          OUT_DIR="$GITHUB_WORKSPACE/overpulse-src/dist/aosp"
+          AVBTOOL="${AVBTOOL:-$AOSP_DIR/external/avb/avbtool.py}"
+          export AVBTOOL
+          bash tools/make-android-image.sh --no-inject --no-vbmeta --xz \
+            --out-dir "$OUT_DIR" --name "$IMAGE_NAME" "$SYS"
+          (
+            cd "$OUT_DIR"
+            sha256sum -c "${IMAGE_NAME}-SHA256SUMS"
+            ls -lh
+          )
+          bash tools/check-andvm-image.sh "$OUT_DIR/${IMAGE_NAME}-system.img.xz"
+
+      - name: Upload AOSP image set
+        uses: actions/upload-artifact@v4
+        with:
+          name: overpulse-os-2.6-a18-arm64-aosp
+          path: overpulse-src/dist/aosp/*
+          if-no-files-found: error

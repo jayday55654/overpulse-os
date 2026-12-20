@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlayHub Preview — OverPulse PlayHub</title>
+  <meta name="description" content="Public OverPulse PlayHub preview: the four-tab gaming center with Games, Online Streaming, Steam Install, and GameHub, built into OverPulse OS v2.6 for Android 18 / AndVM.">
+  <meta name="theme-color" content="#040711">
+  <meta property="og:title" content="PlayHub Preview — OverPulse PlayHub">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="../index.html" aria-label="OverPulse PlayHub home">
+        <img src="../assets/logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>PlayHub</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="../index.html">Home</a>
+        <a href="../features.html">Features</a>
+        <a href="../store.html">Store</a>
+        <a href="../reference.html">Reference</a>
+        <a href="../agent-settings.html">Agent Settings</a>
+        <a href="../download.html">Download</a>
+        <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">Public PlayHub preview · OverPulse OS v2.6</span>
+        <h1>One hub. <span class="gradient-text">Four tabs.</span> Your games everywhere.</h1>
+        <p>This is the public PlayHub preview. It shows the four-tab gaming center layout that ships inside OverPulse OS v2.6 as an app and in the Desktop Hub. Switch tabs below to preview Games, Online Streaming, Steam Install, and GameHub. No API keys, accounts, trackers, or network calls are used on this page.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="../download.html">Download v2.6 IMG.XZ</a>
+          <a class="btn btn-ghost" href="../features.html#playhub">PlayHub features</a>
+          <a class="btn btn-ghost" href="../store.html">Store preview</a>
+        </div>
+        <div class="callout" style="margin-top: 24px;"><strong>Preview note:</strong> The previous AI Studio standalone preview URL is retired. This public preview page replaces it; the full PlayHub PWA with cross-device sync is included in the v2.6 Android 18 Beta ARM64 GSI image for AndVM and in the Desktop Hub.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight" id="preview">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Interactive layout preview</div>
+          <h2>Pick a PlayHub tab.</h2>
+          <p>Local demo tabs only. The in-image PlayHub app connects to your own library and optional cloud sync.</p>
+        </div>
+        <div class="playhub-tabs" role="tablist" aria-label="PlayHub preview tabs">
+          <button class="btn btn-primary btn-small playhub-tab" type="button" role="tab" id="tab-games" aria-controls="panel-games" aria-selected="true" data-panel="panel-games">Games</button>
+          <button class="btn btn-ghost btn-small playhub-tab" type="button" role="tab" id="tab-streaming" aria-controls="panel-streaming" aria-selected="false" data-panel="panel-streaming">Online Streaming</button>
+          <button class="btn btn-ghost btn-small playhub-tab" type="button" role="tab" id="tab-steam" aria-controls="panel-steam" aria-selected="false" data-panel="panel-steam">Steam Install</button>
+          <button class="btn btn-ghost btn-small playhub-tab" type="button" role="tab" id="tab-gamehub" aria-controls="panel-gamehub" aria-selected="false" data-panel="panel-gamehub">GameHub</button>
+        </div>
+
+        <div class="card playhub-panel" id="panel-games" role="tabpanel" aria-labelledby="tab-games">
+          <span class="status-tag live">Games</span>
+          <h3 style="margin-top: 16px;">Your library, favorites, cores, and netplay views</h3>
+          <p>Browse 52,000 indexed ROMs, pin favorites, open rankings, pick emulator cores, and launch a netplay session from one library view.</p>
+          <ul class="check-list">
+            <li>Library, favorites, rankings, cores, and netplay panels</li>
+            <li>Device profile, controller mapping, and game-specific settings</li>
+            <li>Local-first library state; cloud sync runs in the full in-image app</li>
+          </ul>
+        </div>
+
+        <div class="card playhub-panel" role="tabpanel" aria-labelledby="tab-streaming" id="panel-streaming" hidden>
+          <span class="status-tag live">Online Streaming</span>
+          <h3 style="margin-top: 16px;">Cloud and remote play in one focused tab</h3>
+          <p>Keep streaming services and remote-play sessions side by side with your local games. The full app adds launch shortcuts, account sessions, and saved preferences.</p>
+          <ul class="check-list">
+            <li>Dedicated Online Streaming tab with quick-launch cards</li>
+            <li>Session and quality shortcuts tuned for phone and desktop layouts</li>
+            <li>No streaming credentials or sessions are stored on this public preview page</li>
+          </ul>
+        </div>
+
+        <div class="card playhub-panel" role="tabpanel" aria-labelledby="tab-steam" id="panel-steam" hidden>
+          <span class="status-tag live">Steam Install</span>
+          <h3 style="margin-top: 16px;">Guided Steam setup for compatible containers and PC bridges</h3>
+          <p>Follow a step-by-step Steam installation and compatibility checklist inside PlayHub. The in-image app tracks setup progress alongside your PC compatibility bridge.</p>
+          <ul class="check-list">
+            <li>Install checklist, download status, and compatibility notes</li>
+            <li>Works alongside FEX-Emu, Box64, Proton, and DInput bridge settings</li>
+            <li>Preview cards are static; real setup tools live in OverPulse OS</li>
+          </ul>
+        </div>
+
+        <div class="card playhub-panel" role="tabpanel" aria-labelledby="tab-gamehub" id="panel-gamehub" hidden>
+          <span class="status-tag live">GameHub</span>
+          <h3 style="margin-top: 16px;">Hub tools, device profiles, and updates</h3>
+          <p>Use GameHub for shared workspace tools, device profiles, update checks, and PlayHub news. In OverPulse OS v2.6, PlayHub is integrated with the Desktop Hub and Phone HUD.</p>
+          <ul class="check-list">
+            <li>Hub tools, device profiles, and update status</li>
+            <li>Shared workspace with OverPulse OS desktop and phone modes</li>
+            <li>Included in the v2.6 AndVM testing image as an app and in the Desktop Hub</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="grid-3">
+          <article class="card">
+            <span class="status-tag info">Inside v2.6</span>
+            <h3 style="margin-top: 16px;">Built into the image</h3>
+            <p>PlayHub APK is injected into the OverPulse OS v2.6 image and included in the Desktop Hub, alongside Launcher and Desktop Hub APKs.</p>
+            <a class="card-link" href="../download.html">Download v2.6</a>
+          </article>
+          <article class="card">
+            <span class="status-tag info">Installable PWA</span>
+            <h3 style="margin-top: 16px;">Phone and desktop</h3>
+            <p>PlayHub is built as an installable Progressive Web App for desktop and mobile, with a four-tab layout and cross-device sync in the full app.</p>
+            <a class="card-link" href="../features.html#playhub">See PlayHub features</a>
+          </article>
+          <article class="card">
+            <span class="status-tag info">Demo Store</span>
+            <h3 style="margin-top: 16px;">Free games, optional support</h3>
+            <p>Open the PlayHub Store preview to see free games, optional creator support, a local demo wallet, and partner tools. No real payments are processed.</p>
+            <a class="card-link" href="../store.html">Open Store preview</a>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="../index.html">
+            <img src="../assets/logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>PlayHub</span></span>
+          </a>
+          <p>PlayHub is the gaming center inside OverPulse OS and an installable PWA. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="../features.html">Features</a>
+          <a href="../store.html">Store &amp; coins</a>
+          <a href="../reference.html">System Reference</a>
+          <a href="../agent-settings.html">AI Agent Settings</a>
+          <a href="../download.html">Download</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="../OverPulse-OS.pdf">OS overview PDF</a>
+          <a href="../OverPulse-Deploy-Prompt.pdf">Deploy prompt PDF</a>
+          <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          <a href="https://github.com/jayday55654/overpulse-os/releases/tag/v2.6" target="_blank" rel="noopener noreferrer">v2.6 release ↗</a>
+          <a href="../README.md">Site README</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>OverPulse PlayHub · OverPulse OS v2.6 Beta Preview</span>
+        <span>Static site · no trackers · no secrets</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.playhub-tab'));
+      var panels = Array.prototype.slice.call(document.querySelectorAll('.playhub-panel'));
+      function select(tab) {
+        tabs.forEach(function (t) {
+          var active = t === tab;
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+          t.classList.toggle('btn-primary', active);
+          t.classList.toggle('btn-ghost', !active);
+        });
+        panels.forEach(function (p) {
+          p.hidden = p.id !== tab.getAttribute('data-panel');
+        });
+      }
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () { select(tab); });
+      });
+    })();
+  </script>
+</body>
+</html>

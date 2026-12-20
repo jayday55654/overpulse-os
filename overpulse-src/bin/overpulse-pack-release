@@ -59,10 +59,12 @@ fi
 STAMP="$(date +%Y%m%d)"
 if command -v zstd >/dev/null 2>&1; then
   ARCHIVE="$OUT_ABS/overpulse-os-${VERSION}-${STAMP}.tar.zst"
+  rm -f "$ARCHIVE" "${ARCHIVE}.sha256"
   tar --sort=name -cf - -C "$(dirname "$STAGE_ABS")" "$(basename "$STAGE_ABS")" \
-    | zstd -T0 -19 -q -o "$ARCHIVE"
+    | zstd -T0 -19 -q -f -o "$ARCHIVE"
 else
   ARCHIVE="$OUT_ABS/overpulse-os-${VERSION}-${STAMP}.tar.gz"
+  rm -f "$ARCHIVE" "${ARCHIVE}.sha256"
   tar --sort=name -czf "$ARCHIVE" -C "$(dirname "$STAGE_ABS")" "$(basename "$STAGE_ABS")"
 fi
 

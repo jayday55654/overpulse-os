@@ -12,6 +12,10 @@ UNIFIED="$REPO/overpulse-unified-master-upgrade.sh"
 DESKTOP="$REPO/overpulse-desktop-master.sh"
 PLAYER="$REPO/overpulse-player-master.sh"
 AGENT_SETTINGS="$REPO/overpulse-agent-settings-master.sh"
+AGENT_MASTER="$REPO/overpulse-agent-master.sh"
+THEME_FIXER="$REPO/overpulse-theme-schema-fixer.sh"
+MERGE_HELPER="$REPO/tools/merge-unified-mk.py"
+FIRST_BOOT="$REPO/bin/overpulse-first-boot"
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 [ -f "$MK" ] || fail "missing $MK"
@@ -21,6 +25,10 @@ fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 [ -f "$DESKTOP" ] || fail "missing $DESKTOP"
 [ -f "$PLAYER" ] || fail "missing $PLAYER"
 [ -f "$AGENT_SETTINGS" ] || fail "missing $AGENT_SETTINGS"
+[ -f "$AGENT_MASTER" ] || fail "missing $AGENT_MASTER"
+[ -f "$THEME_FIXER" ] || fail "missing $THEME_FIXER"
+[ -f "$MERGE_HELPER" ] || fail "missing $MERGE_HELPER"
+[ -s "$FIRST_BOOT" ] || fail "missing $FIRST_BOOT"
 [ -f "$REPO/device/overpulse/arm64/AndroidProducts.mk" ] || fail "missing AndroidProducts.mk"
 [ -f "$REPO/device/overpulse/arm64/BoardConfig.mk" ] || fail "missing BoardConfig.mk"
 [ -f "$REPO/device/overpulse/arm64/overpulse.rc" ] || fail "missing overpulse.rc"
@@ -59,6 +67,52 @@ grep -qF 'overpulse-agent-settings-master.sh' "$BUILD" \
   || fail "tools/build-aosp.sh does not run overpulse-agent-settings-master.sh"
 grep -qF 'stage_agent_settings' "$BUILD" \
   || fail "tools/build-aosp.sh does not stage OverPulse Agent Settings"
+grep -qF 'overpulse-agent-master.sh' "$BUILD" \
+  || fail "tools/build-aosp.sh does not run overpulse-agent-master.sh"
+grep -qF 'stage_agent_master' "$BUILD" \
+  || fail "tools/build-aosp.sh does not stage the agent master (PlayHub/UpdateCache.kt)"
+grep -qF 'UpdateCache.kt' "$BUILD" \
+  || fail "tools/build-aosp.sh does not verify UpdateCache.kt"
+grep -qF 'overpulse-theme-schema-fixer.sh' "$BUILD" \
+  || fail "tools/build-aosp.sh does not run overpulse-theme-schema-fixer.sh"
+grep -qF 'stage_theme_schema_fixer' "$BUILD" \
+  || fail "tools/build-aosp.sh does not stage the theme/schema fixer"
+grep -qF 'stage_all 0' "$BUILD" || fail "tools/build-aosp.sh does not run stage_all in stage-only mode"
+grep -qF 'stage_all 1' "$BUILD" || fail "tools/build-aosp.sh does not run stage_all before the build"
+grep -qF -- '--no-inject --no-vbmeta --xz' "$BUILD" \
+  || fail "tools/build-aosp.sh does not pack AndVM .img.xz with --no-inject --no-vbmeta --xz"
+grep -qF 'IMAGE_NAME="${IMAGE_NAME:-overpulse-os-2.6-a18-arm64}"' "$BUILD" \
+  || fail "tools/build-aosp.sh default IMAGE_NAME is not overpulse-os-2.6-a18-arm64"
+# Staging order: agent master + theme fixer must run after the unified base and
+# before the build stage call.
+agent_line="$(grep -n '^  stage_agent_master$' "$BUILD" | head -n 1 | cut -d: -f1)"
+theme_line="$(grep -n '^  stage_theme_schema_fixer$' "$BUILD" | head -n 1 | cut -d: -f1)"
+unified_line="$(grep -n '^  stage_unified_upgrade$' "$BUILD" | head -n 1 | cut -d: -f1)"
+[ -n "$agent_line" ] && [ -n "$theme_line" ] && [ -n "$unified_line" ] \
+  || fail "tools/build-aosp.sh stage_all order is incomplete"
+[ "$unified_line" -lt "$agent_line" ] && [ "$agent_line" -lt "$theme_line" ] \
+  || fail "tools/build-aosp.sh must run unified, then agent master, then theme fixer"
+# Neither writer may overwrite overpulse_unified.mk wholesale; both must merge.
+grep -qF 'tools/merge-unified-mk.py' "$AGENT_MASTER" \
+  || fail "overpulse-agent-master.sh does not merge overpulse_unified.mk"
+grep -qF 'merge-unified-mk.py' "$UNIFIED" \
+  || fail "overpulse-unified-master-upgrade.sh does not merge overpulse_unified.mk"
+if grep -qF '> "$DEVICE_COMMON/overpulse_unified.mk"' "$AGENT_MASTER" "$UNIFIED"; then
+  fail "an OverPulse master still overwrites overpulse_unified.mk wholesale"
+fi
+grep -qF 'copy_canonical_bin "overpulse-first-boot"' "$AGENT_MASTER" \
+  || fail "overpulse-agent-master.sh does not copy the canonical first-boot seeder"
+grep -qF 'copy_canonical_bin "overpulse-set-home"' "$AGENT_MASTER" \
+  || fail "overpulse-agent-master.sh does not copy canonical overpulse-set-home"
+grep -qF 'copy_canonical_bin "overpulse-fetch-models.sh"' "$AGENT_MASTER" \
+  || fail "overpulse-agent-master.sh does not copy canonical overpulse-fetch-models.sh"
+grep -qF 'overpulse-fetch-models.sh' "$FIRST_BOOT" \
+  || fail "overpulse-first-boot does not seed canonical overpulse-fetch-models.sh"
+grep -qF 'overpulse-set-home' "$FIRST_BOOT" \
+  || fail "overpulse-first-boot does not seed canonical overpulse-set-home"
+if grep -qF '> "$DEVICE_COMMON/config/play-certification.json"' "$UNIFIED"; then
+  fail "overpulse-unified-master-upgrade.sh still stages play-certification.json into the image"
+fi
 
 count=0
 while IFS= read -r rel; do

@@ -578,9 +578,15 @@ reboot after install, and uninstall with restore. Record `PASS`, `WARN` or
 
 ## Flashable image and AOSP build
 
-- CI workflows `.github/workflows/build-overpulse.yml` and
-  `.github/workflows/build-img-xz.yml` build the user-space `.tar.gz` and, when
-  a GSI/system image URL is given, the Android image set with
+- Repository-root workflows live in `.github/workflows/` (GitHub ignores
+  `overpulse-src/.github/workflows/`). `.github/workflows/ci.yml` runs hosted
+  syntax, checksum, drift, staging, and unit checks on push/PR;
+  `.github/workflows/build-aosp.yml` runs the native AOSP build on
+  `[self-hosted, linux, x64, aosp]` with
+  `defaults.run.working-directory: overpulse-src` and
+  `IMAGE_NAME: overpulse-os-2.6-a18-arm64`; `.github/workflows/build-overpulse.yml`
+  and `.github/workflows/build-img-xz.yml` build the user-space `.tar.gz` and,
+  when a GSI/system image URL is given, the Android image set with
   `tools/make-android-image.sh`:
   `overpulse-os-2.6-a18-arm64-system.img.xz` (and `.img` when unpacked),
   optional `-vbmeta.img`, `-fastboot-bundle.zip`, and `-SHA256SUMS`. The v2.6
@@ -598,11 +604,16 @@ reboot after install, and uninstall with restore. Record `PASS`, `WARN` or
   non-secret `config/overpulse/models-manifest.json`; see
   [docs/FIRST-BOOT-MODELS.md](docs/FIRST-BOOT-MODELS.md).
 - `.github/workflows/build-aosp.yml` is a manual workflow for a self-hosted
-  runner with enough disk for AOSP. Locally, use `bash tools/build-aosp.sh`
-  (Android 14 default, about 250 GB free disk, JDK 17).
+  runner with enough disk for AOSP; it builds `systemimage` and repacks with
+  `tools/make-android-image.sh --no-inject --no-vbmeta --xz`. Locally, use
+  `bash tools/build-aosp.sh` (Android 14 default, about 250 GB free disk,
+  JDK 17).
 - Run the phone check directly on the phone: `bash tools/device-check.sh`.
   After the first boot run `bash tools/verify-device.sh`. Both run without
-  root or a PC. For PC-based flashing, add `--adb` to either script.
+  root or a PC. For PC-based flashing, add `--adb` to either script. For the
+  Android 18 Beta / AndVM test image run `bash tools/verify-android18-boot.sh`
+  to check the default HOME launcher, crash logcat, WebView provider, SELinux
+  denials, and model-downloader `--check` across two reboots.
 
 Flashing is not a phone-only step. It needs a host PC (Windows, Mac or Linux)
 with `adb`/`fastboot`, an unlocked bootloader and a USB cable. Android
@@ -630,7 +641,7 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `bin/overpulse-pc-launch`, `bin/overpulse-upgrade-manager` | PC compatibility launcher and safe update staging |
 | `overpulse-pc-compat-master.sh`, `tools/test-pc-compat.sh` | PC compatibility audit, manifest merge and safe launcher installer and self-test |
 | `overpulse-gaming-hud-master.sh`, `tools/test-gaming-hud.sh` | Dual Android + PC Gaming AI HUD installer, CLI, overlay, Hub API, and self-test |
-| `bin/overpulse-ultron-advisor`, `bin/overpulse-ultron-ask`, `bin/overpulse-ultron-audit`, `bin/overpulse-first-boot` | Gaming advice, local Ultron Q&A, JSON health audit, and first-boot config/CLI seeder |
+| `bin/overpulse-ultron-advisor`, `bin/overpulse-ultron-ask`, `bin/overpulse-ultron-audit`, `bin/overpulse-first-boot` | Gaming advice, local Ultron Q&A, JSON health audit, and first-boot seeder that uses canonical `bin/` helpers (no embedded copies; verified by `tools/check-first-boot-drift.sh`) |
 | `bin/overpulse-optimize`, `bin/overpulse-pack-release`, `overpulse-suite-master.sh`, `overpulse-master.sh` | State/backup optimizer, stage checksum verifier and release packer, their installer, and the master orchestrator |
 | `install-overpulse-all-in-one.sh`, `tools/test-all-in-one.sh` | All-in-one mood drawer, Navigation Circle, PC compatibility, Gaming AI HUD and Ultron installer and self-test |
 | `overpulse-all-in-one-stager.sh` | Desktop Mode all-in-one stager: theme pack (`desktop-theme.json`, `zorin-layout.json`, `desktop-shell.html`), Linux rootfs slot, `overpulse-desktop-mode` switcher, audit, lock-aware optimizer, release packer, first-boot seeder, corrupt `pc_compat.json` recovery, tool backups, spaced-name packing, and optional AOSP `OverPulseDesktop` scaffold |
@@ -648,7 +659,7 @@ and vendor support needs a device tree (see `docs/AOSP-BUILD.md`).
 | `overpulse-holo-ui-upgrade.sh`, `tools/test-holo-suite.sh` | AOSP 4D Holographic UI, Diamond App Drawer and AI Companion Suite generator and self-test |
 | `overpulse-unified-master-upgrade.sh`, `tools/test-unified-master.sh` | AOSP unified master upgrade: hardware auto-probe, Ultron orb bridge, PC compatibility bridge, Gaming AI HUD, Play certification with nested key-file scanning, private release-key and managed-config exclusion, local-endpoint key safety, automatic stale router regeneration with backup, and self-test |
 | `tools/inject-image.sh` | Inject scripts into an ext4 image |
-| `tools/device-check.sh`, `tools/verify-device.sh` | Phone checks: run on the phone, or with `--adb` from a PC |
+| `tools/device-check.sh`, `tools/verify-device.sh`, `tools/verify-android18-boot.sh` | Phone checks: run on the phone, or with `--adb` from a PC; Android 18 / AndVM boot verifier with two-reboot and mock-adb test |
 | `docs/PHONE-ONLY.md` | Use Overpulse OS with only a phone: Termux, backup, safe exit, recovery |
 | `docs/FLASHING.md` | Bootloader unlock, flashing, restore steps (needs a PC) |
 | `docs/ANDVM.md`, `tools/check-andvm-image.sh`, `tools/test-andvm-image.sh` | AndVM app compatibility guide, ARM64 Android 10–18 Beta GSI checker, and self-test |

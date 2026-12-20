@@ -77,8 +77,12 @@ What the script does:
 3. Copies `device/overpulse/arm64` into the AOSP tree and stages the payload
    files into `device/overpulse/arm64/prebuilt/`.
 4. Runs `overpulse-holo-ui-upgrade.sh`, `overpulse-unified-master-upgrade.sh`,
-   `overpulse-desktop-master.sh`, `overpulse-player-master.sh`, and
-   `overpulse-agent-settings-master.sh` to generate the `OverPulseHoloSuite`
+   `overpulse-desktop-master.sh`, `overpulse-player-master.sh`,
+   `overpulse-agent-settings-master.sh`, `overpulse-agent-master.sh`
+   (including OverPulsePlayHub and `UpdateCache.kt`), and
+   `overpulse-theme-schema-fixer.sh`, then merges the `overpulse_unified.mk`
+   entries from the agent master and unified upgrade without overwriting each
+   other to generate the `OverPulseHoloSuite`
    module in `packages/apps/OverPulseHoloSuite`, the `OverPulseDesktop` Gaming
    Edition module in `vendor/overpulse/packages/apps/OverPulseDesktop`, the
    `OverPulsePlayer` module in `packages/apps/OverPulsePlayer`, the
@@ -100,10 +104,10 @@ What the script does:
 
 Outputs in `dist/aosp/`:
 
-- `overpulse-os-2.5-aosp-arm64-system.img` (sparse ext4; passes the AndVM compatibility check)
-- `overpulse-os-2.5-aosp-arm64-vbmeta.img` (AVB flags 3; not needed by AndVM)
-- `overpulse-os-2.5-aosp-arm64-fastboot-bundle.zip` (includes `system.img`, `ANDVM.md`, and the AndVM checker)
-- `overpulse-os-2.5-aosp-arm64-SHA256SUMS`
+- `overpulse-os-2.6-a18-arm64-system.img` (sparse ext4; passes the AndVM compatibility check)
+- `overpulse-os-2.6-a18-arm64-vbmeta.img` (AVB flags 3; not needed by AndVM)
+- `overpulse-os-2.6-a18-arm64-fastboot-bundle.zip` (includes `system.img`, `ANDVM.md`, and the AndVM checker)
+- `overpulse-os-2.6-a18-arm64-SHA256SUMS`
 
 The target phone must be 64-bit ARM (`arm64-v8a`), Android 8.0 (API 26) or
 newer, with at least 2 GB RAM and 1 GB free storage (4 GB RAM or more is
@@ -141,7 +145,7 @@ handle conflicts without losing local edits.
 | `AOSP_VARIANT` | `userdebug` | Build variant (`userdebug` or `user`) |
 | `JOBS` | `nproc` | Parallel build jobs |
 | `OUT_DIR` | `dist/aosp` | Final output folder |
-| `IMAGE_NAME` | `overpulse-os-2.5-aosp-arm64` (protected build script default; override as needed) | Output file prefix |
+| `IMAGE_NAME` | `overpulse-os-2.6-a18-arm64` (build script default; override as needed) | Output file prefix |
 | `OVERPULSE_MIN_DISK_GB` | `250` | Disk check threshold |
 | `OVERPULSE_SKIP_DISK_CHECK` | `0` | Set `1` to skip the disk check |
 | `OVERPULSE_SKIP_JAVA_CHECK` | `0` | Set `1` to skip the JDK 17 check |
@@ -413,10 +417,24 @@ hardware.
 
 ## GitHub Actions
 
+The workflows live at the **repository root** `.github/workflows/` (GitHub
+ignores workflow files under `overpulse-src/.github/`).
+
 `.github/workflows/build-aosp.yml` is a manual (`workflow_dispatch`) workflow
 for a **self-hosted runner** with labels `self-hosted`, `linux`, `x64`, `aosp`.
-GitHub-hosted runners do not have the disk or time for AOSP. The workflow runs
-`bash tools/build-aosp.sh` and uploads the image set from `dist/aosp/`.
+GitHub-hosted runners do not have the disk or time for AOSP. It sets
+`defaults.run.working-directory: overpulse-src`, `IMAGE_NAME:
+overpulse-os-2.6-a18-arm64`, runs `bash tools/build-aosp.sh` with
+`OVERPULSE_SKIP_PACK=1`, then repacks the built `system.img` with `bash
+tools/make-android-image.sh --no-inject --no-vbmeta --xz --out-dir
+"$GITHUB_WORKSPACE/overpulse-src/dist/aosp" --name "$IMAGE_NAME"` and uploads
+the image set from `overpulse-src/dist/aosp/`.
+
+`.github/workflows/ci.yml` is the lightweight GitHub-hosted workflow for push,
+pull request, and manual runs. It checks shell/Python syntax, `SHA256SUMS`,
+byte-for-byte first-boot canonical drift, product/schema/setup/Hub sync,
+`tools/build-aosp.sh --stage-only`, and the host unit tests (including the
+Android 18/AndVM boot verifier with mock adb).
 
 Typical self-hosted runner setup: one Ubuntu machine with 32 GB RAM and 400 GB
 SSD. Register the runner with the labels above, then start the workflow from
@@ -456,4 +474,7 @@ validate it with a full AOSP build and a real-device test. Real test steps and
 a report template are in `docs/TESTING.md`. Run `tools/device-check.sh` on the
 phone before a flash (or add `--adb` to run it from a PC) and run
 `tools/verify-device.sh` after the first boot. Both run on the phone without
-root or a PC by default.
+root or a PC by default. For an Android 18 Beta / AndVM test image, run
+`bash tools/verify-android18-boot.sh --adb` to check the single working HOME
+launcher, crash logcat, WebView provider, SELinux denials, model downloader
+`--check`, and two normal reboots, then read its pass/fail report.

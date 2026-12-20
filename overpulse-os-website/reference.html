@@ -26,6 +26,7 @@
         <a href="reference.html" aria-current="page">Reference</a>
         <a href="agent-settings.html">Agent Settings</a>
         <a href="download.html">Download</a>
+        <a href="https://jayday55654.github.io/overpulse-os-website-/playhub/">PlayHub preview</a>
         <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
       </nav>
     </div>
@@ -203,6 +204,7 @@
               <li>The Store preview covers free games, optional creator support, a local demo wallet, and partner tools. It processes no real payments.</li>
             </ul>
             <div class="hero-actions">
+              <a class="btn btn-primary btn-small" href="https://jayday55654.github.io/overpulse-os-website-/playhub/">Open PlayHub preview</a>
               <a class="btn btn-ghost btn-small" href="features.html#playhub">PlayHub features</a>
               <a class="btn btn-ghost btn-small" href="store.html">Store preview</a>
             </div>
@@ -215,7 +217,7 @@
 <span class="prompt">$</span> bash overpulse-src/overpulse-agent-master.sh --check-only
 
 <span class="comment"># Missing dist/ stops staging before stage or release writes.</span>
-<span class="comment"># A standalone PlayHub web preview link is not reachable at this time.</span></pre>
+<span class="comment"># Public PlayHub preview: https://jayday55654.github.io/overpulse-os-website-/playhub/</span></pre>
           </div>
         </div>
       </div>
@@ -306,8 +308,8 @@ llama-server \
           <article class="card">
             <span class="status-tag live">Available now · AndVM</span>
             <h3 style="margin-top: 16px;">overpulse-os-2.6-a18-arm64-system.img.xz</h3>
-            <p>Size: <strong>1,781,443,220 bytes (1698.9 MiB)</strong></p>
-            <p>SHA-256: <code style="overflow-wrap: anywhere;">618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a</code></p>
+            <p>Size: <strong>1,781,449,980 bytes (1698.9 MiB)</strong></p>
+            <p>SHA-256: <code style="overflow-wrap: anywhere;">87b6777339e005a37e5dff8627f59296fe3549337bc6f8786cef8567f5bb2772</code></p>
             <ul class="check-list">
               <li>Android sparse magic <code>3a ff 26 ed</code>; <code>e2fsck</code> clean; <code>xz -t</code> passes</li>
               <li>Import <code>system</code> partition only; no <code>vbmeta</code>; do not unzip IMG.XZ for AndVM</li>
@@ -322,7 +324,7 @@ llama-server \
           <div class="terminal">
             <div class="terminal-bar"><i></i><i></i><i></i><span>verify image</span></div>
             <pre><span class="prompt">$</span> sha256sum overpulse-os-2.6-a18-arm64-system.img.xz
-<span class="comment">618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a</span>
+<span class="comment">87b6777339e005a37e5dff8627f59296fe3549337bc6f8786cef8567f5bb2772</span>
 <span class="prompt">$</span> xz -t overpulse-os-2.6-a18-arm64-system.img.xz
 <span class="prompt">$</span> bash overpulse-src/tools/check-andvm-image.sh <span class="accent">system.img</span>
 <span class="prompt">$</span> bash overpulse-src/tools/check-aosp-product.sh

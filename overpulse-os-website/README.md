@@ -14,7 +14,8 @@ AI Agent Settings guide.
   no payments)
 - `reference.html` — Full master-script, command, config, and release reference
 - `agent-settings.html` — AI Agent Settings / Ultron bridge guide
-- `download.html` — Download details, PlayHub preview status, and release status
+- `download.html` — Download details, PlayHub preview, and release status
+- `playhub/index.html` — Public interactive PlayHub preview (four tabs, local only, no keys or network calls)
 - `404.html` — Not-found page
 - `styles.css` — Shared styles
 - `assets/logo.svg`, `assets/favicon.svg` — Brand icons
@@ -41,8 +42,10 @@ The OverPulse OS v2.6 Beta Full OS image for AndVM is available now:
 (Android 18 Beta ARM64 GMS GSI system image, `system` partition only, no
 `vbmeta`). The full AOSP flashable image is not publicly released yet.
 OverPulse PlayHub is included in the v2.6 image as an app and in the Desktop
-Hub. The standalone PlayHub Web/PWA preview link is not reachable at this
-time.
+Hub. The public PlayHub preview is live at
+https://jayday55654.github.io/overpulse-os-website-/playhub/ and switches
+through Games, Online Streaming, Steam Install, and GameHub with no keys or
+network calls.
 
 The Store page is a demo preview. Games are free; demo coins are stored only
 in the browser, no real payments are processed, and no payouts are live.
@@ -53,5 +56,6 @@ in the browser, no real payments are processed, and no payouts are live.
 - v2.6 release: https://github.com/jayday55654/overpulse-os/releases/tag/v2.6
 - v2.6 AndVM image: https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz
 - Live website: https://jayday55654.github.io/overpulse-os-website-/
+- PlayHub preview: https://jayday55654.github.io/overpulse-os-website-/playhub/
 
 This repository contains only the static website. It does not contain API keys, secrets, certificates, or build outputs.

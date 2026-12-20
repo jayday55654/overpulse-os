@@ -318,7 +318,7 @@ Copy this table into an issue or a file under `reports/` for each phone:
 
 - Model / codename:
 - Stock build ID and Android version (before flash):
-- Image tested: (GSI `overpulse-os-2.6-a18-arm64-system.img.xz` or AOSP `overpulse-os-2.5-aosp-arm64-system.img`, commit/tag):
+- Image tested: (GSI `overpulse-os-2.6-a18-arm64-system.img.xz` or AOSP `overpulse-os-2.6-a18-arm64-system.img`, commit/tag):
 - Partition layout: A-only / A/B, dynamic: yes/no, slot used:
 - Bootloader unlock method:
 - Flash method: bootloader / fastbootd / Termux only

@@ -79,7 +79,6 @@ required=(
   "$COMMON/bin/overpulse-play-certify"
   "$COMMON/init/init.overpulse.holo.rc"
   "$COMMON/config/pc-compat.json"
-  "$COMMON/config/play-certification.json"
   "$COMMON/config/release-keys.env.example"
   "$COMMON/bin/overpulse-gaming-hud"
   "$COMMON/bin/overpulse-ultron-advisor"
@@ -215,7 +214,7 @@ ok "PC compatibility bridge (FEX/Box64/Proton) is wired into the GAMING section"
 UNIFIEDMK="$COMMON/overpulse_unified.mk"
 for needle in "PRODUCT_COPY_FILES +=" "overpulse-ai-autoprobe" "overpulse-ai-route" \
   "overpulse-pc-compat" "overpulse-play-certify" "init.overpulse.holo.rc" \
-  "pc-compat.json" "play-certification.json" "overpulse-gaming-hud" \
+  "pc-compat.json" "overpulse-gaming-hud" \
   "overpulse-ultron-advisor" "overpulse-ultron-ask" "overpulse-ultron-audit" \
   "overpulse-optimize" "overpulse-pack-release" \
   "overpulse-first-boot" "gaming-hud.json" "desktop.json" "gaming-hud-overlay.html"; do
@@ -245,10 +244,16 @@ done
 [ -x "$STAGE/system/bin/overpulse-first-boot" ] || fail "staged first-boot seeder missing or not executable"
 cmp -s "$REPO/bin/overpulse-first-boot" "$STAGE/system/bin/overpulse-first-boot" \
   || fail "staged first-boot seeder differs from repo copy"
-for cfg in pc-compat.json play-certification.json gaming-hud.json desktop.json; do
+for cfg in pc-compat.json gaming-hud.json desktop.json; do
   [ -s "$STAGE/system/etc/overpulse/$cfg" ] || fail "staged config missing: $cfg"
   cmp -s "$HOME_DIR/.config/overpulse/$cfg" "$STAGE/system/etc/overpulse/$cfg" || fail "staged config differs: $cfg"
 done
+if find "$AOSP_ROOT/device" "$STAGE" \( -name 'play-certification.json' -o -name 'cloud-keys.env' \) -print -quit | grep -q .; then
+  fail "secret-named file was staged into AOSP device tree or stage"
+fi
+if grep -qF 'play-certification.json:' "$UNIFIEDMK"; then
+  fail "overpulse_unified.mk must not copy play-certification.json"
+fi
 for html in lockscreen-mood-drawer.html nav-circle-overlay.html gaming-hud-overlay.html; do
   [ -s "$STAGE/system/etc/overpulse/ui/$html" ] || fail "staged UI fragment missing: $html"
 done

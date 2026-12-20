@@ -10,8 +10,10 @@
 # Read docs/AOSP-BUILD.md first. Env overrides:
 #   AOSP_DIR (default $HOME/aosp), AOSP_TAG (android-14.0.0_r1),
 #   AOSP_MANIFEST_URL, PRODUCT (overpulse_arm64), AOSP_RELEASE (trunk_staging),
-#   AOSP_VARIANT (userdebug), JOBS, OUT_DIR, IMAGE_NAME, OVERPULSE_MIN_DISK_GB,
-#   OVERPULSE_SKIP_DISK_CHECK=1, OVERPULSE_SKIP_JAVA_CHECK=1.
+#   AOSP_VARIANT (userdebug), JOBS, OUT_DIR,
+#   IMAGE_NAME (overpulse-os-2.6-a18-arm64), OVERPULSE_MIN_DISK_GB,
+#   OVERPULSE_SKIP_DISK_CHECK=1, OVERPULSE_SKIP_JAVA_CHECK=1,
+#   OVERPULSE_SKIP_PACK=1 (leave system.img for the workflow repack step).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,10 +28,32 @@ AOSP_VARIANT="${AOSP_VARIANT:-userdebug}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 OUT_DIR="${OUT_DIR:-$REPO/dist/aosp}"
 MIN_DISK_GB="${OVERPULSE_MIN_DISK_GB:-250}"
-IMAGE_NAME="${IMAGE_NAME:-overpulse-os-2.5-aosp-arm64}"
+IMAGE_NAME="${IMAGE_NAME:-overpulse-os-2.6-a18-arm64}"
+
+STAGING_HOME="$(mktemp -d "${TMPDIR:-/tmp}/overpulse-aosp-stage.XXXXXX")"
+cleanup_staging() { [ -n "${STAGING_HOME:-}" ] && rm -rf "$STAGING_HOME"; }
+trap cleanup_staging EXIT
 
 die() { printf 'build-aosp: %s\n' "$*" >&2; exit 1; }
 note() { printf 'build-aosp: %s\n' "$*"; }
+
+run_with_overpulse_env() {
+  (
+    export HOME="$STAGING_HOME"
+    export OVERPULSE_STAGE_ROOT="$STAGING_HOME/overpulse-os-stage"
+    export OVERPULSE_BIN_DIR="$STAGING_HOME/bin"
+    export OVERPULSE_CFG_DIR="$STAGING_HOME/.config/overpulse"
+    export OVERPULSE_AICORE_DIR="$STAGING_HOME/.config/overpulse/aicore"
+    export OVERPULSE_STATE_DIR="$STAGING_HOME/.local/state/overpulse"
+    export OVERPULSE_WORKLOAD_LOCK="$STAGING_HOME/.local/state/aicore/active_workload"
+    export OVERPULSE_SLOTS_JSON="$STAGING_HOME/.local/share/aicore/slots.json"
+    export OVERPULSE_RELEASE_OUT="$STAGING_HOME/overpulse-releases"
+    export OVERPULSE_REPO_ROOT="$REPO"
+    export OVERPULSE_VERSION="${OVERPULSE_VERSION:-2.6}"
+    export AOSP_ROOT="$AOSP_DIR"
+    "$@"
+  )
+}
 
 usage() {
   cat <<'EOF'
@@ -40,8 +64,9 @@ the image set into dist/aosp (or OUT_DIR).
 
   --stage-only   Only copy the Overpulse product tree and payload files into
                  $AOSP_DIR/device/overpulse/arm64, generate the OverPulse Holo
-                 Suite, unified upgrade, Desktop Gaming Edition, and Mobile
-                 Player, then exit.
+                 Suite, unified upgrade, Desktop Gaming Edition, Mobile Player,
+                 Agent Settings, agent master (PlayHub + UpdateCache.kt), and run
+                 the theme/schema fixer, then exit.
                  Useful to check paths before a long build.
   -h, --help     Show this help.
 
@@ -183,7 +208,7 @@ stage_unified_upgrade() {
   [ -f "$REPO/overpulse-unified-master-upgrade.sh" ] || die "missing repo file: overpulse-unified-master-upgrade.sh"
   OVERPULSE_SKIP_USER_SPACE=1 AOSP_ROOT="$AOSP_DIR" bash "$REPO/overpulse-unified-master-upgrade.sh" apply \
     || die "cannot stage unified master upgrade"
-  note "staged unified master upgrade (auto-probe, Ultron orb, PC compat bridge, Play cert) in $AOSP_DIR/device/overpulse/common"
+  note "staged unified master upgrade (auto-probe, Ultron orb, PC compat bridge) in $AOSP_DIR/device/overpulse/common"
 }
 
 stage_desktop_master() {
@@ -209,12 +234,99 @@ stage_agent_settings() {
   note "staged OverPulse Agent Settings in $AOSP_DIR/packages/apps/OverPulseAgentSettings, device/overpulse/common/sepolicy, and SystemUI loopback config"
 }
 
-stage_device_tree
-stage_holo_suite
-stage_unified_upgrade
-stage_desktop_master
-stage_player_master
-stage_agent_settings 0
+stage_agent_master() {
+  [ -f "$REPO/overpulse-agent-master.sh" ] || die "missing repo file: overpulse-agent-master.sh"
+  [ -f "$REPO/tools/merge-unified-mk.py" ] || die "missing repo file: tools/merge-unified-mk.py"
+  run_with_overpulse_env bash "$REPO/overpulse-agent-master.sh" \
+    || die "cannot stage OverPulse agent master (PlayHub/UpdateCache.kt)"
+  local playhub="$AOSP_DIR/vendor/overpulse/packages/apps/OverPulsePlayHub"
+  local common="$AOSP_DIR/device/overpulse/common"
+  [ -s "$playhub/src/com/overpulse/playhub/MainActivity.kt" ] || die "agent master did not generate PlayHub MainActivity.kt"
+  [ -s "$playhub/src/com/overpulse/playhub/UpdateCache.kt" ] || die "agent master did not generate PlayHub UpdateCache.kt"
+  [ -x "$common/bin/overpulse-first-boot" ] || die "agent master did not stage overpulse-first-boot"
+  cmp -s "$REPO/bin/overpulse-first-boot" "$common/bin/overpulse-first-boot" \
+    || die "staged overpulse-first-boot differs from canonical repo copy"
+  cmp -s "$REPO/bin/overpulse-set-home" "$common/bin/overpulse-set-home" \
+    || die "staged overpulse-set-home differs from canonical repo copy"
+  cmp -s "$REPO/bin/overpulse-fetch-models.sh" "$common/bin/overpulse-fetch-models.sh" \
+    || die "staged overpulse-fetch-models.sh differs from canonical repo copy"
+  local prebuilt="$AOSP_DIR/device/overpulse/arm64/prebuilt/overpulse-os"
+  if [ -f "$REPO/hub-ui/index.html" ] && [ -f "$prebuilt/hub-ui/index.html" ]; then
+    install -m 0644 "$REPO/hub-ui/index.html" "$prebuilt/hub-ui/index.html"
+  fi
+  if [ -f "$REPO/overpulse-all-in.sh" ] && [ -f "$prebuilt/overpulse-all-in.sh" ]; then
+    install -m 0755 "$REPO/overpulse-all-in.sh" "$prebuilt/overpulse-all-in.sh"
+  fi
+  note "staged agent master (OverPulsePlayHub, UpdateCache.kt, canonical tools) and merged overpulse_unified.mk"
+}
+
+stage_theme_schema_fixer() {
+  [ -f "$REPO/overpulse-theme-schema-fixer.sh" ] || die "missing repo file: overpulse-theme-schema-fixer.sh"
+  local report="$STAGING_HOME/theme-fixer.json"
+  run_with_overpulse_env bash "$REPO/overpulse-theme-schema-fixer.sh" --apply > "$report" \
+    || { [ -f "$report" ] && sed -n '1,120p' "$report" >&2; die "theme/schema fixer failed"; }
+  python3 - "$report" <<'PY' || die "theme/schema fixer did not pass"
+import json, sys
+result = json.load(open(sys.argv[1], encoding="utf-8"))
+if result.get("result") != "PASS" or result.get("finding_count") != 0:
+    raise SystemExit("theme/schema fixer did not pass: " + json.dumps(result)[:1200])
+print("build-aosp: theme/schema fixer: PASS")
+PY
+  local stage="$STAGING_HOME/overpulse-os-stage"
+  local cfg="$AOSP_DIR/device/overpulse/common/config"
+  local common="$AOSP_DIR/device/overpulse/common"
+  mkdir -p "$cfg/aicore" "$cfg/desktop" "$common/bin"
+  local rel
+  for rel in \
+    hub-manifest.json \
+    dex-parity.json \
+    control-center.json \
+    audio-eq.json \
+    desktop/dex-parity.json \
+    aicore/slots.json \
+    ai-slots.json; do
+    [ -f "$stage/system/etc/overpulse/$rel" ] || die "theme fixer stage missing: $rel"
+  done
+  install -m 0644 "$stage/system/etc/overpulse/hub-manifest.json" "$cfg/hub-manifest.json"
+  install -m 0644 "$stage/system/etc/overpulse/dex-parity.json" "$cfg/dex-parity.json"
+  install -m 0644 "$stage/system/etc/overpulse/control-center.json" "$cfg/control-center.json"
+  install -m 0644 "$stage/system/etc/overpulse/audio-eq.json" "$cfg/audio-eq.json"
+  install -m 0644 "$stage/system/etc/overpulse/desktop/dex-parity.json" "$cfg/desktop/dex-parity.json"
+  install -m 0644 "$stage/system/etc/overpulse/aicore/slots.json" "$cfg/aicore/slots.json"
+  install -m 0644 "$stage/system/etc/overpulse/ai-slots.json" "$cfg/aicore/ai-slots.json"
+  local tool base
+  for tool in "$stage/system/bin"/overpulse-*; do
+    [ -f "$tool" ] || continue
+    base="$(basename "$tool")"
+    case "$base" in
+      cloud-keys.env|play-certification.json) continue ;;
+    esac
+    install -m 0755 "$tool" "$common/bin/$base"
+  done
+  if find "$common" \( -name 'cloud-keys.env' -o -name 'play-certification.json' \) -print -quit | grep -q .; then
+    die "secret-named file staged into AOSP device tree"
+  fi
+  if grep -qF 'play-certification.json:' "$common/overpulse_unified.mk"; then
+    die "overpulse_unified.mk must not copy play-certification.json"
+  fi
+  cmp -s "$REPO/bin/overpulse-first-boot" "$common/bin/overpulse-first-boot" \
+    || die "theme/schema fixer altered canonical overpulse-first-boot"
+  note "theme/schema fixer PASS; copied repaired configs and tools into $common"
+}
+
+stage_all() {
+  local require_systemui="${1:-0}"
+  stage_device_tree
+  stage_holo_suite
+  stage_unified_upgrade
+  stage_desktop_master
+  stage_player_master
+  stage_agent_settings "$require_systemui"
+  stage_agent_master
+  stage_theme_schema_fixer
+}
+
+stage_all 0
 
 if [ "$STAGE_ONLY" = 1 ]; then
   note "stage-only done; nothing was synced or built"
@@ -228,12 +340,7 @@ if [ ! -d "$AOSP_DIR/.repo" ]; then
 fi
 note "repo sync -c -j$JOBS (downloads about 80-100 GB; can take hours)"
 ( cd "$AOSP_DIR" && "$REPO_BIN" sync -c -j"$JOBS" --force-sync --no-clone-bundle ) || die "repo sync failed"
-stage_device_tree
-stage_holo_suite
-stage_unified_upgrade
-stage_desktop_master
-stage_player_master
-stage_agent_settings 1
+stage_all 1
 
 note "lunch ${PRODUCT}-${AOSP_RELEASE}-${AOSP_VARIANT}"
 cd "$AOSP_DIR"
@@ -249,13 +356,18 @@ m -j"$JOBS" systemimage || die "AOSP build failed"
 SYS="$AOSP_DIR/out/target/product/$PRODUCT/system.img"
 [ -f "$SYS" ] || die "AOSP finished but $SYS is missing"
 
+if [ "${OVERPULSE_SKIP_PACK:-0}" = "1" ]; then
+  note "OVERPULSE_SKIP_PACK=1: leaving $SYS for the workflow final repack step"
+  exit 0
+fi
+
 AVBTOOL="${AVBTOOL:-$AOSP_DIR/external/avb/avbtool.py}"
 if [ ! -f "$AVBTOOL" ]; then
   die "avbtool.py not found at $AVBTOOL; set AVBTOOL or use --no-vbmeta path in docs"
 fi
-note "packing AOSP system image into $OUT_DIR"
-AVBTOOL="$AVBTOOL" bash "$HERE/make-android-image.sh" --no-inject --zip \
+note "packing AOSP system image into $OUT_DIR (AndVM .img.xz, no vbmeta)"
+AVBTOOL="$AVBTOOL" bash "$HERE/make-android-image.sh" --no-inject --no-vbmeta --xz \
   --out-dir "$OUT_DIR" --name "$IMAGE_NAME" "$SYS" || die "packing failed"
 
-note "done: $OUT_DIR/$IMAGE_NAME-system.img"
+note "done: $OUT_DIR/$IMAGE_NAME-system.img.xz"
 note "flash steps: docs/FLASHING.md; hardware tests: docs/TESTING.md"

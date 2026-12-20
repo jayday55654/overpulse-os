@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Overpulse OS Optimizer + Release Packer installer.
 # Installs overpulse-optimize and overpulse-pack-release into user bin and the
-# staged AOSP bundle, updates the staged first-boot seeder with rollback safety,
-# and can pack a verified release archive. It never needs root.
+# staged AOSP bundle, installs the canonical staged first-boot seeder with
+# backup safety, and can pack a verified release archive. It never needs root.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,8 +28,9 @@ Installs into user bin and the stage bundle:
   ~/bin/overpulse-pack-release
   ~/overpulse-os-stage/system/bin/overpulse-optimize
   ~/overpulse-os-stage/system/bin/overpulse-pack-release
-Patches (or seeds) ~/overpulse-os-stage/system/bin/overpulse-first-boot so it
-also seeds those tools. Old files are backed up under
+Copies the canonical repo bin/overpulse-first-boot into
+~/overpulse-os-stage/system/bin/overpulse-first-boot (no inline patching).
+Old files are backed up under
 ~/.local/state/overpulse/suite-backups/<timestamp>.
 
 Options:
@@ -58,10 +59,6 @@ while [ "$#" -gt 0 ]; do
 done
 
 install_tools() {
-  command -v python3 >/dev/null 2>&1 || {
-    echo "python3 is required for first-boot patch safety." >&2
-    exit 1
-  }
   local src_opt="$HERE/bin/overpulse-optimize"
   local src_pack="$HERE/bin/overpulse-pack-release"
   local src_fb="$HERE/bin/overpulse-first-boot"
@@ -96,57 +93,14 @@ install_tools() {
   bash -n "$BIN_DIR/overpulse-pack-release"
 
   local first_boot="$STAGE_BIN/overpulse-first-boot"
-  local fb_backup="$backup_dir/overpulse-first-boot.bak"
-  local fb_had_file=0
-  if [ -f "$first_boot" ]; then
-    fb_had_file=1
-    if [ ! -f "$fb_backup" ]; then
-      cp "$first_boot" "$fb_backup"
-    fi
-    python3 - "$first_boot" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-src = path.read_text(encoding="utf-8")
-names = ("overpulse-optimize", "overpulse-pack-release")
-missing = [name for name in names if name not in src]
-
-if missing:
-    pattern = re.compile(r'(for\s+b\s+in\s+)([\s\S]*?)(\s*;\s*do|\s*\n\s*do)', re.MULTILINE)
-    match = pattern.search(src)
-    if match:
-        prefix, items, suffix = match.groups()
-        if "\\" in items:
-            addition = "".join(f" \\\n  {name}" for name in missing)
-        else:
-            addition = "".join(f" {name}" for name in missing)
-        src = src[:match.start()] + prefix + items + addition + suffix + src[match.end():]
-    else:
-        for name in missing:
-            src += (
-                f'\nif [ -f "$BIN_SRC/{name}" ] && [ ! -f "$BIN/{name}" ]; then\n'
-                f'  cp "$BIN_SRC/{name}" "$BIN/{name}"\n'
-                f'  chmod +x "$BIN/{name}"\n'
-                'fi\n'
-            )
-    path.write_text(src, encoding="utf-8")
-PY
-    if ! bash -n "$first_boot"; then
-      if [ "$fb_had_file" = 1 ] && [ -f "$fb_backup" ]; then
-        cp "$fb_backup" "$first_boot"
-      else
-        rm -f "$first_boot"
-      fi
-      echo "Error: bash -n failed on overpulse-first-boot; restored backup." >&2
-      exit 1
-    fi
-  else
-    cp "$src_fb" "$first_boot"
-    chmod 0755 "$first_boot"
-    bash -n "$first_boot"
-  fi
+  # Canonical single source of truth: always install the repo seeder verbatim.
+  cp "$src_fb" "$first_boot"
+  chmod 0755 "$first_boot"
+  bash -n "$first_boot"
+  cmp -s "$src_fb" "$first_boot" || {
+    echo "Error: copied overpulse-first-boot differs from canonical repo file." >&2
+    exit 1
+  }
 
   echo "Installed: $BIN_DIR/overpulse-optimize"
   echo "Installed: $BIN_DIR/overpulse-pack-release"

@@ -130,6 +130,29 @@ atomic_write() {
   mv -f "$tmp" "$target"
 }
 
+resolve_repo_file() {
+  local rel="$1" base
+  for base in "$REPO_ROOT" "$SCRIPT_DIR"; do
+    if [ -f "$base/$rel" ]; then
+      printf '%s\n' "$base/$rel"
+      return 0
+    fi
+  done
+  return 1
+}
+
+copy_canonical_bin() {
+  local src_name="$1" dest="$2" src
+  src="$(resolve_repo_file "bin/$src_name")" || {
+    echo "[AGENT_ERR] missing canonical repo file: bin/$src_name" >&2
+    exit 1
+  }
+  mkdir -p "$(dirname "$dest")"
+  backup_if_exists "$dest"
+  cp -f "$src" "$dest"
+  chmod 0755 "$dest"
+}
+
 overpulse_audit_and_merge_slots() {
   local mode="${1:-apply}"
   local slots_file="${2:-${OVERPULSE_SHARE_DIR:-${HOME:-/data/local/tmp}/.local/share/aicore}/slots.json}"
@@ -590,6 +613,7 @@ tools = [
     "overpulse-desktop-mode", "overpulse-ai-route", "overpulse-ai-slot",
     "overpulse-pc-compat", "overpulse-convert", "overpulse-ultron-audit",
     "overpulse-optimize", "overpulse-first-boot", "overpulse-pack-release",
+    "overpulse-fetch-models", "overpulse-fetch-models.sh", "overpulse-set-home",
 ]
 for t in tools:
     p = stage / "system/bin" / t
@@ -1236,48 +1260,11 @@ case "$cmd" in
 esac
 EOF
 
-atomic_write "$STAGE_BIN/overpulse-ai-slot" 0755 <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-SLOTS="${OVERPULSE_SLOTS_JSON:-$HOME/.local/share/aicore/slots.json}"
-if [ ! -f "$SLOTS" ]; then
-  STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$HOME/overpulse-os-stage}"
-  if [ -f "$STAGE_ROOT/system/etc/overpulse/aicore/slots.json" ]; then
-    SLOTS="$STAGE_ROOT/system/etc/overpulse/aicore/slots.json"
-  elif [ -f "/system/etc/overpulse/aicore/slots.json" ]; then
-    SLOTS="/system/etc/overpulse/aicore/slots.json"
-  fi
-fi
-python3 - "$SLOTS" "${1:-list}" "${2:-}" <<'PY'
-import json, os, sys, tempfile
-from pathlib import Path
-p, cmd, arg = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
-data = json.loads(p.read_text("utf-8")) if p.exists() else {"active_slot": "local", "slots": {}}
-slots = data.get("slots", {})
-if cmd == "use" and arg in slots:
-    data["active_slot"] = arg
-    p.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".slots.", dir=str(p.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(json.dumps(data, indent=2) + "\n")
-        os.chmod(tmp, 0o644)
-        os.replace(tmp, p)
-    except Exception:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
-    print(f"active_slot={arg}")
-else:
-    active = data.get("active_slot")
-    for k, v in slots.items():
-        mark = "*" if k == active else " "
-        print(f"{mark} {k:10s} provider={v.get('provider','')} model={v.get('model','')} endpoint={v.get('endpoint','')}")
-PY
-EOF
+copy_canonical_bin "overpulse-ai-slot" "$STAGE_BIN/overpulse-ai-slot"
 
 atomic_write "$STAGE_BIN/overpulse-ai-route" 0755 <<'EOF'
 #!/usr/bin/env bash
+# Loopback bypass hosts: 127.0.0.1,localhost (NO_PROXY/no_proxy; ProxyHandler({}))
 set -euo pipefail
 HOME_DIR="${HOME:-/data/local/tmp}"
 STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$HOME_DIR/overpulse-os-stage}"
@@ -1430,210 +1417,10 @@ else
 fi
 EOF
 
-atomic_write "$STAGE_BIN/overpulse-ultron-audit" 0755 <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-USER_HOME="${HOME:-/data/local/tmp}"
-LOCK_FILE="${OVERPULSE_WORKLOAD_LOCK:-$USER_HOME/.local/state/aicore/active_workload}"
-STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$USER_HOME/overpulse-os-stage}"
-python3 - "$USER_HOME" "$LOCK_FILE" "$STAGE_ROOT" <<'PY'
-import json, os, sys, urllib.request
-from pathlib import Path
-home, lock_path, stage_root = map(Path, sys.argv[1:4])
-tools = [
-    "overpulse-desktop-mode", "overpulse-ai-route", "overpulse-ai-slot",
-    "overpulse-pc-compat", "overpulse-convert", "overpulse-ultron-audit",
-    "overpulse-optimize", "overpulse-first-boot", "overpulse-pack-release"
-]
-for var in ("NO_PROXY", "no_proxy"):
-    parts = [p.strip() for p in os.environ.get(var, "").split(",") if p.strip()]
-    for host in ("127.0.0.1", "localhost"):
-        if host not in parts:
-            parts.append(host)
-    os.environ[var] = ",".join(parts)
-reachable = False
-endpoint = ""
-opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-for port in (8080, 8081):
-    for url in (f"http://127.0.0.1:{port}/v1/models", f"http://127.0.0.1:{port}/health"):
-        try:
-            with opener.open(url, timeout=1.5) as r:
-                if 200 <= r.status < 300:
-                    reachable = True
-                    endpoint = f"127.0.0.1:{port}"
-                    break
-        except Exception:
-            pass
-    if reachable:
-        break
-print(json.dumps({
-    "workload_lock_active": lock_path.exists() or Path("/data/local/overpulse/state/active_workload").exists(),
-    "dex_parity_staged": (stage_root / "system/etc/overpulse/desktop/dex-parity.json").exists(),
-    "dual_slots_staged": (stage_root / "system/etc/overpulse/aicore/slots.json").exists() and (stage_root / "system/etc/overpulse/ai-slots.json").exists(),
-    "filee_addon_staged": (stage_root / "system/etc/overpulse/linux/addons/filee/manifest.json").exists(),
-    "playhub_staged": (stage_root / "system/etc/overpulse/playhub-ui").exists(),
-    "ultron_reachable": reachable,
-    "ultron_endpoint": endpoint,
-    "tools": {t: {"in_bin": (home / "bin" / t).exists(), "in_stage": (stage_root / "system/bin" / t).exists(), "executable": os.access(stage_root / "system/bin" / t, os.X_OK)} for t in tools}
-}, indent=2))
-PY
-EOF
-
-atomic_write "$STAGE_BIN/overpulse-optimize" 0755 <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-USER_HOME="${HOME:-/data/local/tmp}"
-CFG_DIR="${OVERPULSE_CFG_DIR:-$USER_HOME/.config/overpulse}"
-STATE_DIR="${OVERPULSE_STATE_DIR:-$USER_HOME/.local/state/overpulse}"
-mkdir -p "$CFG_DIR" "$STATE_DIR"
-
-if [ -n "${OVERPULSE_WORKLOAD_LOCK:-}" ]; then
-  [ -e "$OVERPULSE_WORKLOAD_LOCK" ] && { printf '{"status":"deferred","reason":"active_workload_lock"}\n'; exit 0; }
-elif [ -e "$USER_HOME/.local/state/aicore/active_workload" ] || [ -e "/data/local/overpulse/state/active_workload" ]; then
-  printf '{"status":"deferred","reason":"active_workload_lock"}\n'; exit 0
-fi
-
-ANDROID_ACTIONS=()
-if command -v cmd >/dev/null 2>&1; then
-  for pkg in com.overpulse.launcher com.overpulse.desktop com.overpulse.playhub; do
-    if cmd package path "$pkg" >/dev/null 2>&1; then
-      cmd package compile -m speed-profile -f "$pkg" >/dev/null 2>&1 || true
-      ANDROID_ACTIONS+=("dexopt:$pkg")
-    fi
-  done
-  cmd package trim-caches 256M >/dev/null 2>&1 && ANDROID_ACTIONS+=("trim-caches:256M") || true
-fi
-if command -v settings >/dev/null 2>&1; then
-  settings put global window_animation_scale 0.75 >/dev/null 2>&1 || true
-  settings put global transition_animation_scale 0.75 >/dev/null 2>&1 || true
-  settings put global animator_duration_scale 0.75 >/dev/null 2>&1 || true
-  ANDROID_ACTIONS+=("anim-scale:0.75")
-fi
-
-if [ "${#ANDROID_ACTIONS[@]}" -gt 0 ]; then
-  ACTIONS_STR="$(IFS=,; echo "${ANDROID_ACTIONS[*]}")"
-else
-  ACTIONS_STR="host-config-verify"
-fi
-
-python3 - "$CFG_DIR" "$STATE_DIR/optimizer-state.json" "$ACTIONS_STR" <<'PY'
-import hashlib, json, os, sys, tempfile, time
-from pathlib import Path
-cfg_dir, state_path, actions_raw = map(str, sys.argv[1:4])
-cfg_p, state_p = Path(cfg_dir), Path(state_path)
-digest = hashlib.sha256(str(sorted(p.name for p in cfg_p.glob("*"))).encode()).hexdigest()
-prev = json.loads(state_p.read_text("utf-8")) if state_p.exists() else {}
-payload = {
-    "updated_at": int(time.time()),
-    "digest": digest,
-    "actions": [a for a in actions_raw.split(",") if a],
-    "status": "noop_optimal" if prev.get("digest") == digest and actions_raw == "host-config-verify" else "optimized",
-}
-fd, tmp = tempfile.mkstemp(prefix=".opt.", dir=str(state_p.parent))
-with os.fdopen(fd, "w", encoding="utf-8") as fh:
-    fh.write(json.dumps(payload, indent=2) + "\n")
-os.replace(tmp, state_p)
-print(json.dumps(payload, indent=2))
-PY
-EOF
-
-backup_if_exists "$STAGE_BIN/overpulse-first-boot"
-atomic_write "$STAGE_BIN/overpulse-first-boot" 0755 <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-HOME_DIR="${HOME:-/data/local/tmp}"
-STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$HOME_DIR/overpulse-os-stage}"
-CFG_DIR="${OVERPULSE_CFG_DIR:-$HOME_DIR/.config/overpulse}"
-AICORE_CFG_DIR="${OVERPULSE_AICORE_DIR:-$CFG_DIR/aicore}"
-BIN_DIR="${OVERPULSE_BIN_DIR:-$HOME_DIR/bin}"
-SLOTS_DEST="${OVERPULSE_SLOTS_JSON:-$HOME_DIR/.local/share/aicore/slots.json}"
-STATE_DIR="${OVERPULSE_STATE_DIR:-$HOME_DIR/.local/state/overpulse}"
-
-if [ -n "${OVERPULSE_SYSTEM_ETC:-}" ]; then
-  ETC="$OVERPULSE_SYSTEM_ETC"
-elif [ -d "/system/etc/overpulse/desktop" ] || [ -f "/system/etc/overpulse/aicore/slots.json" ]; then
-  ETC="/system/etc/overpulse"
-else
-  ETC="$STAGE_ROOT/system/etc/overpulse"
-fi
-
-if [ -n "${OVERPULSE_SYSTEM_BIN:-}" ]; then
-  BIN_SRC="$OVERPULSE_SYSTEM_BIN"
-elif [ -f "/system_ext/bin/overpulse-desktop-mode" ]; then
-  BIN_SRC="/system_ext/bin"
-elif [ -f "/system/bin/overpulse-desktop-mode" ]; then
-  BIN_SRC="/system/bin"
-else
-  BIN_SRC="$STAGE_ROOT/system/bin"
-fi
-
-mkdir -p "$CFG_DIR" "$AICORE_CFG_DIR" "$(dirname "$SLOTS_DEST")" "$BIN_DIR" "$STATE_DIR"
-[ -f "$STATE_DIR/desktop-mode.state" ] || printf 'phone\n' > "$STATE_DIR/desktop-mode.state"
-[ -f "$STATE_DIR/phone-hud.state" ] || printf 'active\n' > "$STATE_DIR/phone-hud.state"
-[ -f "$STATE_DIR/external-display.state" ] || printf 'disconnected\n' > "$STATE_DIR/external-display.state"
-[ -f "$STATE_DIR/control-mode.state" ] || printf 'auto\n' > "$STATE_DIR/control-mode.state"
-[ -f "$STATE_DIR/audio-eq.state" ] || printf 'balanced\n' > "$STATE_DIR/audio-eq.state"
-
-if [ -f "$ETC/aicore/slots.json" ] && [ ! -f "$SLOTS_DEST" ]; then
-  cp -f "$ETC/aicore/slots.json" "$SLOTS_DEST"
-fi
-
-for f in dex-parity.json desktop-theme.json zorin-layout.json hub-manifest.json control-center.json audio-eq.json launcher-config.json pc_compat.json; do
-  src="$ETC/desktop/$f"
-  [ -f "$src" ] || src="$ETC/$f"
-  if [ -f "$src" ] && [ ! -f "$CFG_DIR/$f" ]; then
-    cp -f "$src" "$CFG_DIR/$f"
-  fi
-done
-
-for b in overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release overpulse-fetch-models overpulse-set-home; do
-  if [ -f "$BIN_SRC/$b" ] && [ ! -f "$BIN_DIR/$b" ]; then
-    cp -f "$BIN_SRC/$b" "$BIN_DIR/$b"
-    chmod 0755 "$BIN_DIR/$b"
-  fi
-done
-
-# First-boot local AI model directory (user data only, no baked model weights).
-MODEL_DIR="${OVERPULSE_MODEL_DIR:-$HOME_DIR/.local/share/aicore/models}"
-mkdir -p "$MODEL_DIR"
-printf 'model_dir=%s\n' "$MODEL_DIR" > "$STATE_DIR/models-setup.state" 2>/dev/null || true
-if [ -f "$ETC/models-manifest.json" ] && [ ! -f "$CFG_DIR/models-manifest.json" ]; then
-  cp -f "$ETC/models-manifest.json" "$CFG_DIR/models-manifest.json"
-fi
-EOF
-
-atomic_write "$STAGE_BIN/overpulse-pack-release" 0755 <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-$HOME/overpulse-os-stage}"
-OUT_DIR="${OVERPULSE_RELEASE_OUT:-$HOME/overpulse-releases}"
-VERSION="${1:-1.0}"
-case "$VERSION" in
-  *[!A-Za-z0-9._-]*|'') echo "Error: version must use letters, digits, dot, dash, or underscore" >&2; exit 2 ;;
-esac
-mkdir -p "$OUT_DIR"
-while IFS= read -r -d '' f; do
-  if head -n 1 "$f" 2>/dev/null | grep -qE '^#!.*\b(ba)?sh\b'; then
-    bash -n "$f"
-  fi
-done < <(find "$STAGE_ROOT/system/bin" -type f -name 'overpulse-*' -print0 2>/dev/null || true)
-(
-  cd "$STAGE_ROOT"
-  rm -f SHA256SUMS
-  find . -type f ! -name 'SHA256SUMS' ! -name 'cloud-keys.env' ! -name 'play-certification.json' -print0 \
-    | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS
-  sha256sum -c SHA256SUMS >/dev/null
-)
-ARCHIVE="$OUT_DIR/overpulse-os-${VERSION}-$(date +%Y%m%d).tar.gz"
-TAR_SORT=()
-if tar --version 2>/dev/null | grep -qi 'gnu tar'; then
-  TAR_SORT=(--sort=name)
-fi
-tar ${TAR_SORT[@]+"${TAR_SORT[@]}"} --exclude='*cloud-keys.env*' --exclude='*play-certification.json*' \
-  -czf "$ARCHIVE" -C "$(dirname "$STAGE_ROOT")" "$(basename "$STAGE_ROOT")"
-sha256sum "$ARCHIVE" > "${ARCHIVE}.sha256"
-echo "Packed & verified: $ARCHIVE"
-EOF
+copy_canonical_bin "overpulse-ultron-audit" "$STAGE_BIN/overpulse-ultron-audit"
+copy_canonical_bin "overpulse-optimize" "$STAGE_BIN/overpulse-optimize"
+copy_canonical_bin "overpulse-first-boot" "$STAGE_BIN/overpulse-first-boot"
+copy_canonical_bin "overpulse-pack-release" "$STAGE_BIN/overpulse-pack-release"
 
 # 6. Preserve valid existing overpulse-pc-compat or write workload-aware default
 PC_COMPAT_USER="$BIN_DIR/overpulse-pc-compat"
@@ -1672,28 +1459,21 @@ for tool in overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpuls
   chmod 0755 "$BIN_DIR/$tool"
 done
 # First-boot model downloader, manifest, and default-HOME selector.
-if [ -f "$SCRIPT_DIR/bin/overpulse-fetch-models.sh" ]; then
-  backup_if_exists "$STAGE_BIN/overpulse-fetch-models"
-  cp -f "$SCRIPT_DIR/bin/overpulse-fetch-models.sh" "$STAGE_BIN/overpulse-fetch-models"
-  chmod 0755 "$STAGE_BIN/overpulse-fetch-models"
-  check_bash_syntax "$STAGE_BIN/overpulse-fetch-models"
-  backup_if_exists "$BIN_DIR/overpulse-fetch-models"
-  cp -f "$STAGE_BIN/overpulse-fetch-models" "$BIN_DIR/overpulse-fetch-models"
-  chmod 0755 "$BIN_DIR/overpulse-fetch-models"
-fi
-if [ -f "$SCRIPT_DIR/config/overpulse/models-manifest.json" ]; then
+# Canonical files are copied byte-for-byte from the repo/staged source.
+copy_canonical_bin "overpulse-fetch-models.sh" "$STAGE_BIN/overpulse-fetch-models"
+copy_canonical_bin "overpulse-fetch-models.sh" "$STAGE_BIN/overpulse-fetch-models.sh"
+copy_canonical_bin "overpulse-fetch-models.sh" "$BIN_DIR/overpulse-fetch-models"
+copy_canonical_bin "overpulse-fetch-models.sh" "$BIN_DIR/overpulse-fetch-models.sh"
+check_bash_syntax "$STAGE_BIN/overpulse-fetch-models"
+check_bash_syntax "$STAGE_BIN/overpulse-fetch-models.sh"
+models_manifest="$(resolve_repo_file "config/overpulse/models-manifest.json" || true)"
+if [ -n "$models_manifest" ]; then
   backup_if_exists "$STAGE_ETC/models-manifest.json"
-  cp -f "$SCRIPT_DIR/config/overpulse/models-manifest.json" "$STAGE_ETC/models-manifest.json"
+  cp -f "$models_manifest" "$STAGE_ETC/models-manifest.json"
   chmod 0644 "$STAGE_ETC/models-manifest.json"
 fi
-if [ -f "$SCRIPT_DIR/bin/overpulse-set-home" ]; then
-  backup_if_exists "$STAGE_BIN/overpulse-set-home"
-  cp -f "$SCRIPT_DIR/bin/overpulse-set-home" "$STAGE_BIN/overpulse-set-home"
-  chmod 0755 "$STAGE_BIN/overpulse-set-home"
-  backup_if_exists "$BIN_DIR/overpulse-set-home"
-  cp -f "$STAGE_BIN/overpulse-set-home" "$BIN_DIR/overpulse-set-home"
-  chmod 0755 "$BIN_DIR/overpulse-set-home"
-fi
+copy_canonical_bin "overpulse-set-home" "$STAGE_BIN/overpulse-set-home"
+copy_canonical_bin "overpulse-set-home" "$BIN_DIR/overpulse-set-home"
 
 # 8. Stage OverPulse PlayHub built-in web bundle (resolved before writes)
 if [ -n "$PLAYHUB_DIST" ]; then
@@ -1747,7 +1527,7 @@ if [ -n "${AOSP_ROOT:-}" ] && [ -d "$AOSP_ROOT/packages/apps" ]; then
   DEVICE_INIT="$DEVICE_COMMON/init"
   mkdir -p "$DEVICE_BIN" "$DEVICE_CFG/aicore" "$DEVICE_CFG/desktop" "$DEVICE_CFG/linux/addons/filee" "$DEVICE_PERMS" "$DEVICE_INIT"
 
-  AOSP_TOOLS="overpulse-ai-route overpulse-ai-slot overpulse-desktop-mode overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release overpulse-first-boot overpulse-fetch-models overpulse-set-home"
+  AOSP_TOOLS="overpulse-ai-route overpulse-ai-slot overpulse-desktop-mode overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-pack-release overpulse-first-boot overpulse-fetch-models overpulse-fetch-models.sh overpulse-set-home"
   SYS_EXT_BIN="$STAGE_ROOT/system_ext/bin"
   mkdir -p "$SYS_EXT_BIN"
   for tool in $AOSP_TOOLS; do
@@ -2521,6 +2301,8 @@ EOF
     entries+=("device/overpulse/common/init/init.overpulse.rc:\$(TARGET_COPY_OUT_SYSTEM)/etc/init/init.overpulse.rc")
   fi
 
+  AGENT_UNIFIED="$(mktemp)"
+  register_tmp "$AGENT_UNIFIED"
   {
     echo "# Generated by overpulse-agent-master.sh."
     echo "PRODUCT_PACKAGES += OverPulsePlayHub"
@@ -2541,7 +2323,12 @@ EOF
         fi
       done
     fi
-  } > "$DEVICE_COMMON/overpulse_unified.mk"
+  } > "$AGENT_UNIFIED"
+  MERGE_HELPER="$(resolve_repo_file "tools/merge-unified-mk.py" || true)"
+  [ -n "$MERGE_HELPER" ] || { echo "[AGENT_ERR] missing tools/merge-unified-mk.py" >&2; exit 1; }
+  backup_if_exists "$DEVICE_COMMON/overpulse_unified.mk"
+  python3 "$MERGE_HELPER" "$DEVICE_COMMON/overpulse_unified.mk" "$AGENT_UNIFIED"
+  chmod 0644 "$DEVICE_COMMON/overpulse_unified.mk"
 
   PRODUCT_MK="$AOSP_ROOT/device/overpulse/arm64/overpulse_arm64.mk"
   if [ -f "$PRODUCT_MK" ] && ! grep -qF 'inherit-product, device/overpulse/common/overpulse_unified.mk' "$PRODUCT_MK"; then

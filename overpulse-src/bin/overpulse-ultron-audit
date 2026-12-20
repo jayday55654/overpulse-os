@@ -181,6 +181,32 @@ for url in probe_urls:
     except Exception:
         pass
 
+cfg_status[".config/overpulse/pc_compat.json"] = (home / ".config/overpulse/pc_compat.json").exists()
+stage_etc = stage_root / "system/etc/overpulse"
+staged_tools = [
+    "overpulse-desktop-mode",
+    "overpulse-ai-route",
+    "overpulse-ai-slot",
+    "overpulse-pc-compat",
+    "overpulse-convert",
+    "overpulse-ultron-audit",
+    "overpulse-optimize",
+    "overpulse-first-boot",
+    "overpulse-pack-release",
+    "overpulse-fetch-models",
+    "overpulse-fetch-models.sh",
+    "overpulse-set-home",
+]
+tools_status = {}
+for name in staged_tools:
+    user_tool = home / "bin" / name
+    stage_tool = stage_root / "system/bin" / name
+    tools_status[name] = {
+        "in_bin": user_tool.is_file(),
+        "in_stage": stage_tool.is_file(),
+        "executable": stage_tool.is_file() and os.access(stage_tool, os.X_OK),
+    }
+
 report = {
     "schema": "overpulse-ultron-audit-v1",
     "python3_available": True,
@@ -190,9 +216,15 @@ report = {
     "slots_json_error": slots_error,
     "allow_cloud": os.environ.get("OVERPULSE_ALLOW_CLOUD", "0") == "1",
     "ultron_endpoint": endpoint_health,
+    "ultron_reachable": bool(endpoint_health.get("reachable")),
     "ai_slots": ai_slots,
+    "dex_parity_staged": (stage_etc / "desktop/dex-parity.json").exists(),
+    "dual_slots_staged": (stage_etc / "aicore/slots.json").exists() and (stage_etc / "ai-slots.json").exists(),
+    "filee_addon_staged": (stage_etc / "linux/addons/filee/manifest.json").exists(),
+    "playhub_staged": (stage_etc / "playhub-ui").is_dir(),
     "first_boot": first_boot_status,
     "workers": bin_status,
+    "tools": tools_status,
     "configs_and_ui": cfg_status,
 }
 print(json.dumps(report, indent=2))

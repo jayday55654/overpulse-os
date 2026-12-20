@@ -838,7 +838,8 @@ def check_tools():
                 }
             )
         if tool == "overpulse-ultron-audit" and "8080" in text and "8081" in text:
-            if text.find("8080") > text.find("8081"):
+            ordered_probe = "for port in (8080, 8081)" in text
+            if not ordered_probe and text.find("8080") > text.find("8081"):
                 findings.append(
                     {
                         "code": "health_fallback_order",

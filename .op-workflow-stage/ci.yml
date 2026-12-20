@@ -1,0 +1,81 @@
+name: CI (fast hosted checks)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: overpulse-src
+
+jobs:
+  fast-checks:
+    name: Syntax, checksum, drift, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout OverPulse OS repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Shell and Python syntax check
+        run: bash tools/check-syntax.sh
+
+      - name: Checksums match SHA256SUMS
+        run: sha256sum -c SHA256SUMS
+
+      - name: First-boot canonical drift check (byte for byte)
+        run: bash tools/check-first-boot-drift.sh
+
+      - name: Product tree and schema sync checks
+        run: |
+          set -euo pipefail
+          bash tools/check-aosp-product.sh
+          bash tools/check-theme-schema-sync.sh
+          bash tools/check-setup-sync.sh
+          bash tools/check-hub-sync.sh
+
+      - name: AOSP stage-only smoke test (staging + agent master + theme fixer + merge)
+        run: |
+          set -euo pipefail
+          AOSP_DIR="$RUNNER_TEMP/aosp-stage" OUT_DIR="$RUNNER_TEMP/aosp-out" \
+            bash tools/build-aosp.sh --stage-only
+          STAGE="$RUNNER_TEMP/aosp-stage"
+          test -s "$STAGE/vendor/overpulse/packages/apps/OverPulsePlayHub/src/com/overpulse/playhub/UpdateCache.kt"
+          cmp -s bin/overpulse-first-boot "$STAGE/device/overpulse/common/bin/overpulse-first-boot"
+          ! find "$STAGE" \( -name 'play-certification.json' -o -name 'cloud-keys.env' \) -print -quit | grep -q .
+          ! grep -qF 'play-certification.json:' "$STAGE/device/overpulse/common/overpulse_unified.mk"
+
+      - name: Unit test suite (hosted, no hardware)
+        run: |
+          set -euo pipefail
+          for t in \
+            tools/test-holo-suite.sh \
+            tools/test-unified-master.sh \
+            tools/test-agent-master.sh \
+            tools/test-optimizer-pack.sh \
+            tools/test-master-orchestrator.sh \
+            tools/test-fetch-models.sh \
+            tools/test-playhub-update-cache.sh \
+            tools/test-verify-android18-boot.sh \
+            tools/test-agent-settings-master.sh \
+            tools/test-player-master.sh \
+            tools/test-desktop-master.sh \
+            tools/test-all-in-one.sh \
+            tools/test-pc-compat.sh \
+            tools/test-gaming-hud.sh \
+            tools/test-desktop-mode.sh \
+            tools/test-os-bringup.sh \
+            tools/test-ultimate-unified.sh \
+            tools/test-master-all.sh; do
+            echo "== $t =="
+            bash "$t"
+          done

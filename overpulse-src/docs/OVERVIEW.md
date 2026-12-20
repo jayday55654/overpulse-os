@@ -151,8 +151,8 @@ drawer, and PlayHub gaming center when you are ready to go big.
 
 - **Image:** `overpulse-os-2.6-a18-arm64-system.img.xz` (Android 18 Beta ARM64
   GMS GSI system image, Android sparse ext4, XZ-compressed)
-- **Size:** 1,781,443,220 bytes (1698.9 MiB)
-- **SHA-256:** `618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a`
+- **Size:** 1,781,449,980 bytes (1698.9 MiB)
+- **SHA-256:** `87b6777339e005a37e5dff8627f59296fe3549337bc6f8786cef8567f5bb2772`
 - **Release:** <https://github.com/jayday55654/overpulse-os/releases/tag/v2.6>
 - **AndVM import:** select `overpulse-os-2.6-a18-arm64-system.img.xz` directly
   (IMG.XZ is accepted; do not unzip it for AndVM), select only the `system`
@@ -162,8 +162,10 @@ drawer, and PlayHub gaming center when you are ready to go big.
   data) and API keys, `cloud-keys.env`, or `play-certification.json`.
 
 OverPulse PlayHub is included in the OS image as an app and in the Desktop
-Hub. The standalone PlayHub Web/PWA preview link is not reachable at this
-time.
+Hub. The public PlayHub preview is live at
+<https://jayday55654.github.io/overpulse-os-website-/playhub/> and switches
+through Games, Online Streaming, Steam Install, and GameHub with no keys or
+network calls.
 
 ### OverPulse OS (ARM64)
 
@@ -184,6 +186,7 @@ time.
 | PASS | Agent Settings staging, helper self-test, and Kotlin compile check pass. |
 | PASS | AndVM image compatibility check self-test passes on ARM64 Android 10–18 Beta GSI fixtures. |
 | PASS | v2.6 GSI image checks pass: sparse magic, `e2fsck`, `xz -t`, AndVM checker, and AOSP product check. |
+| PASS | First-boot canonical drift check, Android 18/AndVM boot verifier mock-adb tests (27 checks), AOSP `--stage-only`, and hosted syntax/checksum checks pass. |
 | PASS | Local model downloader self-test passes (10/10); no model weights are in the image. |
 | PENDING | Full AOSP image builds are still pending. |
 | PENDING | Physical DeX, Android 18, and AndVM device boot validation are still pending. |
@@ -224,4 +227,5 @@ time.
 
 - **v2.6 release:** <https://github.com/jayday55654/overpulse-os/releases/tag/v2.6>
 - **Public website:** <https://jayday55654.github.io/overpulse-os-website-/>
+- **PlayHub preview:** <https://jayday55654.github.io/overpulse-os-website-/playhub/>
 - **GitHub (source and releases):** <https://github.com/jayday55654/overpulse-os>

@@ -1,0 +1,40 @@
+OverPulse OS v2.6 Beta Full OS - AndVM import file
+
+File to select in AndVM:
+  overpulse-os-2.6-a18-arm64-system.img.xz
+
+File size: 1,781,449,980 bytes (1698.9 MiB)
+SHA-256: 87b6777339e005a37e5dff8627f59296fe3549337bc6f8786cef8567f5bb2772
+
+This file is already an Android sparse system image compressed with XZ.
+The AndVM Import VM screen accepts IMG.XZ. Do not unzip or rename it.
+The v2.6 image is built on the official Android 18 Beta ARM64 GMS GSI
+(gsi_gms_arm64-exp-DP21.261204.009-17239458-d83220d6.zip).
+No API keys or private certificates are in the image.
+
+Import steps in AndVM:
+1. Open AndVM and tap Import VM.
+2. Step 1 (Select File): select overpulse-os-2.6-a18-arm64-system.img.xz.
+   Enter a VM Name, for example: OverPulse OS v2.6.
+3. Step 2 (Select Partition): select only the system partition.
+   Do not add vbmeta; AndVM does not need vbmeta.img.
+4. Step 3 (Import): start the import.
+5. After import, start the VM. Wait for the OverPulse home screen.
+
+Check the file before import:
+  sha256sum -c overpulse-os-2.6-a18-arm64-system.img.xz.sha256
+  Expected SHA-256: 87b6777339e005a37e5dff8627f59296fe3549337bc6f8786cef8567f5bb2772
+
+After first boot (local model download and key import):
+  adb shell
+  export OVERPULSE_MODEL_DIR=/data/local/tmp/overpulse-models
+  overpulse-fetch-models.sh --check
+  overpulse-fetch-models.sh --dry-run
+  overpulse-fetch-models.sh --model ultron-qwen2.5-0.5b
+  printf '%s\n' "$NVIDIA_API_KEY" | overpulse-agent-save-key --stdin
+  overpulse-agent-save-key --status
+
+Model files download into user data, never into system.img. The default
+Qwen2.5-0.5B-Instruct GGUF is about 379 MiB. See docs/FIRST-BOOT-MODELS.md
+in the source archive for full details. The full AOSP flashable image is
+not publicly released yet.

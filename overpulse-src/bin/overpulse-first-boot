@@ -1,80 +1,137 @@
 #!/usr/bin/env bash
 # Overpulse OS first-boot seeder.
-# Copies missing user configs, UI fragments, AI slots, and CLI wrappers from
-# /system (flashed image) or the staged bundle into $HOME. It never overwrites
-# existing user files and never writes outside $HOME.
+# Copies missing user configs, UI fragments, AI slots, and canonical CLI
+# wrappers from /system (flashed image) or the staged bundle into $HOME.
+# It never embeds script bodies, never overwrites existing user files, and
+# never writes outside $HOME.
 set -euo pipefail
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
   cat <<'EOF'
 Usage: overpulse-first-boot
 
-Seeds missing files in $HOME from /system/etc/overpulse and /system/bin, or
-from $HOME/overpulse-os-stage when the system copies are not present:
+Seeds missing files in $HOME from /system/etc/overpulse and /system_ext/bin
+(or /system/bin), or from $HOME/overpulse-os-stage when the system copies are
+not present:
   ~/.config/overpulse/*.json and *.html
-  ~/.local/share/aicore/slots.json
-  ~/bin/overpulse-* CLI wrappers (HUD, Ultron, audit, optimizer, packer)
+  ~/.config/overpulse/aicore/slots.json and ~/.local/share/aicore/slots.json
+  ~/bin/overpulse-* CLI wrappers (canonical system copies, including
+  overpulse-set-home and overpulse-fetch-models.sh)
+  ~/.local/state/overpulse/*.state defaults
 
 Existing user files are kept. No root is needed.
 EOF
   exit 0
 fi
 
-HOME_DIR="${HOME:-/data/data/com.termux/files/home}"
-STAGE_DIR="${OVERPULSE_STAGE_DIR:-$HOME_DIR/overpulse-os-stage}"
+HOME_DIR="${HOME:-/data/local/tmp}"
+STAGE_ROOT="${OVERPULSE_STAGE_ROOT:-${OVERPULSE_STAGE_DIR:-$HOME_DIR/overpulse-os-stage}}"
+CFG_DIR="${OVERPULSE_CFG_DIR:-$HOME_DIR/.config/overpulse}"
+AICORE_CFG_DIR="${OVERPULSE_AICORE_DIR:-$CFG_DIR/aicore}"
+BIN_DIR="${OVERPULSE_BIN_DIR:-$HOME_DIR/bin}"
+SLOTS_DEST="${OVERPULSE_SLOTS_JSON:-$HOME_DIR/.local/share/aicore/slots.json}"
+STATE_DIR="${OVERPULSE_STATE_DIR:-$HOME_DIR/.local/state/overpulse}"
+LEGACY_STATE_DIR="$HOME_DIR/.local/state/aicore"
+
 if [ -n "${OVERPULSE_SYSTEM_ETC:-}" ]; then
   ETC="$OVERPULSE_SYSTEM_ETC"
-elif [ -d "/system/etc/overpulse" ]; then
+elif [ -d "/system/etc/overpulse/desktop" ] || [ -f "/system/etc/overpulse/aicore/slots.json" ]; then
   ETC="/system/etc/overpulse"
 else
-  ETC="$STAGE_DIR/system/etc/overpulse"
+  ETC="$STAGE_ROOT/system/etc/overpulse"
 fi
+
 if [ -n "${OVERPULSE_SYSTEM_BIN:-}" ]; then
   BIN_SRC="$OVERPULSE_SYSTEM_BIN"
-elif [ -f "/system/bin/overpulse-gaming-hud" ]; then
+elif [ -f "/system_ext/bin/overpulse-first-boot" ] || [ -f "/system_ext/bin/overpulse-desktop-mode" ]; then
+  BIN_SRC="/system_ext/bin"
+elif [ -f "/system/bin/overpulse-first-boot" ] || [ -f "/system/bin/overpulse-desktop-mode" ]; then
   BIN_SRC="/system/bin"
+elif [ -d "$STAGE_ROOT/system_ext/bin" ] && [ -f "$STAGE_ROOT/system_ext/bin/overpulse-first-boot" ]; then
+  BIN_SRC="$STAGE_ROOT/system_ext/bin"
 else
-  BIN_SRC="$STAGE_DIR/system/bin"
+  BIN_SRC="$STAGE_ROOT/system/bin"
 fi
 
-CFG="$HOME_DIR/.config/overpulse"
-AICORE="$HOME_DIR/.local/share/aicore"
-STATE="$HOME_DIR/.local/state/aicore"
-BIN="$HOME_DIR/bin"
+mkdir -p "$CFG_DIR" "$AICORE_CFG_DIR" "$(dirname "$SLOTS_DEST")" \
+  "$BIN_DIR" "$STATE_DIR" "$LEGACY_STATE_DIR" "$HOME_DIR/.local/share/aicore/models"
 
-mkdir -p "$CFG" "$AICORE/models" "$STATE" "$BIN"
+[ -f "$STATE_DIR/desktop-mode.state" ] || printf 'phone\n' > "$STATE_DIR/desktop-mode.state"
+[ -f "$STATE_DIR/phone-hud.state" ] || printf 'active\n' > "$STATE_DIR/phone-hud.state"
+[ -f "$STATE_DIR/external-display.state" ] || printf 'disconnected\n' > "$STATE_DIR/external-display.state"
+[ -f "$STATE_DIR/control-mode.state" ] || printf 'auto\n' > "$STATE_DIR/control-mode.state"
+[ -f "$STATE_DIR/audio-eq.state" ] || printf 'balanced\n' > "$STATE_DIR/audio-eq.state"
 
-for f in mood-lockscreen.json nav-circle.json pc-compat.json command-center.json gaming-hud.json desktop.json; do
-  [ -f "$CFG/$f" ] || [ ! -f "$ETC/$f" ] || cp "$ETC/$f" "$CFG/$f"
-done
-
-if [ ! -f "$AICORE/slots.json" ]; then
-  if [ -f "$ETC/aicore/slots.json" ]; then
-    cp "$ETC/aicore/slots.json" "$AICORE/slots.json"
-  elif [ -f "$ETC/ai-slots.json" ]; then
-    cp "$ETC/ai-slots.json" "$AICORE/slots.json"
-  fi
+# AI slots: prefer dual-staged aicore/slots.json, fall back to ai-slots.json.
+SLOTS_SRC=""
+if [ -f "$ETC/aicore/slots.json" ]; then
+  SLOTS_SRC="$ETC/aicore/slots.json"
+elif [ -f "$ETC/ai-slots.json" ]; then
+  SLOTS_SRC="$ETC/ai-slots.json"
+fi
+if [ -n "$SLOTS_SRC" ]; then
+  [ -f "$SLOTS_DEST" ] || cp -f "$SLOTS_SRC" "$SLOTS_DEST"
+  [ -f "$AICORE_CFG_DIR/slots.json" ] || cp -f "$SLOTS_SRC" "$AICORE_CFG_DIR/slots.json"
 fi
 
-for h in lockscreen-mood-drawer.html nav-circle-overlay.html gaming-hud-overlay.html; do
-  [ -f "$CFG/$h" ] || [ ! -f "$ETC/ui/$h" ] || cp "$ETC/ui/$h" "$CFG/$h"
-done
-
-for b in \
-  overpulse-mood-drawer \
-  overpulse-nav-circle \
-  overpulse-pc-compat \
-  overpulse-ultron \
-  overpulse-ai-route \
-  overpulse-gaming-hud \
-  overpulse-ultron-advisor \
-  overpulse-ultron-ask \
-  overpulse-ultron-audit \
-  overpulse-optimize \
-  overpulse-pack-release
+# JSON configs: copy canonical staged files without overwriting user edits.
+for f in \
+  mood-lockscreen.json \
+  nav-circle.json \
+  pc-compat.json \
+  pc_compat.json \
+  command-center.json \
+  gaming-hud.json \
+  desktop.json \
+  dex-parity.json \
+  desktop-theme.json \
+  zorin-layout.json \
+  hub-manifest.json \
+  control-center.json \
+  audio-eq.json \
+  launcher-config.json \
+  models-manifest.json
 do
-  if [ -f "$BIN_SRC/$b" ] && [ ! -f "$BIN/$b" ]; then
-    cp "$BIN_SRC/$b" "$BIN/$b"
-    chmod +x "$BIN/$b"
+  src="$ETC/desktop/$f"
+  [ -f "$src" ] || src="$ETC/$f"
+  if [ -f "$src" ] && [ ! -f "$CFG_DIR/$f" ]; then
+    cp -f "$src" "$CFG_DIR/$f"
   fi
 done
+
+# UI fragments.
+for h in lockscreen-mood-drawer.html nav-circle-overlay.html gaming-hud-overlay.html; do
+  if [ -f "$ETC/ui/$h" ] && [ ! -f "$CFG_DIR/$h" ]; then
+    cp -f "$ETC/ui/$h" "$CFG_DIR/$h"
+  fi
+done
+
+# Required canonical helper/set-home/model-downloader binaries. These are
+# copied from the staged/repo source, never embedded in this seeder.
+for b in overpulse-set-home overpulse-fetch-models overpulse-fetch-models.sh overpulse-gaming-hud overpulse-ultron-audit overpulse-optimize overpulse-pack-release; do
+  if [ -f "$BIN_SRC/$b" ] && [ ! -f "$BIN_DIR/$b" ]; then
+    cp -f "$BIN_SRC/$b" "$BIN_DIR/$b"
+    chmod 0755 "$BIN_DIR/$b"
+  fi
+done
+
+# Seed every remaining canonical overpulse-* wrapper available in the system
+# bin directory. This avoids a hardcoded list drifting from the repo.
+for src in "$BIN_SRC"/overpulse-*; do
+  [ -f "$src" ] || continue
+  b="${src##*/}"
+  case "$b" in
+    *.bak|*.tmp) continue ;;
+  esac
+  if [ ! -f "$BIN_DIR/$b" ]; then
+    cp -f "$src" "$BIN_DIR/$b"
+    chmod 0755 "$BIN_DIR/$b"
+  fi
+done
+
+# First-boot local AI model directory (user data only, no baked weights).
+MODEL_DIR="${OVERPULSE_MODEL_DIR:-$HOME_DIR/.local/share/aicore/models}"
+mkdir -p "$MODEL_DIR"
+printf 'model_dir=%s\n' "$MODEL_DIR" > "$STATE_DIR/models-setup.state"
+
+echo "OverPulse first-boot seed complete in $HOME_DIR"
