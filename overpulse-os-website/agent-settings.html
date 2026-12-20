@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Native AI Screen Agent Settings — OverPulse OS</title>
-  <meta name="description" content="OverPulseAgentSettings is a platform-signed AOSP app for NVIDIA NIM and local Ultron routing, with key validation, endpoint tests, SELinux policy, and a local launcher.">
+  <title>AI Agent Settings — OverPulse PlayHub</title>
+  <meta name="description" content="OverPulse AI Agent Settings is a platform-signed AOSP app for NVIDIA NIM and local Ultron routing, with key validation, endpoint tests, SELinux policy, and a local launcher.">
   <meta name="theme-color" content="#040711">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="AI Agent Settings — OverPulse PlayHub">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,13 +15,15 @@
 
   <header class="site-header">
     <div class="nav-wrap">
-      <a class="brand" href="agent-settings.html" aria-label="OverPulse OS home">
-        <img src="logo.svg" alt="" width="38" height="38">
-        <span class="brand-text">OverPulse <span>OS</span></span>
+      <a class="brand" href="index.html" aria-label="OverPulse PlayHub home">
+        <img src="assets/logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>PlayHub</span></span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="index.html">Home</a>
         <a href="features.html">Features</a>
+        <a href="store.html">Store</a>
+        <a href="reference.html">Reference</a>
         <a href="agent-settings.html" aria-current="page">Agent Settings</a>
         <a href="download.html">Download</a>
         <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
@@ -31,14 +34,15 @@
   <main id="main">
     <section class="page-hero">
       <div class="wrap">
-        <span class="eyebrow">AOSP · Android 17 QPR2</span>
-        <h1>Native AI screen agent <span class="gradient-text">settings</span>.</h1>
-        <p><code>OverPulseAgentSettings</code> is a platform-signed, privileged settings app for NVIDIA NIM and local Ultron routing. It keeps the API key in protected system properties and gives you a safe place to test cloud and local endpoints.</p>
+        <span class="eyebrow">OverPulse PlayHub · AOSP · Android 17 QPR2</span>
+        <h1>AI Agent <span class="gradient-text">Settings</span>.</h1>
+        <p><code>OverPulseAgentSettings</code> is a platform-signed, privileged settings app for NVIDIA NIM and local Ultron routing. The OverPulse AI Agent Settings screen keeps the API key in protected system properties and gives you a safe place to test cloud and local endpoints.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="features.html#agent-settings">All features</a>
+          <a class="btn btn-ghost" href="reference.html#agent">System Reference</a>
           <a class="btn btn-ghost" href="OverPulse-OS.pdf">PDF overview</a>
         </div>
-        <div class="callout" style="margin-top: 24px;"><strong>Build note:</strong> This is an AOSP source-build app staged by <code>overpulse-agent-settings-master.sh</code>. The v2.6 GSI image includes the key helper (<code>overpulse-agent-save-key --stdin</code>) and shared settings constants; the full Agent Settings APK and SystemUI bridge need a full AOSP build. The full AOSP flashable image is not publicly released yet.</div>
+        <div class="callout" style="margin-top: 24px;"><strong>Build note:</strong> This is an AOSP source-build app staged by <code>overpulse-agent-settings-master.sh</code>. The v2.6 GSI image includes the key helper (<code>overpulse-agent-save-key --stdin</code>) and shared settings constants; the full AI Agent Settings APK and SystemUI bridge need a full AOSP build. The full AOSP flashable image is not publicly released yet.</div>
       </div>
     </section>
 
@@ -88,7 +92,7 @@
         </div>
         <div class="card">
           <div class="terminal" style="box-shadow: none;">
-            <div class="terminal-bar"><i></i><i></i><i></i><span>Settings status</span></div>
+            <div class="terminal-bar"><i></i><i></i><i></i><span>AI Agent Settings status</span></div>
             <pre><span class="prompt">OverPulse AI Agent</span>
 
 [ Prefer NVIDIA NIM Cloud        ON ]
@@ -112,7 +116,7 @@ NIM Model ID         [ spinner        ]
         <div class="section-head">
           <div class="section-kicker">System properties</div>
           <h2>Protected by SELinux.</h2>
-          <p>Settings live under <code>persist.overpulse.*</code>. The SELinux type <code>overpulse_prop</code> permits the system app and shell to read and write, and SystemUI to read.</p>
+          <p>AI Agent Settings live under <code>persist.overpulse.*</code>. The SELinux type <code>overpulse_prop</code> permits the system app and shell to read and write, and SystemUI to read.</p>
         </div>
         <div class="table-wrap">
           <table>
@@ -209,6 +213,21 @@ llama-server \
         </ol>
       </div>
     </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="cta-band">
+          <div>
+            <h2>Get the helper in the v2.6 image.</h2>
+            <p>The v2.6 AndVM image includes <code>overpulse-agent-save-key</code> and the shared AI Agent Settings constants. See download details for import steps and post-boot commands.</p>
+          </div>
+          <div class="hero-actions" style="margin-top: 0;">
+            <a class="btn btn-primary" href="download.html">Download v2.6</a>
+            <a class="btn btn-ghost" href="reference.html">System Reference</a>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -216,27 +235,30 @@ llama-server \
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand" href="index.html">
-            <img src="logo.svg" alt="" width="38" height="38">
-            <span class="brand-text">OverPulse <span>OS</span></span>
+            <img src="assets/logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>PlayHub</span></span>
           </a>
-          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
+          <p>PlayHub is the gaming center inside OverPulse OS and an installable PWA. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
           <a href="features.html">Features</a>
-          <a href="agent-settings.html">Agent Settings</a>
+          <a href="store.html">Store &amp; coins</a>
+          <a href="reference.html">System Reference</a>
+          <a href="agent-settings.html">AI Agent Settings</a>
           <a href="download.html">Download</a>
-          <a href="OverPulse-OS.pdf">Overview PDF</a>
         </div>
         <div class="footer-col">
           <h4>Project</h4>
+          <a href="OverPulse-OS.pdf">OS overview PDF</a>
+          <a href="OverPulse-Deploy-Prompt.pdf">Deploy prompt PDF</a>
           <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
           <a href="https://github.com/jayday55654/overpulse-os/releases/tag/v2.6" target="_blank" rel="noopener noreferrer">v2.6 release ↗</a>
           <a href="README.md">Site README</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>OverPulse OS · v2.6 Beta Preview</span>
+        <span>OverPulse PlayHub · OverPulse OS v2.6 Beta Preview</span>
         <span>Static site · no trackers · no secrets</span>
       </div>
     </div>

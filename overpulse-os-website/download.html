@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download &amp; Preview — OverPulse OS</title>
-  <meta name="description" content="Download the OverPulse OS v2.6 Android 18 Beta ARM64 GSI testing image for AndVM and check release status. Full AOSP image builds remain pending.">
+  <title>Download &amp; Preview — OverPulse PlayHub</title>
+  <meta name="description" content="Download the OverPulse OS v2.6 Android 18 Beta ARM64 GSI testing image for AndVM, check PlayHub preview status, and read release details. Full AOSP image builds remain pending.">
   <meta name="theme-color" content="#040711">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="Download &amp; Preview — OverPulse PlayHub">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,13 +15,15 @@
 
   <header class="site-header">
     <div class="nav-wrap">
-      <a class="brand" href="index.html" aria-label="OverPulse OS home">
-        <img src="logo.svg" alt="" width="38" height="38">
-        <span class="brand-text">OverPulse <span>OS</span></span>
+      <a class="brand" href="index.html" aria-label="OverPulse PlayHub home">
+        <img src="assets/logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>PlayHub</span></span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="index.html">Home</a>
         <a href="features.html">Features</a>
+        <a href="store.html">Store</a>
+        <a href="reference.html">Reference</a>
         <a href="agent-settings.html">Agent Settings</a>
         <a href="download.html" aria-current="page">Download</a>
         <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
@@ -32,12 +35,13 @@
     <section class="page-hero">
       <div class="wrap">
         <span class="eyebrow">Downloads &amp; release status</span>
-        <h1>Download v2.6.<br><span class="gradient-text">Import it in AndVM.</span></h1>
-        <p>OverPulse OS v2.6 is available as an Android 18 Beta ARM64 GSI testing image for AndVM. OverPulse PlayHub is included in the image as an app and in the Desktop Hub. The full AOSP flashable image is still in progress.</p>
+        <h1>Download v2.6.<br><span class="gradient-text">PlayHub included.</span></h1>
+        <p>OverPulse OS v2.6 is available as an Android 18 Beta ARM64 GSI testing image for AndVM. OverPulse PlayHub is included in the image as an app and in the Desktop Hub. A standalone PlayHub Web/PWA preview link is not reachable at this time. The full AOSP flashable image is still in progress.</p>
         <div class="callout" style="margin-top: 24px;"><strong>v2.6 Beta Full OS:</strong> <code>overpulse-os-2.6-a18-arm64-system.img.xz</code> is ready for AndVM import. Select the <code>system</code> partition only; no <code>vbmeta</code> is needed. The full AOSP flashable image is not released yet.</div>
         <div class="hero-actions" style="margin-top: 20px;">
           <a class="btn btn-primary" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download IMG.XZ</a>
           <a class="btn btn-ghost" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz.sha256">SHA-256 checksum</a>
+          <a class="btn btn-ghost" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/OverPulse-OS-Beta-Full-OS-IMPORT.txt">AndVM import steps</a>
         </div>
       </div>
     </section>
@@ -52,15 +56,16 @@
           <article class="card">
             <span class="status-tag info">Included in v2.6</span>
             <h3 style="margin-top: 16px;">OverPulse PlayHub</h3>
-            <p>PlayHub is included in the v2.6 image as an app and in the Desktop Hub. A standalone Web/PWA preview link is not reachable at this time.</p>
+            <p>PlayHub is included in the v2.6 image as an app and in the Desktop Hub, with Games, Online Streaming, Steam Install, and GameHub tabs. A standalone Web/PWA preview link is not reachable at this time.</p>
             <div class="hero-actions">
               <a class="btn btn-ghost btn-small" href="features.html#playhub">View PlayHub features</a>
+              <a class="btn btn-ghost btn-small" href="store.html">Store preview</a>
             </div>
           </article>
           <article class="card">
             <span class="status-tag info">PDF · 2 pages</span>
             <h3 style="margin-top: 16px;">OverPulse OS Overview</h3>
-            <p>A printable summary of the dual-mode experience, platform features, AI and security model, and current release status.</p>
+            <p>A printable summary of the dual-mode experience, platform features, AI and security model, PlayHub, and current release status.</p>
             <div class="hero-actions">
               <a class="btn btn-ghost btn-small" href="OverPulse-OS.pdf">Download PDF</a>
             </div>
@@ -68,11 +73,35 @@
           <article class="card">
             <span class="status-tag info">Source</span>
             <h3 style="margin-top: 16px;">Project Repository</h3>
-            <p>Inspect the master scripts, staging tools, AOSP product files, and agent settings sources on GitHub. The repository is private; you may need to sign in.</p>
+            <p>Inspect the master scripts, staging tools, AOSP product files, and AI Agent Settings sources on GitHub. The repository is private; you may need to sign in.</p>
             <div class="hero-actions">
               <a class="btn btn-ghost btn-small" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">View source ↗</a>
             </div>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight" id="playhub-preview">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">PlayHub preview link &amp; release status</div>
+          <h2>PlayHub is in the image today. The web preview link is offline.</h2>
+        </div>
+        <div class="card">
+          <span class="status-tag pending">Preview link not reachable</span>
+          <h3 style="margin-top: 16px;">OverPulse PlayHub Web/PWA preview</h3>
+          <p>The previous standalone PlayHub Web/PWA preview link no longer responds. PlayHub remains available inside the v2.6 image as an app and in the Desktop Hub. The PlayHub web app is an installable PWA with Games, Online Streaming, Steam Install, and GameHub tabs, cross-device sync, and 52,000 indexed ROMs. A new public preview link will be posted here when it is ready.</p>
+          <ul class="check-list">
+            <li>No broken preview button is shown while the link is offline</li>
+            <li>PlayHub app and Desktop Hub integration are in the v2.6 AndVM image</li>
+            <li>Store preview and System Reference are available on this site now</li>
+          </ul>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-small" href="features.html#playhub">Explore PlayHub features</a>
+            <a class="btn btn-ghost btn-small" href="store.html">Open Store preview</a>
+            <a class="btn btn-ghost btn-small" href="reference.html#playhub">PlayHub staging reference</a>
+          </div>
         </div>
       </div>
     </section>
@@ -99,7 +128,7 @@
             <a class="btn btn-ghost btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz.sha256">SHA-256 file</a>
             <a class="btn btn-ghost btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/OverPulse-OS-Beta-Full-OS-IMPORT.txt">AndVM import steps</a>
           </div>
-          <p style="margin-top: 16px; color: var(--muted);">AndVM import: Import VM → Select File → <code>overpulse-os-2.6-a18-arm64-system.img.xz</code> (IMG.XZ is accepted directly; do not unzip it for AndVM) → select the <code>system</code> partition only → Import → start the VM. After boot, run <code>overpulse-fetch-models.sh --check</code> and <code>overpulse-fetch-models.sh</code> in a shell to download the local model into user data, then import your API key with Agent Settings or <code>overpulse-agent-save-key --stdin</code>.</p>
+          <p style="margin-top: 16px; color: var(--muted);">AndVM import: Import VM → Select File → <code>overpulse-os-2.6-a18-arm64-system.img.xz</code> (IMG.XZ is accepted directly; do not unzip it for AndVM) → select the <code>system</code> partition only → Import → start the VM. After boot, run <code>overpulse-fetch-models.sh --check</code> and <code>overpulse-fetch-models.sh</code> in a shell to download the local model into user data, then import your API key with AI Agent Settings or <code>overpulse-agent-save-key --stdin</code>.</p>
         </article>
       </div>
     </section>
@@ -117,7 +146,7 @@
               <tr><th>Status</th><th>Check</th><th>Details</th></tr>
             </thead>
             <tbody>
-              <tr><td><span class="status-tag live">PASS</span></td><td><strong>AOSP staging</strong></td><td>Staging for the agent settings app and support files passes.</td></tr>
+              <tr><td><span class="status-tag live">PASS</span></td><td><strong>AOSP staging</strong></td><td>Staging for the AI Agent Settings app and support files passes.</td></tr>
               <tr><td><span class="status-tag live">PASS</span></td><td><strong>APK compilation</strong></td><td>Launcher, Desktop Hub, and PlayHub APK builds pass with the v2.6 web assets.</td></tr>
               <tr><td><span class="status-tag live">PASS</span></td><td><strong>Agent Settings checks</strong></td><td>Staging, helper self-test, and shared settings constants pass.</td></tr>
               <tr><td><span class="status-tag live">PASS</span></td><td><strong>v2.6 GSI image</strong></td><td>Sparse magic <code>3a ff 26 ed</code>, <code>e2fsck</code> clean, <code>xz -t</code> passes, AndVM checker passes, AOSP product check passes.</td></tr>
@@ -143,6 +172,7 @@
             <li>The full AOSP flashable image is <strong>not publicly released yet</strong>. The v2.6 testing image is an Android 18 Beta ARM64 GSI patch build for AndVM.</li>
             <li>AOSP features such as the 4D holographic UI suite or a compiled SELinux policy/SystemUI bridge are not installed by user-space Termux mode or this GSI patch image.</li>
             <li>Model weights are not baked into <code>system.img</code>. Download them after boot into user data with <code>overpulse-fetch-models.sh</code>.</li>
+            <li>The PlayHub Store is a demo preview. It processes no real payments, and demo coins have no cash value.</li>
             <li>Only use apps and files from their official sources. Do not install unknown APKs.</li>
             <li>Building from AOSP source needs a Linux PC or build server with large disk, RAM, and time. Do not build AOSP on a phone.</li>
             <li>Phone-only setup uses Termux and stays inside the Termux home folder; it does not change system files.</li>
@@ -156,11 +186,12 @@
         <div class="cta-band">
           <div>
             <h2>See what is inside the preview.</h2>
-            <p>Read the full feature map or the native Agent Settings guide.</p>
+            <p>Read the full feature map, the System Reference, or the AI Agent Settings guide.</p>
           </div>
           <div class="hero-actions" style="margin-top: 0;">
             <a class="btn btn-primary" href="features.html">Explore features</a>
-            <a class="btn btn-ghost" href="agent-settings.html">Agent Settings</a>
+            <a class="btn btn-ghost" href="reference.html">System Reference</a>
+            <a class="btn btn-ghost" href="agent-settings.html">AI Agent Settings</a>
             <a class="btn btn-ghost" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download v2.6 IMG.XZ</a>
           </div>
         </div>
@@ -173,27 +204,30 @@
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand" href="index.html">
-            <img src="logo.svg" alt="" width="38" height="38">
-            <span class="brand-text">OverPulse <span>OS</span></span>
+            <img src="assets/logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>PlayHub</span></span>
           </a>
-          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
+          <p>PlayHub is the gaming center inside OverPulse OS and an installable PWA. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
           <a href="features.html">Features</a>
-          <a href="agent-settings.html">Agent Settings</a>
+          <a href="store.html">Store &amp; coins</a>
+          <a href="reference.html">System Reference</a>
+          <a href="agent-settings.html">AI Agent Settings</a>
           <a href="download.html">Download</a>
-          <a href="OverPulse-OS.pdf">Overview PDF</a>
         </div>
         <div class="footer-col">
           <h4>Project</h4>
+          <a href="OverPulse-OS.pdf">OS overview PDF</a>
+          <a href="OverPulse-Deploy-Prompt.pdf">Deploy prompt PDF</a>
           <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
           <a href="https://github.com/jayday55654/overpulse-os/releases/tag/v2.6" target="_blank" rel="noopener noreferrer">v2.6 release ↗</a>
           <a href="README.md">Site README</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>OverPulse OS · v2.6 Beta Preview</span>
+        <span>OverPulse PlayHub · OverPulse OS v2.6 Beta Preview</span>
         <span>Static site · no trackers · no secrets</span>
       </div>
     </div>

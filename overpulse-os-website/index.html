@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OverPulse OS — Phone HUD by Day. Desktop Hub When Docked.</title>
-  <meta name="description" content="OverPulse OS is a dual-mode Android experience with a fast Phone HUD, full Desktop Hub, PlayHub gaming center, and resilient cloud plus local AI routing.">
+  <title>OverPulse PlayHub — Games, Streaming, Steam &amp; GameHub in One Hub</title>
+  <meta name="description" content="OverPulse PlayHub is the all-in-one gaming center inside OverPulse OS and an installable PWA: Games, Online Streaming, Steam Install, and GameHub tabs with cross-device sync.">
   <meta name="theme-color" content="#040711">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:title" content="OverPulse PlayHub">
+  <meta property="og:description" content="Every game. One PlayHub. Games, Online Streaming, Steam Install, and GameHub tabs with cross-device sync, built into OverPulse OS.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,13 +16,15 @@
 
   <header class="site-header">
     <div class="nav-wrap">
-      <a class="brand" href="index.html" aria-label="OverPulse OS home">
-        <img src="logo.svg" alt="" width="38" height="38">
-        <span class="brand-text">OverPulse <span>OS</span></span>
+      <a class="brand" href="index.html" aria-label="OverPulse PlayHub home">
+        <img src="assets/logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>PlayHub</span></span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
         <a href="index.html" aria-current="page">Home</a>
         <a href="features.html">Features</a>
+        <a href="store.html">Store</a>
+        <a href="reference.html">Reference</a>
         <a href="agent-settings.html">Agent Settings</a>
         <a href="download.html">Download</a>
         <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
@@ -32,15 +36,16 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div>
-          <span class="eyebrow">ARM64 Android · v2.6 Beta Preview</span>
-          <h1>Phone HUD by day.<br><span>Desktop hub when docked.</span></h1>
-          <p class="hero-lead">OverPulse OS is a dual-mode Android experience built for the moment your phone becomes more than a phone. Keep a fast, isolated Phone HUD in your hand. Switch to a full Desktop Hub with a dock, terminal, diamond app drawer, and PlayHub gaming center when you are ready to go big.</p>
+          <span class="eyebrow">OverPulse PlayHub · OverPulse OS v2.6 Beta</span>
+          <h1>Every game.<br><span>One PlayHub.</span></h1>
+          <p class="hero-lead">OverPulse PlayHub is the all-in-one gaming center built into OverPulse OS and made for desktop and mobile. Browse Games, Online Streaming, Steam Install, and GameHub in one place, keep your setup synced across devices, and move from Phone HUD to Desktop Hub without losing your library.</p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="features.html">Explore features</a>
-            <a class="btn btn-ghost" href="download.html">Download &amp; preview</a>
+            <a class="btn btn-ghost" href="store.html">Visit the Store</a>
+            <a class="btn btn-ghost" href="download.html">Download v2.6</a>
             <a class="btn btn-ghost" href="OverPulse-OS.pdf">Read PDF overview</a>
           </div>
-          <p class="hero-note"><span class="dot" aria-hidden="true"></span><span>The OverPulse OS v2.6 Android 18 Beta ARM64 GSI testing image is available for AndVM. The full AOSP flashable image is not publicly released yet.</span></p>
+          <p class="hero-note"><span class="dot" aria-hidden="true"></span><span>The OverPulse OS v2.6 Android 18 Beta ARM64 GSI testing image is available for AndVM and includes PlayHub as an app and in the Desktop Hub. A standalone PlayHub Web/PWA preview link is not reachable at this time. The full AOSP flashable image is not publicly released yet.</span></p>
         </div>
 
         <div class="hero-art" aria-hidden="true">
@@ -48,20 +53,20 @@
           <span class="orbit orbit-two"></span>
           <div class="device-stack">
             <span class="floating-badge badge-ai"><strong>Ultron</strong> local · 127.0.0.1:8080</span>
-            <span class="floating-badge badge-mode"><strong>Dual mode</strong> phone → desktop</span>
+            <span class="floating-badge badge-mode"><strong>PlayHub</strong> 4 tabs · 1 library</span>
             <div class="device device-phone">
               <div class="phone-screen">
                 <div class="phone-clock">21:54</div>
-                <div class="phone-date">Phone HUD · isolated state</div>
+                <div class="phone-date">Phone HUD · PlayHub ready</div>
                 <div class="phone-widget">
                   <small>Active profile</small>
-                  <p>Gaming mode ready. Local AI routing standing by.</p>
+                  <p>Games, streaming, Steam, and GameHub in one hub.</p>
                 </div>
               </div>
             </div>
             <div class="device device-desktop">
               <div class="desktop-screen">
-                <div class="desktop-topbar"><i></i><i></i><i></i><span>OVERPULSE DESKTOP</span></div>
+                <div class="desktop-topbar"><i></i><i></i><i></i><span>OVERPULSE PLAYHUB</span></div>
                 <div class="desktop-tiles"><i></i><i></i><i></i><i></i><i></i><i></i></div>
                 <div class="desktop-dock"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
               </div>
@@ -74,7 +79,7 @@
     <section class="status-strip" aria-label="Release status">
       <div class="wrap">
         <div class="status-banner">
-          <p><strong>Release status:</strong> The v2.6 Beta Full OS GSI image (<code>overpulse-os-2.6-a18-arm64-system.img.xz</code>) is <strong>available for AndVM testing</strong>. Full AOSP image builds and physical-device validation are still pending.</p>
+          <p><strong>Release status:</strong> OverPulse OS v2.6 Beta Full OS GSI (<code>overpulse-os-2.6-a18-arm64-system.img.xz</code>) is <strong>available for AndVM testing</strong>. PlayHub is included as an app and in the Desktop Hub. Full AOSP image builds and physical-device validation are still pending.</p>
           <span class="status-tag live">v2.6 Beta</span>
         </div>
       </div>
@@ -82,11 +87,11 @@
 
     <section class="section section-tight">
       <div class="wrap">
-        <div class="stats" aria-label="Project facts">
-          <div class="stat"><strong>2 modes</strong><span>Phone HUD + Desktop Hub</span></div>
-          <div class="stat"><strong>12 areas</strong><span>UI, AI, gaming, media, security</span></div>
-          <div class="stat"><strong>4 links</strong><span>Groq → Gemini → OpenRouter → local</span></div>
-          <div class="stat"><strong>ARM64</strong><span>v2.6 image: Android 18 Beta GSI</span></div>
+        <div class="stats" aria-label="PlayHub facts">
+          <div class="stat"><strong>4 tabs</strong><span>Games, Streaming, Steam, GameHub</span></div>
+          <div class="stat"><strong>52,000</strong><span>Indexed ROMs</span></div>
+          <div class="stat"><strong>Sync</strong><span>Cross-device cloud sync</span></div>
+          <div class="stat"><strong>PWA</strong><span>Installable web app</span></div>
         </div>
       </div>
     </section>
@@ -94,80 +99,34 @@
     <section class="section">
       <div class="wrap">
         <div class="section-head">
-          <div class="section-kicker">Two modes, one phone</div>
-          <h2>Designed for the hand and the desk.</h2>
-          <p>Each mode keeps its own state. OverPulse isolates the Phone HUD from the Desktop Hub so switching feels instant and predictable.</p>
+          <div class="section-kicker">One hub, four focused tabs</div>
+          <h2>Everything you play, in one place.</h2>
+          <p>PlayHub keeps your library, streaming, Steam setup, and community tools under one roof. Switch tabs instead of juggling apps.</p>
         </div>
-        <div class="grid-2">
-          <article class="card mode-card">
-            <span class="mode-label">Mode 01 · phone-hud.state</span>
-            <h3>Phone HUD</h3>
-            <p>A fast, focused handset interface for daily use, AI actions, gaming controls, and quick profiles.</p>
-            <ul>
-              <li>Isolated state with <code>data-ui-mode</code> gating</li>
-              <li>Four control profiles: relaxed, music, gaming, performance</li>
-              <li>Navigation Circle gestures and mood lock-screen drawer</li>
-              <li>Local AI slots, snapshots, and self-heal tools</li>
-            </ul>
-          </article>
-          <article class="card mode-card desktop">
-            <span class="mode-label">Mode 02 · desktop-mode.state</span>
-            <h3>Desktop Hub</h3>
-            <p>A full workspace with a dock, floating Terminal, crystal app drawer, and tactical controls.</p>
-            <ul>
-              <li>10-button dock and 12-tile 45-degree diamond app drawer</li>
-              <li>Top telemetry bar and quick-launch rail</li>
-              <li>Cyberpunk Tokyo and RGB Galaxy workspaces</li>
-              <li>Defer to Samsung DeX by default, with a force override</li>
-            </ul>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section">
-      <div class="wrap">
-        <div class="section-head">
-          <div class="section-kicker">One system, many layers</div>
-          <h2>Built for gaming, media, and local AI.</h2>
-          <p>OverPulse combines a user-space experience with AOSP source features. Explore all twelve feature areas in detail.</p>
-        </div>
-        <div class="grid-3">
+        <div class="grid-4">
           <article class="card">
-            <div class="card-icon">PH</div>
-            <h3>PlayHub gaming center</h3>
-            <p>A unified hub with Games, Online Streaming, Steam Install, and GameHub tabs. Cross-device sync, indexed ROM discovery, and an installable PWA.</p>
-            <a class="card-link" href="features.html#playhub">View PlayHub details</a>
+            <div class="card-icon">GM</div>
+            <h3>Games</h3>
+            <p>Browse and organize your library, mark favorites, check rankings, manage cores, and jump into netplay lobbies.</p>
+            <a class="card-link" href="features.html#playhub">PlayHub details</a>
           </article>
           <article class="card">
-            <div class="card-icon pink">AI</div>
-            <h3>Resilient AI routing</h3>
-            <p>Failover across Groq, Gemini, OpenRouter, and local Ultron while keeping your own routing chains. Local probes use 127.0.0.1:8080, then 8081.</p>
-            <a class="card-link" href="features.html#ai-routing">View AI routing</a>
+            <div class="card-icon pink">ST</div>
+            <h3>Online Streaming</h3>
+            <p>Keep cloud and online streaming entries next to your local games, with a single layout for desktop and mobile.</p>
+            <a class="card-link" href="features.html#playhub">Streaming details</a>
           </article>
           <article class="card">
-            <div class="card-icon green">AS</div>
-            <h3>Native agent settings</h3>
-            <p>A platform-signed settings app for NVIDIA NIM and local Ultron. Validates API keys, tests endpoints, and enforces dry-run preview mode.</p>
-            <a class="card-link" href="agent-settings.html">Open Agent Settings guide</a>
+            <div class="card-icon green">SI</div>
+            <h3>Steam Install</h3>
+            <p>Use the guided Steam Install tab to set up supported Steam components without hunting through separate guides.</p>
+            <a class="card-link" href="reference.html#playhub">Setup flags</a>
           </article>
           <article class="card">
-            <div class="card-icon amber">4D</div>
-            <h3>Holographic UI suite</h3>
-            <p>Diamond crystal drawer, AGSL holographic shaders, gyroscope parallax, RGB sparkle borders, spring paging, and a draggable AI companion orb.</p>
-            <a class="card-link" href="features.html#holo">View holographic UI</a>
-          </article>
-          <article class="card">
-            <div class="card-icon">DK</div>
-            <h3>Desktop gaming edition</h3>
-            <p>Workspace switching, quick-launch rail, searchable app drawer, floating dock, telemetry, and a tactical controls rail for brightness, audio, and local AI.</p>
-            <a class="card-link" href="features.html#desktop">View desktop edition</a>
-          </article>
-          <article class="card">
-            <div class="card-icon pink">MP</div>
-            <h3>Mobile player &amp; HUD</h3>
-            <p>Media3 playback with adaptive refresh and picture-in-picture, plus a Gaming AI HUD with live FPS, CPU, GPU, NPU, and thermal readouts.</p>
-            <a class="card-link" href="features.html#player">View player and HUD</a>
+            <div class="card-icon amber">GH</div>
+            <h3>GameHub</h3>
+            <p>Open the GameHub tab for hub tools, device profiles, updates, and PlayHub's shared workspace.</p>
+            <a class="card-link" href="features.html#desktop">OS integration</a>
           </article>
         </div>
       </div>
@@ -176,31 +135,59 @@
     <section class="section">
       <div class="wrap split">
         <div>
-          <div class="section-kicker">Cloud and local, on your terms</div>
-          <h2>AI that keeps working when the cloud does not.</h2>
-          <p style="color: var(--muted); margin: 14px 0 0;">OverPulse preserves your custom provider chains, bypasses proxies for loopback requests, and defers background AI during active workloads. Local Ultron stays isolated on your phone.</p>
-          <div class="chain" aria-label="AI failover chain">
-            <span>groq</span><b>→</b><span>gemini</span><b>→</b><span>openrouter</span><b>→</b><span>local Ultron</span>
-          </div>
+          <div class="section-kicker">Built into OverPulse OS</div>
+          <h2>PlayHub comes with v2.6.</h2>
+          <p style="color: var(--muted); margin: 14px 0 0;">PlayHub is included in the Android 18 Beta ARM64 GSI testing image as an app and in the Desktop Hub. It is also an installable Progressive Web App that keeps your library and setup synced across devices.</p>
           <ul class="check-list">
-            <li>Local probe order: <code>127.0.0.1:8080</code>, then fallback <code>8081</code></li>
-            <li>No proxy for loopback with <code>NO_PROXY</code> and <code>no_proxy</code></li>
-            <li>API keys stored as system properties with strict SELinux rules</li>
-            <li>Dry-run preview asks before risky actions</li>
+            <li>Four tabs: Games, Online Streaming, Steam Install, and GameHub</li>
+            <li>52,000 indexed ROMs and cross-device cloud sync</li>
+            <li>Desktop Hub tile plus a standalone app in the v2.6 image</li>
+            <li>OS staging uses <code>OVERPULSE_PLAYHUB_DIR</code> and <code>OVERPULSE_PLAYHUB_BUILD=1</code></li>
           </ul>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-small" href="download.html">Download v2.6</a>
+            <a class="btn btn-ghost btn-small" href="reference.html">Read System Reference</a>
+          </div>
         </div>
-        <div class="terminal" aria-label="Local Ultron launcher command preview">
-          <div class="terminal-bar"><i></i><i></i><i></i><span>overpulse-ultron-server --print</span></div>
-          <pre><span class="prompt">$</span> overpulse-ultron-server --print
-llama-server \
-  -m /data/local/ultron/model.gguf \
-  --host 127.0.0.1 --port 8080 \
-  -fa on -ctk q8_0 -ctv q8_0 \
-  --spec-type ngram-mod:n_max=32,n_min=8 \
-  --parallel 1 -c 4096 -b 512 -ub 256
+        <div class="terminal" aria-label="PlayHub staging flags">
+          <div class="terminal-bar"><i></i><i></i><i></i><span>playhub staging</span></div>
+          <pre><span class="prompt">$</span> export OVERPULSE_PLAYHUB_DIR=/path/to/Overpulse-playhub
+<span class="prompt">$</span> export OVERPULSE_PLAYHUB_BUILD=1
+<span class="prompt">$</span> bash overpulse-src/overpulse-agent-master.sh --help
 
-<span class="comment"># Tuned for local inference on ARM64 phones.</span>
-<span class="comment"># Run --self-test to verify the launcher without a model.</span></pre>
+<span class="comment"># Stage 8 resolves the PlayHub dist/ bundle before it</span>
+<span class="comment"># writes stage or release files. Missing dist/ fails fast.</span>
+<span class="comment"># Use --check-only for a read-only audit.</span></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Coins, creators &amp; partners</div>
+          <h2>Games are free. Support is optional.</h2>
+          <p>The PlayHub Store shows marked prices and a local demo wallet so you can see how creator support works. No real payments are processed.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon green">FREE</div>
+            <h3>Free games</h3>
+            <p>Every game in PlayHub is free to play. Marked prices are optional support amounts, not paywalls.</p>
+            <a class="card-link" href="store.html">Open the Store</a>
+          </article>
+          <article class="card">
+            <div class="card-icon amber">COIN</div>
+            <h3>Demo wallet</h3>
+            <p>Try the coin wallet in your browser. It runs locally, stores nothing on a server, and resets at any time.</p>
+            <a class="card-link" href="store.html#wallet">Try the demo wallet</a>
+          </article>
+          <article class="card">
+            <div class="card-icon pink">PART</div>
+            <h3>Partner program</h3>
+            <p>Generate a creator or partner application preview and review the payout checklist. Nothing is sent or paid.</p>
+            <a class="card-link" href="store.html#partners">Open partner tools</a>
+          </article>
         </div>
       </div>
     </section>
@@ -218,12 +205,13 @@ llama-server \
             <p>PlayHub is included in the v2.6 OS image as an app and in the Desktop Hub, with Games, Online Streaming, Steam Install, and GameHub tabs. A standalone Web/PWA preview link is not reachable at this time.</p>
             <div class="hero-actions">
               <a class="btn btn-ghost btn-small" href="features.html#playhub">View PlayHub features</a>
+              <a class="btn btn-ghost btn-small" href="store.html">Store &amp; coins</a>
             </div>
           </article>
           <article class="card">
             <span class="status-tag live">v2.6 Beta · AndVM</span>
             <h3 style="margin-top: 16px;">OverPulse OS for ARM64</h3>
-            <p><strong>v2.6 Beta Full OS:</strong> the Android 18 Beta ARM64 GSI testing image is available for AndVM. The full AOSP flashable image is not publicly released yet; full AOSP image builds and physical-device validation are still pending.</p>
+            <p><strong>v2.6 Beta Full OS:</strong> the Android 18 Beta ARM64 GSI testing image is available for AndVM. Image size: 1,781,443,220 bytes (1698.9 MiB). The full AOSP flashable image is not publicly released yet; full AOSP image builds and physical-device validation are still pending.</p>
             <div class="hero-actions">
               <a class="btn btn-primary btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download IMG.XZ</a>
               <a class="btn btn-ghost btn-small" href="download.html">See download details</a>
@@ -238,11 +226,12 @@ llama-server \
       <div class="wrap">
         <div class="cta-band">
           <div>
-            <h2>One phone. Two modes. Local AI.</h2>
-            <p>Read the feature guide or the printable overview to see how OverPulse OS fits together.</p>
+            <h2>One phone. Two modes. One PlayHub.</h2>
+            <p>Read the feature guide, open the System Reference, or get the printable OS overview.</p>
           </div>
           <div class="hero-actions" style="margin-top: 0;">
             <a class="btn btn-primary" href="features.html">Compare features</a>
+            <a class="btn btn-ghost" href="reference.html">System Reference</a>
             <a class="btn btn-ghost" href="OverPulse-OS.pdf">Download PDF</a>
           </div>
         </div>
@@ -255,27 +244,30 @@ llama-server \
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand" href="index.html">
-            <img src="logo.svg" alt="" width="38" height="38">
-            <span class="brand-text">OverPulse <span>OS</span></span>
+            <img src="assets/logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>PlayHub</span></span>
           </a>
-          <p>Phone HUD by day. Desktop &amp; Gaming Hub when docked. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
+          <p>PlayHub is the gaming center inside OverPulse OS and an installable PWA. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
           <a href="features.html">Features</a>
-          <a href="agent-settings.html">Agent Settings</a>
+          <a href="store.html">Store &amp; coins</a>
+          <a href="reference.html">System Reference</a>
+          <a href="agent-settings.html">AI Agent Settings</a>
           <a href="download.html">Download</a>
-          <a href="OverPulse-OS.pdf">Overview PDF</a>
         </div>
         <div class="footer-col">
           <h4>Project</h4>
+          <a href="OverPulse-OS.pdf">OS overview PDF</a>
+          <a href="OverPulse-Deploy-Prompt.pdf">Deploy prompt PDF</a>
           <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
           <a href="https://github.com/jayday55654/overpulse-os/releases/tag/v2.6" target="_blank" rel="noopener noreferrer">v2.6 release ↗</a>
           <a href="README.md">Site README</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <span>OverPulse OS · v2.6 Beta Preview</span>
+        <span>OverPulse PlayHub · OverPulse OS v2.6 Beta Preview</span>
         <span>Static site · no trackers · no secrets</span>
       </div>
     </div>

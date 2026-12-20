@@ -1,15 +1,28 @@
-# OverPulse OS Website
+# OverPulse PlayHub Website
 
-Static website for **OverPulse OS** — Phone HUD by day, Desktop and Gaming Hub when docked.
+Static website for **OverPulse PlayHub** and **OverPulse OS** — the PlayHub gaming
+center, the OS feature guide, the Store preview, the System Reference, and the
+AI Agent Settings guide.
 
 ## Pages
 
-- `index.html` — product overview and entry point
-- `features.html` — full feature guide
-- `agent-settings.html` — native AI screen agent settings
-- `download.html` — preview links, source, PDF overview, and release status
-- `404.html` — not-found page
-- `OverPulse-OS.pdf` — printable two-page project overview
+- `index.html` — Home: PlayHub tabs, OS release summary, and project links
+- `features.html` — PlayHub and the twelve OverPulse OS feature areas
+- `store.html` — Coins, Creators & Partners preview: free games, marked support
+  prices, local demo wallet, partner application generator, payout checklist
+- `store.js` — Local demo wallet + partner application generator (no network,
+  no payments)
+- `reference.html` — Full master-script, command, config, and release reference
+- `agent-settings.html` — AI Agent Settings / Ultron bridge guide
+- `download.html` — Download details, PlayHub preview status, and release status
+- `404.html` — Not-found page
+- `styles.css` — Shared styles
+- `assets/logo.svg`, `assets/favicon.svg` — Brand icons
+  (root `logo.svg` and `favicon.svg` remain for old links)
+- `OverPulse-OS.pdf` — Printable two-page OS overview
+- `OverPulse-Deploy-Prompt.pdf` — Deployment master prompt for an AI agent
+- `robots.txt` — Crawl rules + sitemap pointer
+- `sitemap.xml` — Search-engine sitemap
 
 ## Local preview
 
@@ -30,6 +43,9 @@ The OverPulse OS v2.6 Beta Full OS image for AndVM is available now:
 OverPulse PlayHub is included in the v2.6 image as an app and in the Desktop
 Hub. The standalone PlayHub Web/PWA preview link is not reachable at this
 time.
+
+The Store page is a demo preview. Games are free; demo coins are stored only
+in the browser, no real payments are processed, and no payouts are live.
 
 ## Links
 

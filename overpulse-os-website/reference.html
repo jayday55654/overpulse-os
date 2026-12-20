@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>System Reference — OverPulse PlayHub</title>
+  <meta name="description" content="OverPulse PlayHub System Reference: master scripts, command router, PlayHub staging flags, AI Agent Settings properties, config files, and release verification for OverPulse OS v2.6.">
+  <meta name="theme-color" content="#040711">
+  <meta property="og:title" content="System Reference — OverPulse PlayHub">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="index.html" aria-label="OverPulse PlayHub home">
+        <img src="assets/logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>PlayHub</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="store.html">Store</a>
+        <a href="reference.html" aria-current="page">Reference</a>
+        <a href="agent-settings.html">Agent Settings</a>
+        <a href="download.html">Download</a>
+        <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">Master scripts · commands · configs</span>
+        <h1>OverPulse PlayHub <span class="gradient-text">System Reference</span>.</h1>
+        <p>The full master-script map for OverPulse OS v2.6 and OverPulse PlayHub. Use it to find staging scripts, command-router tools, PlayHub flags, AI Agent Settings properties, config files, and release checks.</p>
+        <div class="toc" aria-label="Reference shortcuts">
+          <a href="#modes">Runtime modes</a>
+          <a href="#masters">Master scripts</a>
+          <a href="#commands">Command router</a>
+          <a href="#playhub">PlayHub staging</a>
+          <a href="#agent">AI Agent Settings</a>
+          <a href="#configs">Configs &amp; state</a>
+          <a href="#release">Release checks</a>
+          <a href="#docs">Docs</a>
+        </div>
+        <div class="callout" style="margin-top: 24px;"><strong>Read-only reference:</strong> Commands that stage or build files are for a copy of the AOSP tree or a staging directory. User-space helpers write only under <code>$HOME</code> unless an environment override says otherwise. Never put API keys, <code>cloud-keys.env</code>, or <code>play-certification.json</code> in a repository, image, ZIP, or website.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight" id="modes">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Four ways to run OverPulse</div>
+          <h2>Runtime modes.</h2>
+          <p>Pick the mode that matches your device and your goal. The v2.6 Beta Full OS image is an AndVM GSI test build, not a full AOSP flashable image.</p>
+        </div>
+        <div class="grid-4">
+          <article class="card">
+            <div class="card-icon">TS</div>
+            <h3>User-space</h3>
+            <p>Termux and PRoot runtime. Everything stays inside <code>$HOME</code> and <code>$PREFIX</code>. No root, no flashing, no system changes.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon green">VM</div>
+            <h3>AndVM GSI</h3>
+            <p>Import <code>overpulse-os-2.6-a18-arm64-system.img.xz</code> into AndVM. Select the <code>system</code> partition only and do not add <code>vbmeta</code>. The main Android system stays untouched.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon amber">AOSP</div>
+            <h3>AOSP source build</h3>
+            <p>Build from the <code>device/overpulse/arm64</code> product tree and <code>tools/build-aosp.sh</code>. Needs a Linux PC or build server. Full AOSP image builds are still pending.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon pink">FD</div>
+            <h3>Flashable image</h3>
+            <p>ARM64 system image for a Treble phone with an unlocked bootloader. Flashing erases all data. The full AOSP flashable image is not publicly released yet.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="masters">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Script map</div>
+          <h2>Master scripts.</h2>
+          <p>Scripts live at the root of <code>overpulse-src/</code> (or the outer repo root where noted). Run help or read-only audit modes first.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Script</th><th>Role</th><th>Modes, flags, or environment</th></tr></thead>
+            <tbody>
+              <tr><td><code>overpulse-agent-master.sh</code></td><td><strong>Unified master</strong> for repair, optimization, launcher, AOSP staging, and PlayHub staging.</td><td><code>--check-only</code> for a read-only audit; <code>--help</code> for usage.</td></tr>
+              <tr><td><code>overpulse-master.sh</code></td><td><strong>Master orchestrator, auditor, optimizer, and release packer.</strong></td><td><code>--all</code> (default), <code>--stage-only</code>, <code>--audit</code>, <code>--optimize</code>, <code>--unify-pc</code>, <code>--pack</code>.</td></tr>
+              <tr><td><code>overpulse-master-all.sh</code></td><td><strong>Final unified master:</strong> fix, stage, audit, smoke, and pack.</td><td>Run its help for options.</td></tr>
+              <tr><td><code>overpulse-all-in-one-stager.sh</code></td><td><strong>All-in-one stager, mode switcher, auditor, optimizer, and packer.</strong></td><td>Run its help for options.</td></tr>
+              <tr><td><code>overpulse-all-in.sh</code></td><td><strong>One-shot installer:</strong> Hub UI server, launcher, CLI route, and repo sync.</td><td>User-space install under <code>$HOME</code>.</td></tr>
+              <tr><td><code>overpulse-unified-master-upgrade.sh</code></td><td><strong>Unified upgrade:</strong> hardware auto-probe, free cloud AI failover chain, and more.</td><td>Run its help for options.</td></tr>
+              <tr><td><code>overpulse-ultimate-unified.sh</code></td><td><strong>Ultimate unified repair, staging, routing, and packaging.</strong></td><td>Run its help for options.</td></tr>
+              <tr><td><code>overpulse-os-bringup.sh</code></td><td><strong>OS-only master bring-up.</strong></td><td>Run its help for options.</td></tr>
+              <tr><td><code>overpulse-suite-master.sh</code></td><td><strong>Optimizer and release packer installer.</strong> Installs <code>overpulse-optimize</code> and <code>overpulse-pack-release</code>, updates the first-boot seeder with rollback safety.</td><td>User-space; never needs root.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Feature masters</div>
+          <h2>AOSP feature and app staging.</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Script</th><th>Target</th><th>Details</th></tr></thead>
+            <tbody>
+              <tr><td><code>overpulse-agent-settings-master.sh</code></td><td><code>com.overpulse.agentsettings</code></td><td>Platform-signed, privileged AI Agent Settings app, SystemUI <code>UltronAgentBridge</code>, SELinux policy, save-key helper, constants, and local Ultron launcher. Supports <code>--help</code>. Env: <code>AOSP_ROOT</code>, <code>OVERPULSE_REQUIRE_SYSTEMUI</code>, <code>OVERPULSE_BOARD_CONFIG</code>, <code>OVERPULSE_PRODUCT_MK</code>.</td></tr>
+              <tr><td><code>overpulse-desktop-master.sh</code></td><td><code>com.overpulse.desktop</code></td><td>Desktop Hub for AOSP Android 17 QPR2 / ARM64: Cyberpunk Tokyo workspace, RGB Galaxy diamond app drawer, dock, telemetry, and tactical controls.</td></tr>
+              <tr><td><code>overpulse-gaming-hud-master.sh</code></td><td>Gaming AI HUD</td><td>Installs the Gaming AI HUD CLI, Ultron advisor and ask CLIs, default config, and overlay fragment in user space and stages the bundle for AOSP. Writes only under <code>$HOME</code> or environment overrides.</td></tr>
+              <tr><td><code>overpulse-holo-ui-upgrade.sh</code></td><td><code>OverPulseHoloSuite</code></td><td>4D holographic UI, diamond launcher, AGSL shaders, gyroscope parallax, prism dock, and AI companion script for AOSP Android 15/16/17+. Not installed by Termux mode or the GSI patch image.</td></tr>
+              <tr><td><code>overpulse-player-master.sh</code></td><td><code>com.overpulse.player</code></td><td>OverPulse Mobile Player AOSP injection and validation for Android 17 QPR2: Compose UI, Media3 engine, adaptive refresh, PiP, and Continue Watching.</td></tr>
+              <tr><td><code>overpulse-pc-compat-master.sh</code></td><td>PC compatibility</td><td>Installs <code>overpulse-pc-compat</code>, audits existing PC compatibility references, merges defaults into <code>pc-compat.json</code>, and stages the default manifest only if absent.</td></tr>
+              <tr><td><code>apply-overpulse-tier.sh</code></td><td>Graphics tiers</td><td>Canonical graphics profile values used by <code>overpulse-os-patch</code> for a staged <code>build.prop</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Boot and worker helpers</div>
+          <h2>Startup, workers, and repair.</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>File</th><th>Role</th></tr></thead>
+            <tbody>
+              <tr><td><code>overpulse-startup.sh</code></td><td>Main startup entrypoint. User-space only; source it from <code>~/.bashrc</code> or Termux:Boot.</td></tr>
+              <tr><td><code>overpulse-autocheck.sh</code></td><td>Startup check. Prompts once to set up the guarded background worker, then keeps it running silently. No root, no OS changes.</td></tr>
+              <tr><td><code>overpulse-auto-repair.sh</code></td><td>Checks core files, fixes <code>server.py</code>, restarts Hub UI, and runs a health check.</td></tr>
+              <tr><td><code>boot-hook.sh</code></td><td>Boot startup hook. On images without bash or tmux, uses the POSIX <code>android-worker.sh</code> fallback.</td></tr>
+              <tr><td><code>bgworker.sh</code></td><td>Guarded background worker in a detached <code>tmux</code> session with wake-lock support, guard checks (<code>overpulse.lock</code>, <code>active_workload</code>), and a 500-line capped log at <code>~/bgworker.log</code>.</td></tr>
+              <tr><td><code>android-worker.sh</code></td><td>POSIX fallback worker for system images without bash or tmux.</td></tr>
+              <tr><td><code>aicore-android.sh</code></td><td>Android AI core setup and launch wrapper for the local AI stack.</td></tr>
+              <tr><td><code>aicore-pc.sh</code></td><td>PC-side AI core wrapper for the companion desktop workflow.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="commands">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">OS command router</div>
+          <h2><code>overpulse</code> commands.</h2>
+          <p>The user-space router lives at <code>~/bin/overpulse</code>. Run <code>overpulse &lt;command&gt;</code> in Termux or the image shell.</p>
+        </div>
+        <div class="ref-chips" aria-label="Command router commands">
+          <code>hud</code><code>hub-ui</code><code>pc-launch</code><code>pc-compat</code><code>upgrade</code><code>os-patch</code><code>os-package</code><code>dev-profile</code><code>dev-doctor</code><code>super-optimize</code><code>layout-patch</code><code>hub-tune</code><code>su-gate</code><code>map-helper</code><code>camera-helper</code><code>device-care</code><code>bg-ai</code><code>ai-fast</code><code>ai-slot</code><code>mood-drawer</code><code>nav-circle</code><code>ultron</code><code>profile-pack</code><code>game-handoff</code><code>snapshot</code><code>self-heal</code><code>bench-loop</code><code>recipe</code><code>plugin</code><code>sandbox</code><code>hal-detect</code><code>caps-check</code><code>sys-guard</code><code>game-launcher</code><code>autopilot</code><code>decoder</code><code>profile</code><code>games</code><code>supervise</code><code>trim</code><code>shell</code>
+        </div>
+        <div class="grid-2" style="margin-top: 22px;">
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>examples</span></div>
+            <pre><span class="prompt">$</span> overpulse layout-patch status
+<span class="prompt">$</span> overpulse super-optimize turbo
+<span class="prompt">$</span> overpulse os-patch ~/overpulse-os-stage/system/build.prop ~/overpulse-os-stage eco
+<span class="prompt">$</span> overpulse os-package ~/overpulse-os-stage ~/overpulse-os-dist overpulse-os-arm64
+<span class="prompt">$</span> overpulse ai-slot status
+<span class="prompt">$</span> overpulse mood-drawer status
+<span class="prompt">$</span> overpulse bg-ai list</pre>
+          </div>
+          <div class="card">
+            <h3>Layout modes</h3>
+            <p><code>Standard Android</code> hides optional navigation helpers. <code>Futuristic AI OS</code> (default) shows the AI OS task bar and compact mini D-pad (Left, Home, Right) with horizontal swipe navigation. The default mode list lives in <code>config/overpulse/layout-modes.json</code>.</p>
+            <h3 style="margin-top: 16px;">Hub modes</h3>
+            <p><code>config/overpulse/os_modes.json</code> defines <code>auto</code>, <code>relax</code>, <code>gaming</code>, <code>entertainment</code>, <code>device-care</code>, and <code>benchmark</code> modes with widgets and auto rules. The canonical copy is <code>config/overpulse/modes.json</code>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="playhub">
+      <div class="wrap">
+        <div class="split split-start">
+          <div>
+            <div class="section-kicker">OverPulse PlayHub</div>
+            <h2>PlayHub staging reference.</h2>
+            <p style="color: var(--muted); margin: 14px 0 0;">PlayHub is the all-in-one gaming hub included in the v2.6 image as an app and in the Desktop Hub. It has four tabs: Games, Online Streaming, Steam Install, and GameHub.</p>
+            <ul class="check-list">
+              <li><code>OVERPULSE_PLAYHUB_DIR</code> points at the PlayHub project directory that contains <code>dist/</code>.</li>
+              <li><code>OVERPULSE_PLAYHUB_BUILD=1</code> enables PlayHub staging in stage 8 of <code>overpulse-agent-master.sh</code>.</li>
+              <li>The PlayHub bundle is resolved before any stage or release writes; a missing <code>dist/</code> fails fast.</li>
+              <li>Cross-device cloud sync keeps your game library and setup aligned; the web app is an installable PWA.</li>
+              <li>PlayHub indexes 52,000 ROMs and includes library, favorites, rankings, cores, netplay, device profile, and streaming panels.</li>
+              <li>The Store preview covers free games, optional creator support, a local demo wallet, and partner tools. It processes no real payments.</li>
+            </ul>
+            <div class="hero-actions">
+              <a class="btn btn-ghost btn-small" href="features.html#playhub">PlayHub features</a>
+              <a class="btn btn-ghost btn-small" href="store.html">Store preview</a>
+            </div>
+          </div>
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>playhub env</span></div>
+            <pre><span class="prompt">$</span> export OVERPULSE_PLAYHUB_DIR=/path/to/Overpulse-playhub
+<span class="prompt">$</span> export OVERPULSE_PLAYHUB_BUILD=1
+<span class="prompt">$</span> bash overpulse-src/overpulse-agent-master.sh --help
+<span class="prompt">$</span> bash overpulse-src/overpulse-agent-master.sh --check-only
+
+<span class="comment"># Missing dist/ stops staging before stage or release writes.</span>
+<span class="comment"># A standalone PlayHub web preview link is not reachable at this time.</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="agent">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">AI Agent Settings</div>
+          <h2>Properties, helper, and Ultron routing.</h2>
+          <p>Shared constants live in <code>config/overpulse/agent-settings.env</code>; the helper installs as <code>/system/bin/overpulse-agent-save-key</code>. Read the <a href="agent-settings.html">AI Agent Settings guide</a> for the app UI.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Property</th><th>Purpose</th><th>Access</th></tr></thead>
+            <tbody>
+              <tr class="property-row"><td><code>persist.overpulse.nvidia_api_key</code></td><td>Saved NVIDIA NIM API key</td><td>system_app, shell read/write; SystemUI read</td></tr>
+              <tr class="property-row"><td><code>persist.overpulse.nvidia_model</code></td><td>Selected NIM model ID</td><td>system_app, shell read/write; SystemUI read</td></tr>
+              <tr class="property-row"><td><code>persist.overpulse.agent_prefer_nvidia</code></td><td>Cloud-first routing flag</td><td>system_app, shell read/write; SystemUI read</td></tr>
+              <tr class="property-row"><td><code>persist.overpulse.agent_dry_run</code></td><td>Dry-run preview flag</td><td>system_app, shell read/write; SystemUI read</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid-2" style="margin-top: 20px;">
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>overpulse-agent-save-key</span></div>
+            <pre><span class="prompt">$</span> overpulse-agent-save-key --status
+<span class="prompt">$</span> printf '%s\n' "$NVIDIA_API_KEY" | overpulse-agent-save-key --stdin
+<span class="prompt">$</span> overpulse-agent-save-key --clear
+<span class="prompt">$</span> overpulse-agent-save-key --self-test
+
+<span class="comment"># Key checks: nvapi- prefix, 91-char limit, no spaces, allowed characters.</span>
+<span class="comment"># Secrets are never printed back in full.</span></pre>
+          </div>
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>overpulse-ultron-server</span></div>
+            <pre><span class="prompt">$</span> overpulse-ultron-server --print
+llama-server \
+  -m /data/local/ultron/model.gguf \
+  --host 127.0.0.1 --port 8080 \
+  -fa on -ctk q8_0 -ctv q8_0 \
+  --spec-type ngram-mod:n_max=32,n_min=8 \
+  --parallel 1 -c 4096 -b 512 -ub 256
+
+<span class="comment"># --print, --self-test, --help. Model weights are not in system.img.</span></pre>
+          </div>
+        </div>
+        <div class="callout" style="margin-top: 20px;"><strong>Routing:</strong> cloud-first failover chain <code>groq → gemini → openrouter → local</code>; local Ultron probes <code>127.0.0.1:8080</code> then falls back to <code>8081</code>. Loopback uses <code>NO_PROXY</code> / <code>no_proxy</code>. The SystemUI <code>UltronAgentBridge</code> allows only <code>tap</code>, <code>type</code>, <code>swipe_up</code>, and <code>done</code>, clamps coordinates, honors dry-run preview, and respects the cloud-first setting. Models download after boot with <code>overpulse-fetch-models.sh</code>; use <code>--check</code> for a read-only status check and <code>--dry-run</code> to preview.</div>
+      </div>
+    </section>
+
+    <section class="section" id="configs">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Configs, state, and paths</div>
+          <h2>Configs and state.</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Path or config</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>phone-hud.state</code> / <code>desktop-mode.state</code></td><td>Isolated state for Phone HUD and Desktop Hub. UI gating uses <code>data-ui-mode</code> (<code>phone-hud</code> or <code>desktop-hub</code>).</td></tr>
+              <tr><td><code>dex-parity.json</code></td><td>Samsung DeX awareness: <code>respect_samsung_dex: true</code>, <code>auto_enter_on_external_display: false</code>; <code>--force</code> overrides.</td></tr>
+              <tr><td><code>control-center.json</code> / <code>audio-eq.json</code></td><td>Profiles (<code>relaxed</code>, <code>music</code>, <code>gaming</code>, <code>performance</code>) and paired audio EQ presets.</td></tr>
+              <tr><td><code>hub-manifest.json</code></td><td>Local Hub UI manifest.</td></tr>
+              <tr><td><code>ai-slots.json</code> / <code>background-ai-roles.json</code></td><td>AI slots (<code>fast</code>, <code>vision</code>, <code>coder</code>) and six background roles on the shared local endpoint <code>http://127.0.0.1:8081/v1</code>.</td></tr>
+              <tr><td><code>lockscreen-assistant.json</code> / <code>mood-lockscreen.json</code></td><td>Lock-screen policy and mood drawer score, waves, moments, and state.</td></tr>
+              <tr><td><code>llama-fast-flags.env</code></td><td>Fast <code>llama-server</code> flags (<code>-fa on</code>, FP8 KV cache, <code>--ubatch-size 512</code>, <code>--keep -1</code>).</td></tr>
+              <tr><td><code>os_modes.json</code> / <code>modes.json</code></td><td>System modes, widgets, and auto rules; staged to <code>system/etc/overpulse/modes.json</code>.</td></tr>
+              <tr><td><code>keymap-cpugpu-hub.json</code>, <code>device-care.json</code>, <code>maps-sources.json</code>, <code>camera-ai.json</code></td><td>Keymapper/CPU-GPU config, read-only device care limits, map sources, and camera AI config.</td></tr>
+              <tr><td><code>overpulse.rc</code> / <code>boot-hook.sh</code></td><td>System image boot startup. <code>Termux:Boot</code> uses <code>~/.termux/boot/overpulse.sh</code>.</td></tr>
+              <tr><td><code>/data/local/ultron/model.gguf</code></td><td>Local Ultron model path in user data. Model weights are not baked into <code>system.img</code>; fetch them after boot.</td></tr>
+              <tr><td><code>/system/bin/overpulse-agent-save-key</code></td><td>Installed API key helper. Shared constants: <code>config/overpulse/agent-settings.env</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="release">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Release checks</div>
+          <h2>v2.6 image verification.</h2>
+          <p>Check the SHA-256 before importing or flashing. The v2.6 testing image is an Android 18 Beta ARM64 GMS GSI system image for AndVM.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <span class="status-tag live">Available now · AndVM</span>
+            <h3 style="margin-top: 16px;">overpulse-os-2.6-a18-arm64-system.img.xz</h3>
+            <p>Size: <strong>1,781,443,220 bytes (1698.9 MiB)</strong></p>
+            <p>SHA-256: <code style="overflow-wrap: anywhere;">618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a</code></p>
+            <ul class="check-list">
+              <li>Android sparse magic <code>3a ff 26 ed</code>; <code>e2fsck</code> clean; <code>xz -t</code> passes</li>
+              <li>Import <code>system</code> partition only; no <code>vbmeta</code>; do not unzip IMG.XZ for AndVM</li>
+              <li>No API keys, <code>cloud-keys.env</code>, or <code>play-certification.json</code> in the image</li>
+              <li>Model weights are not baked in; download them into user data after boot</li>
+            </ul>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-small" href="https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz">Download IMG.XZ</a>
+              <a class="btn btn-ghost btn-small" href="download.html">Import steps</a>
+            </div>
+          </article>
+          <div class="terminal">
+            <div class="terminal-bar"><i></i><i></i><i></i><span>verify image</span></div>
+            <pre><span class="prompt">$</span> sha256sum overpulse-os-2.6-a18-arm64-system.img.xz
+<span class="comment">618f499dc6bf535dda50a0c032b5790a73accb034ae4193c39c5fae7ac774f2a</span>
+<span class="prompt">$</span> xz -t overpulse-os-2.6-a18-arm64-system.img.xz
+<span class="prompt">$</span> bash overpulse-src/tools/check-andvm-image.sh <span class="accent">system.img</span>
+<span class="prompt">$</span> bash overpulse-src/tools/check-aosp-product.sh
+
+<span class="comment"># Build status: PASS for AOSP staging, APK compilation, Agent Settings checks,</span>
+<span class="comment"># AndVM checker self-test, GSI image checks, and model downloader self-test.</span>
+<span class="comment"># PENDING: full AOSP image build and physical-device boot validation.</span></pre>
+          </div>
+        </div>
+        <div class="callout warn" style="margin-top: 20px;"><strong>Limits:</strong> The full AOSP flashable image is <strong>not publicly released yet</strong>. AOSP features such as the 4D holographic UI suite and a compiled SELinux policy/SystemUI bridge are not installed by user-space Termux mode or this GSI patch image. On the GSI image, the Agent Settings key helper and shared settings constants are included; the full Agent Settings APK and SystemUI bridge need a full AOSP build.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight" id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Documentation</div>
+          <h2>Project docs and links.</h2>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <h3>Project docs</h3>
+            <p>Read the docs in the source repository: <code>docs/ANDVM.md</code>, <code>docs/FLASHING.md</code>, <code>docs/FIRST-BOOT-MODELS.md</code>, <code>docs/AOSP-BUILD.md</code>, <code>docs/PHONE-ONLY.md</code>, <code>docs/TESTING.md</code>, and <code>docs/OVERVIEW.md</code>.</p>
+            <a class="card-link" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Open source repository ↗</a>
+          </article>
+          <article class="card">
+            <h3>Release and downloads</h3>
+            <p>Get the v2.6 image, checksum files, import notes, source archives, and the website ZIP from the v2.6 GitHub release.</p>
+            <a class="card-link" href="download.html">Download details</a>
+          </article>
+          <article class="card">
+            <h3>Site pages</h3>
+            <p>Features, Store preview, AI Agent Settings guide, and the printable PDFs are all available from the home page.</p>
+            <a class="card-link" href="index.html">Back to home</a>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="assets/logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>PlayHub</span></span>
+          </a>
+          <p>PlayHub is the gaming center inside OverPulse OS and an installable PWA. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="features.html">Features</a>
+          <a href="store.html">Store &amp; coins</a>
+          <a href="reference.html">System Reference</a>
+          <a href="agent-settings.html">AI Agent Settings</a>
+          <a href="download.html">Download</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="OverPulse-OS.pdf">OS overview PDF</a>
+          <a href="OverPulse-Deploy-Prompt.pdf">Deploy prompt PDF</a>
+          <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          <a href="https://github.com/jayday55654/overpulse-os/releases/tag/v2.6" target="_blank" rel="noopener noreferrer">v2.6 release ↗</a>
+          <a href="README.md">Site README</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>OverPulse PlayHub · OverPulse OS v2.6 Beta Preview</span>
+        <span>Static site · no trackers · no secrets</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

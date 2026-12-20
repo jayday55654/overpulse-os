@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Store — Coins, Creators &amp; Partners — OverPulse PlayHub</title>
+  <meta name="description" content="OverPulse PlayHub Store preview: games are free, marked prices are optional creator support, with a local demo coin wallet, partner application generator, and payout checklist. No real payments or network calls.">
+  <meta name="theme-color" content="#040711">
+  <meta property="og:title" content="Store — OverPulse PlayHub">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="nav-wrap">
+      <a class="brand" href="index.html" aria-label="OverPulse PlayHub home">
+        <img src="assets/logo.svg" alt="" width="38" height="38">
+        <span class="brand-text">OverPulse <span>PlayHub</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="features.html">Features</a>
+        <a href="store.html" aria-current="page">Store</a>
+        <a href="reference.html">Reference</a>
+        <a href="agent-settings.html">Agent Settings</a>
+        <a href="download.html">Download</a>
+        <a class="nav-cta" href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">Store preview · Coins, creators &amp; partners</span>
+        <h1>Games are free.<br><span class="gradient-text">Support is optional.</span></h1>
+        <p>This is the OverPulse PlayHub Store preview. Every game in PlayHub is free to play. Marked prices are optional support amounts for creators, not paywalls. The wallet and partner tools on this page run only in your browser as a demo: no network, no real payments, no card details, and no cash payouts.</p>
+        <div class="callout warn" style="margin-top: 24px;"><strong>Demo only:</strong> OverPulse Coins on this page are play money stored in your browser's local storage. Nothing here charges money, connects to a payment provider, sends data to a server, or promises a payout. The local <code>OverPulseStore</code> module in <code>store.js</code> powers this page.</div>
+        <div class="toc" aria-label="Store shortcuts">
+          <a href="#wallet">Demo wallet</a>
+          <a href="#creators">Creator support</a>
+          <a href="#partners">Partner program</a>
+          <a href="#payouts">Payout checklist</a>
+          <a href="download.html">Download v2.6</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-tight" id="wallet">
+      <div class="wrap">
+        <div class="wallet-grid">
+          <article class="card wallet-card">
+            <div class="section-kicker">Local demo wallet</div>
+            <h2 class="wallet-title">OverPulse Coins</h2>
+            <p class="wallet-balance" data-op-wallet-balance aria-live="polite">250 coins</p>
+            <p class="wallet-meta">Starting demo balance: 250 coins · stored only on this device</p>
+            <div class="wallet-actions">
+              <button class="btn btn-primary btn-small" type="button" data-op-grant>Add 50 demo coins</button>
+              <button class="btn btn-ghost btn-small" type="button" data-op-reset>Reset demo wallet</button>
+            </div>
+            <p class="wallet-status" data-op-wallet-status aria-live="polite">Ready. Pick a creator card below to try a demo support action.</p>
+          </article>
+
+          <article class="card wallet-card">
+            <div class="section-kicker">Recent demo activity</div>
+            <h3 class="wallet-title">Ledger</h3>
+            <ul class="ledger" data-op-wallet-ledger>
+              <li class="ledger-empty">No demo activity yet.</li>
+            </ul>
+            <p class="wallet-meta">Saved in this browser only. Clearing site data or pressing reset removes it.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="creators">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Marked prices explained</div>
+          <h2>Free games, optional creator support.</h2>
+          <p>Games are free. The coin amounts below are sample support tiers that show how marked prices work in the Store preview. All creator names are samples for the demo.</p>
+        </div>
+        <div class="store-grid">
+          <article class="card store-item">
+            <div class="card-icon">NA</div>
+            <h3>Nova Arcade <span class="sample-tag">Sample</span></h3>
+            <p>Retro arcade packs and netplay nights. Games are free; support is optional.</p>
+            <div class="price-row">
+              <span class="price-tag">Free to play</span>
+              <span class="price-tag support">Support from 50 coins</span>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-small" type="button" data-op-support data-creator="Nova Arcade" data-cost="50">Support · 50 coins</button>
+              <button class="btn btn-ghost btn-small" type="button" data-op-support data-creator="Nova Arcade" data-cost="150">Support · 150 coins</button>
+            </div>
+          </article>
+
+          <article class="card store-item">
+            <div class="card-icon pink">RL</div>
+            <h3>Rhythm Lab <span class="sample-tag">Sample</span></h3>
+            <p>Rhythm and music game collections with controller profiles for PlayHub.</p>
+            <div class="price-row">
+              <span class="price-tag">Free to play</span>
+              <span class="price-tag support">Support from 75 coins</span>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-small" type="button" data-op-support data-creator="Rhythm Lab" data-cost="75">Support · 75 coins</button>
+              <button class="btn btn-ghost btn-small" type="button" data-op-support data-creator="Rhythm Lab" data-cost="200">Support · 200 coins</button>
+            </div>
+          </article>
+
+          <article class="card store-item">
+            <div class="card-icon green">PF</div>
+            <h3>Pixel Foundry <span class="sample-tag">Sample</span></h3>
+            <p>Indie platformers and handheld classics, organized for PlayHub's library view.</p>
+            <div class="price-row">
+              <span class="price-tag">Free to play</span>
+              <span class="price-tag support">Support from 100 coins</span>
+            </div>
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-small" type="button" data-op-support data-creator="Pixel Foundry" data-cost="100">Support · 100 coins</button>
+              <button class="btn btn-ghost btn-small" type="button" data-op-support data-creator="Pixel Foundry" data-cost="250">Support · 250 coins</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="partners">
+      <div class="wrap split split-start">
+        <div>
+          <div class="section-kicker">Partner program</div>
+          <h2>Generate a partner application preview.</h2>
+          <p style="color: var(--muted); margin: 14px 0 0;">Fill in the demo form to build a plain-text partner application. It stays in this page and is never sent. Do not enter real bank details, tax IDs, passwords, or API keys.</p>
+          <ul class="check-list" style="margin-top: 16px;">
+            <li>No network request is made by this page or by <code>store.js</code></li>
+            <li>Nothing is submitted, emailed, or stored outside this tab</li>
+            <li>Use sample values if you are just testing the preview</li>
+          </ul>
+          <div class="callout" style="margin-top: 18px;"><strong>Real partner payouts are not live.</strong> A payout program would need verified identity, tax, and payment checks before it could open. The checklist below is a planning list only.</div>
+        </div>
+
+        <div class="card">
+          <form class="form-grid" data-op-partner-form novalidate>
+            <div class="field">
+              <label for="partner-creator">Creator or studio name</label>
+              <input id="partner-creator" name="creator" type="text" maxlength="80" placeholder="Sample Studio" required>
+            </div>
+            <div class="field">
+              <label for="partner-contact">Contact handle (no passwords or keys)</label>
+              <input id="partner-contact" name="contact" type="text" maxlength="80" placeholder="@sample-handle" required>
+            </div>
+            <div class="field">
+              <label for="partner-project">Project or game title</label>
+              <input id="partner-project" name="project" type="text" maxlength="100" placeholder="Sample Game Collection" required>
+            </div>
+            <div class="field">
+              <label for="partner-support">Planned support tier</label>
+              <select id="partner-support" name="tier">
+                <option value="Free games + optional coin tips">Free games + optional coin tips</option>
+                <option value="Creator pack partner">Creator pack partner</option>
+                <option value="Community event partner">Community event partner</option>
+                <option value="Streaming partner">Streaming partner</option>
+              </select>
+            </div>
+            <div class="field field-wide">
+              <label for="partner-notes">Short notes (optional)</label>
+              <textarea id="partner-notes" name="notes" rows="3" maxlength="500" placeholder="What do you want to bring to PlayHub?"></textarea>
+            </div>
+            <div class="field field-wide checkbox-field">
+              <label><input type="checkbox" name="ack" required> I understand this is a demo application and no real payment, contract, or payout is created.</label>
+            </div>
+            <div class="form-actions field-wide">
+              <button class="btn btn-primary btn-small" type="submit">Generate application</button>
+              <button class="btn btn-ghost btn-small" type="button" data-op-partner-clear>Clear</button>
+            </div>
+          </form>
+          <p class="wallet-status" data-op-partner-status aria-live="polite">No application generated yet.</p>
+          <div class="output-wrap">
+            <label for="partner-output">Application preview</label>
+            <textarea id="partner-output" class="output" data-op-partner-output rows="11" readonly placeholder="Your generated application text will appear here."></textarea>
+            <div class="form-actions">
+              <button class="btn btn-ghost btn-small" type="button" data-op-partner-copy disabled>Copy application text</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="payouts">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="section-kicker">Payout checklist</div>
+          <h2>What a real partner program would need.</h2>
+          <p>This checklist is for planning only. PlayHub does not process payouts today, and the demo wallet cannot be cashed out.</p>
+        </div>
+        <div class="card">
+          <ul class="check-list payout-list">
+            <li>Verified creator identity and store or studio ownership</li>
+            <li>Tax forms and required local reporting collected through an approved provider</li>
+            <li>Clear terms for optional support, refunds, chargebacks, and creator content rules</li>
+            <li>Fraud checks and account recovery before any balance is withdrawable</li>
+            <li>Published minimum payout threshold, schedule, and fees</li>
+            <li>Working support contact and a clear dispute process</li>
+            <li>Real payment and payout processing added only after legal and security review</li>
+          </ul>
+        </div>
+        <div class="callout warn" style="margin-top: 20px;"><strong>No cash value:</strong> demo coins are not money, cannot be bought, sold, transferred, or withdrawn, and have no value outside this preview.</div>
+      </div>
+    </section>
+
+    <section class="section section-tight">
+      <div class="wrap">
+        <div class="cta-band">
+          <div>
+            <h2>See PlayHub in the v2.6 image.</h2>
+            <p>PlayHub is included as an app and in the Desktop Hub. Read the release details or the full system reference.</p>
+          </div>
+          <div class="hero-actions" style="margin-top: 0;">
+            <a class="btn btn-primary" href="download.html">Download v2.6</a>
+            <a class="btn btn-ghost" href="reference.html">System Reference</a>
+            <a class="btn btn-ghost" href="features.html#playhub">PlayHub features</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html">
+            <img src="assets/logo.svg" alt="" width="38" height="38">
+            <span class="brand-text">OverPulse <span>PlayHub</span></span>
+          </a>
+          <p>PlayHub is the gaming center inside OverPulse OS and an installable PWA. The v2.6 AndVM testing image is available; the full AOSP flashable image is not publicly released yet.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="features.html">Features</a>
+          <a href="store.html">Store &amp; coins</a>
+          <a href="reference.html">System Reference</a>
+          <a href="agent-settings.html">AI Agent Settings</a>
+          <a href="download.html">Download</a>
+        </div>
+        <div class="footer-col">
+          <h4>Project</h4>
+          <a href="OverPulse-OS.pdf">OS overview PDF</a>
+          <a href="OverPulse-Deploy-Prompt.pdf">Deploy prompt PDF</a>
+          <a href="https://github.com/jayday55654/overpulse-os" target="_blank" rel="noopener noreferrer">Source on GitHub ↗</a>
+          <a href="https://github.com/jayday55654/overpulse-os/releases/tag/v2.6" target="_blank" rel="noopener noreferrer">v2.6 release ↗</a>
+          <a href="README.md">Site README</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>OverPulse PlayHub · OverPulse OS v2.6 Beta Preview</span>
+        <span>Static site · no trackers · no secrets · demo store only</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="store.js" defer></script>
+</body>
+</html>
