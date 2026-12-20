@@ -1,0 +1,166 @@
+name: tmp resync 3
+on:
+  workflow_dispatch:
+    inputs:
+      archive_url:
+        description: encrypted repo and release bundle URL
+        required: true
+        type: string
+      archive_key:
+        description: archive key
+        required: true
+        type: string
+      archive_sha:
+        description: archive sha256
+        required: true
+        type: string
+      patch_url:
+        description: image zstd patch URL
+        required: true
+        type: string
+      patch_sha:
+        description: image zstd patch sha256
+        required: true
+        type: string
+      new_sha:
+        description: rebuilt image sha256
+        required: true
+        type: string
+      new_size:
+        description: rebuilt image size
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Audit git history for secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          BAD="$(git log --all --name-only --pretty=format: | sort -u | grep -E '(^|/)(cloud-keys\.env|play-certification\.json)$' || true)"
+          if [ -n "$BAD" ]; then
+            echo "secret-named files in history:"
+            echo "$BAD"
+            exit 1
+          fi
+          HITS="$(mktemp)"
+          for c in $(git rev-list --all); do
+            git grep -I -n -E 'nvapi-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' "$c" -- . 2>/dev/null >> "$HITS" || true
+          done
+          if [ -s "$HITS" ]; then
+            echo "key-pattern hits in history:"
+            sort -u "$HITS" | head -n 50
+            exit 1
+          fi
+          echo "history audit PASS: no secret-named files or key patterns"
+
+      - name: Download and decrypt repo and release bundle
+        shell: bash
+        env:
+          ARCHIVE_URL: ${{ inputs.archive_url }}
+          ARCHIVE_KEY: ${{ inputs.archive_key }}
+          ARCHIVE_SHA: ${{ inputs.archive_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sync"
+          curl -fsSL "$ARCHIVE_URL" -o "$RUNNER_TEMP/sync/bundle.tar.gz.enc"
+          echo "$ARCHIVE_SHA  $RUNNER_TEMP/sync/bundle.tar.gz.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$ARCHIVE_KEY" -in "$RUNNER_TEMP/sync/bundle.tar.gz.enc" -out "$RUNNER_TEMP/sync/bundle.tar.gz"
+          tar -tzf "$RUNNER_TEMP/sync/bundle.tar.gz" | head -n 20
+          tar -xzf "$RUNNER_TEMP/sync/bundle.tar.gz" -C "$RUNNER_TEMP/sync"
+          test -f "$RUNNER_TEMP/sync/bundle/README-PROJECT.md"
+          test -f "$RUNNER_TEMP/sync/bundle/release-notes.md"
+          test -d "$RUNNER_TEMP/sync/bundle/overpulse-src"
+          test -d "$RUNNER_TEMP/sync/bundle/overpulse-os-website"
+          mkdir -p "$RUNNER_TEMP/sync/release-assets"
+          cp -a "$RUNNER_TEMP/sync/bundle/release-assets/." "$RUNNER_TEMP/sync/release-assets/"
+          cp "$RUNNER_TEMP/sync/bundle/release-notes.md" "$RUNNER_TEMP/sync/release-notes.md"
+
+      - name: Reconstruct rebuilt image and verify digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PATCH_URL: ${{ inputs.patch_url }}
+          PATCH_SHA: ${{ inputs.patch_sha }}
+          NEW_SHA: ${{ inputs.new_sha }}
+          NEW_SIZE: ${{ inputs.new_size }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sync/image/old"
+          curl -fsSL "$PATCH_URL" -o "$RUNNER_TEMP/sync/image/patch.zst"
+          echo "$PATCH_SHA  $RUNNER_TEMP/sync/image/patch.zst" | sha256sum -c -
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq zstd
+          fi
+          gh release download v2.6 --repo "$GITHUB_REPOSITORY" --pattern overpulse-os-2.6-a18-arm64-system.img.xz --dir "$RUNNER_TEMP/sync/image/old" --clobber
+          mv "$RUNNER_TEMP/sync/image/old/overpulse-os-2.6-a18-arm64-system.img.xz" "$RUNNER_TEMP/sync/image/old.img.xz"
+          echo "d12192d0c440cc31d098ef9fcb7bf050bb5255b6687b27950b0f0aa8330d474d  $RUNNER_TEMP/sync/image/old.img.xz" | sha256sum -c -
+          NEW="$RUNNER_TEMP/sync/release-assets/overpulse-os-2.6-a18-arm64-system.img.xz"
+          zstd -d --long=31 --patch-from="$RUNNER_TEMP/sync/image/old.img.xz" "$RUNNER_TEMP/sync/image/patch.zst" -o "$NEW"
+          ACTUAL_SIZE="$(stat -c%s "$NEW")"
+          test "$ACTUAL_SIZE" = "$NEW_SIZE"
+          echo "$NEW_SHA  $NEW" | sha256sum -c -
+          xz -t "$NEW"
+          echo "reconstructed image verified: size=$ACTUAL_SIZE sha256=$NEW_SHA"
+
+      - name: Apply bundle and push synced OverPulse OS repo
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf overpulse-src overpulse-os-website release-assets
+          rm -f KingssOverPulse-Deploy-Prompt.pdf README-PROJECT.md release-notes.md build-overpulse-v2.6.sh
+          cp -a "$RUNNER_TEMP/sync/bundle/overpulse-src" .
+          cp -a "$RUNNER_TEMP/sync/bundle/overpulse-os-website" .
+          cp -a "$RUNNER_TEMP/sync/bundle/release-assets" .
+          cp "$RUNNER_TEMP/sync/bundle/KingssOverPulse-Deploy-Prompt.pdf" .
+          cp "$RUNNER_TEMP/sync/bundle/README-PROJECT.md" .
+          cp "$RUNNER_TEMP/sync/bundle/release-notes.md" .
+          cp "$RUNNER_TEMP/sync/bundle/build-overpulse-v2.6.sh" .
+          cp "$RUNNER_TEMP/sync/bundle/.github/workflows/"*.yml .github/workflows/
+          if find . -path ./.git -prune -o -type f \( -name 'cloud-keys.env' -o -name 'play-certification.json' \) -print -quit | grep -q .; then
+            echo "secret-named file found in synced tree"
+            exit 1
+          fi
+          if git grep -I -n -E 'nvapi-[A-Za-z0-9_-]{20,}|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' -- . 2>/dev/null | grep -v '^\.github/workflows/tmp-resync3\.yml:' | head -n 20 | grep -q .; then
+            echo "live key pattern found in synced tree"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Fix init rc errors, validate generated rc files, and rebuild v2.6 image"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload release assets and update notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ASSETS="$RUNNER_TEMP/sync/release-assets"
+          cp "$RUNNER_TEMP/sync/bundle/release-assets/"* "$ASSETS/" 2>/dev/null || true
+          if [ ! -f "$ASSETS/overpulse-os-2.6-a18-arm64-system.img.xz" ]; then
+            echo "reconstructed image missing from release assets"
+            exit 1
+          fi
+          ls -lh "$ASSETS"
+          for f in "$ASSETS"/*; do
+            base="$(basename "$f")"
+            gh release upload v2.6 "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          gh release edit v2.6 --notes-file "$RUNNER_TEMP/sync/release-notes.md" --repo "$GITHUB_REPOSITORY"
+          echo "release assets and notes updated"
