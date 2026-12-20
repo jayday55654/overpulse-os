@@ -1069,7 +1069,7 @@ tr:last-child td { border-bottom: 0; }
 
 .wallet-card { padding: 26px; }
 .wallet-title { margin-top: 6px; font-size: 1.35rem; }
-.wallet-balance {
+.card p.wallet-balance {
   margin: 12px 0 4px;
   font-size: clamp(2.2rem, 5vw, 3.3rem);
   font-weight: 800;
@@ -1080,9 +1080,9 @@ tr:last-child td { border-bottom: 0; }
   -webkit-background-clip: text;
   background-clip: text;
 }
-.wallet-meta { margin: 6px 0 0; color: var(--faint); font-size: 0.8rem; }
+.card p.wallet-meta { margin: 6px 0 0; color: var(--faint); font-size: 0.8rem; }
 .wallet-actions, .form-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-.wallet-status { min-height: 1.4em; margin: 14px 0 0; color: var(--cyan); font-size: 0.86rem; }
+.card p.wallet-status { min-height: 1.4em; margin: 14px 0 0; color: var(--cyan); font-size: 0.86rem; }
 
 .ledger {
   list-style: none;
