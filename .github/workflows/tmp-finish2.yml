@@ -1,0 +1,60 @@
+name: tmp finish assets
+on:
+  workflow_dispatch:
+    inputs:
+      archive_url:
+        description: encrypted release zip bundle URL
+        required: true
+        type: string
+      archive_key:
+        description: archive key
+        required: true
+        type: string
+      archive_sha:
+        description: archive sha256
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download bundle and upload refreshed release zips
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE_URL: ${{ inputs.archive_url }}
+          ARCHIVE_KEY: ${{ inputs.archive_key }}
+          ARCHIVE_SHA: ${{ inputs.archive_sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/finish"
+          curl -fsSL "$ARCHIVE_URL" -o "$RUNNER_TEMP/finish/bundle.tar.gz.enc"
+          echo "$ARCHIVE_SHA  $RUNNER_TEMP/finish/bundle.tar.gz.enc" | sha256sum -c -
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "pass:$ARCHIVE_KEY" -in "$RUNNER_TEMP/finish/bundle.tar.gz.enc" -out "$RUNNER_TEMP/finish/bundle.tar.gz"
+          tar -xzf "$RUNNER_TEMP/finish/bundle.tar.gz" -C "$RUNNER_TEMP/finish"
+          A="$RUNNER_TEMP/finish/finish-bundle/release-assets"
+          test -f "$A/OverPulse-OS-Source.zip"
+          test -f "$A/OverPulse-OS-Project.zip"
+          test -f "$A/OverPulse-OS-v2.6-Build.zip"
+          test -f "$A/OverPulse-OS-v2.6-Build.zip.sha256"
+          test -f "$A/OverPulse-OS-Website.zip"
+          ( cd "$A" && sha256sum -c OverPulse-OS-v2.6-Build.zip.sha256 )
+          python3 - "$A" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          for p in sorted(Path(sys.argv[1]).glob("*.zip")):
+              with zipfile.ZipFile(p) as zf:
+                  bad = zf.testzip()
+                  if bad:
+                      raise SystemExit(f"zip test failed for {p.name}: {bad}")
+              print(f"zip ok: {p.name}")
+          PY
+          for f in "$A"/*; do
+            gh release upload v2.6 "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          echo "release zips updated"
