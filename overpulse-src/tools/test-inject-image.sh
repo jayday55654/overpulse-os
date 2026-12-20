@@ -61,6 +61,10 @@ expect_has() {
 expect_mode() {
   img_has_mode "$1" "$2" "$3" || fail "$2 mode $3 wrong in $(basename "$1")"
 }
+expect_selinux() {
+  debugfs -R "ea_list $2" "$1" 2>/dev/null | grep -q 'security.selinux.*system_file' \
+    || fail "$2 lost its SELinux system_file label in $(basename "$1")"
+}
 
 # Add fake bash + tmux so the preflight check passes on test images.
 add_deps() {
@@ -183,6 +187,10 @@ expect_has "$IMG3" /etc/init/overpulse.rc
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android init service wrong"
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-early.sh' || fail "Android early tier service wrong"
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'start overpulse-tier' || fail "Android early tier action missing"
+expect_selinux "$IMG3" /opt
+expect_selinux "$IMG3" /etc/init/overpulse.rc
+expect_selinux "$IMG3" /opt/overpulse-os/boot-hook.sh
+expect_selinux "$IMG3" /opt/overpulse-os/overpulse-tier-early.sh
 expect_has "$IMG3" /opt/overpulse-os/overpulse-tier-early.sh
 expect_has "$IMG3" /opt/overpulse-os/overpulse-hub-scan
 expect_has "$IMG3" /opt/overpulse-os/overpulse-supervisor
@@ -267,6 +275,8 @@ grep -q 'Android sh fallback' "$TMP/nodeps.out" || fail "Android fallback was no
 expect_has "$IMG6" /opt/overpulse-os/android-worker.sh
 expect_has "$IMG6" /opt/overpulse-os/boot-hook.sh
 expect_has "$IMG6" /etc/init/overpulse.rc
+expect_selinux "$IMG6" /etc/init/overpulse.rc
+expect_selinux "$IMG6" /opt/overpulse-os/boot-hook.sh
 img_cat "$IMG6" /etc/init/overpulse.rc | grep -q 'setenv OVERPULSE_ANDROID 1' || fail "Android rc missing fallback env"
 img_cat "$IMG6" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android fallback service wrong"
 ok "android gsi without bash/tmux: injected with sh fallback"

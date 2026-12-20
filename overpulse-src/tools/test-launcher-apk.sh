@@ -47,6 +47,10 @@ bash "$HERE/inject-launcher-apk.sh" "$IMG1" "$FAKE_APK" > "$TMP/legacy.out" 2>&1
 expect_has "$IMG1" /priv-app/OverpulseLauncher/OverpulseLauncher.apk
 debugfs -R "stat /priv-app/OverpulseLauncher/OverpulseLauncher.apk" "$IMG1" 2>/dev/null \
   | grep -q 'Mode: *0644' || fail "legacy launcher APK mode is not 0644"
+debugfs -R "ea_list /priv-app/OverpulseLauncher" "$IMG1" 2>/dev/null \
+  | grep -q 'security.selinux.*system_file' || fail "legacy launcher directory is unlabeled"
+debugfs -R "ea_list /priv-app/OverpulseLauncher/OverpulseLauncher.apk" "$IMG1" 2>/dev/null \
+  | grep -q 'security.selinux.*system_file' || fail "legacy launcher APK is unlabeled"
 debugfs -R "cat /priv-app/OverpulseLauncher/OverpulseLauncher.apk" "$IMG1" 2>/dev/null \
   | cmp -s - "$FAKE_APK" || fail "legacy launcher APK content changed"
 img_has "$IMG1" /system_ext/priv-app/Launcher3QuickStep && fail "legacy stock launcher still present"
@@ -66,6 +70,10 @@ bash "$HERE/inject-launcher-apk.sh" "$IMG2" "$FAKE_APK" > "$TMP/sar.out" 2>&1 \
 expect_has "$IMG2" /system/priv-app/OverpulseLauncher/OverpulseLauncher.apk
 debugfs -R "stat /system/priv-app/OverpulseLauncher/OverpulseLauncher.apk" "$IMG2" 2>/dev/null \
   | grep -q 'Mode: *0644' || fail "system-as-root launcher APK mode is not 0644"
+debugfs -R "ea_list /system/priv-app/OverpulseLauncher" "$IMG2" 2>/dev/null \
+  | grep -q 'security.selinux.*system_file' || fail "system-as-root launcher directory is unlabeled"
+debugfs -R "ea_list /system/priv-app/OverpulseLauncher/OverpulseLauncher.apk" "$IMG2" 2>/dev/null \
+  | grep -q 'security.selinux.*system_file' || fail "system-as-root launcher APK is unlabeled"
 debugfs -R "cat /system/priv-app/OverpulseLauncher/OverpulseLauncher.apk" "$IMG2" 2>/dev/null \
   | cmp -s - "$FAKE_APK" || fail "system-as-root launcher APK content changed"
 img_has "$IMG2" /system/system_ext/priv-app/Launcher3QuickStep \

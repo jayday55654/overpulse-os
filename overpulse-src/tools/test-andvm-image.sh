@@ -33,6 +33,11 @@ img_write() {
   printf '%s\n' "$text" > "$src"
   debugfs -w -R "write $src $dest" "$img" >/dev/null 2>&1
 }
+SELINUX_VALUE="$TMP/selinux_system_file"
+printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
+label_file() {
+  debugfs -w -R "ea_set -f $SELINUX_VALUE $2 security.selinux" "$1" >/dev/null 2>&1
+}
 
 fixture() {
   local img="$1" sdk="$2" abi="$3" rc="${4:-yes}"
@@ -41,10 +46,13 @@ fixture() {
   img_mkdirs "$img" /system/opt/overpulse-os
   img_write "$img" /system/build.prop \
     "$(printf 'ro.build.id=TESTGSI\nro.build.version.sdk=%s\nro.product.cpu.abi=%s\nro.product.cpu.abilist=%s,armeabi-v7a,armeabi\n' "$sdk" "$abi" "$abi")"
+  label_file "$img" /system/build.prop
   if [ "$rc" = yes ]; then
     img_write "$img" /system/etc/init/overpulse.rc "service overpulse /system/bin/sh
     start overpulse"
     img_write "$img" /system/opt/overpulse-os/boot-hook.sh "#!/system/bin/sh"
+    label_file "$img" /system/etc/init/overpulse.rc
+    label_file "$img" /system/opt/overpulse-os/boot-hook.sh
   fi
 }
 
@@ -90,6 +98,14 @@ fixture "$NO_RC" 34 arm64-v8a no
 run_check "rejects image without Overpulse init rc" fail "$NO_RC"
 grep -qF 'missing OverPulse init rc' "$TMP/out" && pass "missing init rc error is clear" \
   || fail "missing init rc error is unclear"
+
+UNLABELED="$TMP/unlabeled.img"
+cp "$GOOD" "$UNLABELED"
+debugfs -w -R "ea_rm /system/build.prop security.selinux" "$UNLABELED" >/dev/null 2>&1 \
+  || { echo "FAIL: could not remove test xattr" >&2; exit 1; }
+run_check "rejects image with unlabeled system files" fail "$UNLABELED"
+grep -qF 'missing SELinux system_file label' "$TMP/out" && pass "unlabeled system file error is clear" \
+  || fail "unlabeled system file error is unclear"
 
 LINUX="$TMP/linux.img"
 new_img "$LINUX"

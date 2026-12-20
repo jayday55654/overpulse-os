@@ -29,8 +29,18 @@ done
   || die "image is not a raw ext4 filesystem: $IMG"
 
 TARGET="$IMG"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+SELINUX_VALUE="$WORK/selinux_system_file"
+printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
 img_has() {
   debugfs -R "stat $1" "$TARGET" 2>/dev/null | grep -q '^Inode:'
+}
+label_system_file() {
+  debugfs -w -R "ea_set -f $SELINUX_VALUE $1 security.selinux" "$TARGET" >/dev/null 2>&1 || true
+}
+has_system_label() {
+  debugfs -R "ea_list $1" "$TARGET" 2>/dev/null | grep -q 'security.selinux.*system_file'
 }
 
 if img_has /system/build.prop; then
@@ -113,12 +123,20 @@ ensure_dir() {
 APP_DIR_PATH="$APP_DIR/OverpulseLauncher"
 APP_PATH="$APP_DIR_PATH/OverpulseLauncher.apk"
 ensure_dir "$APP_DIR_PATH"
+label_system_file "$APP_DIR_PATH"
 if img_has "$APP_PATH"; then
   debugfs -w -R "rm $APP_PATH" "$TARGET" >/dev/null 2>&1 || true
 fi
 debugfs -w -R "write $APK $APP_PATH" "$TARGET" >/dev/null 2>&1 || true
 img_has "$APP_PATH" || die "could not write launcher APK: $APP_PATH"
 debugfs -w -R "sif $APP_PATH mode 0100644" "$TARGET" >/dev/null 2>&1 || true
+label_system_file "$APP_PATH"
+if ! has_system_label "$APP_DIR_PATH"; then
+  die "launcher directory is missing the SELinux system_file label: $APP_DIR_PATH"
+fi
+if ! has_system_label "$APP_PATH"; then
+  die "launcher APK is missing the SELinux system_file label: $APP_PATH"
+fi
 if ! debugfs -R "cat $APP_PATH" "$TARGET" 2>/dev/null | cmp -s - "$APK"; then
   die "launcher APK content does not match after injection: $APP_PATH"
 fi

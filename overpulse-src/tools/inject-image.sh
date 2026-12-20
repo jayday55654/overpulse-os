@@ -108,6 +108,10 @@ fi
 # Build a staging tree with the scripts and boot registration files.
 STAGE="$(mktemp -d)"
 PAY="$STAGE/payload"
+SELINUX_ANDROID=0
+case "$BOOT_METHOD" in android-init*) SELINUX_ANDROID=1 ;; esac
+SELINUX_VALUE="$STAGE/selinux_system_file"
+printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
 mkdir -p "$PAY$IN_SCRIPT_DIR"
 
 for f in aicore-android.sh aicore-pc.sh bgworker.sh start.sh \
@@ -247,12 +251,20 @@ EOF
 esac
 
 # Apply the staging tree to the ext4 filesystem with debugfs.
+label_system_file() {
+  [ "$SELINUX_ANDROID" = 1 ] || return 0
+  debugfs -w -R "ea_set -f $SELINUX_VALUE $1 security.selinux" "$TARGET" >/dev/null 2>&1 || true
+}
+has_system_label() {
+  debugfs -R "ea_list $1" "$TARGET" 2>/dev/null | grep -q 'security.selinux.*system_file'
+}
 ensure_dir() {
   local p="$1"
   if ! img_has "$p"; then
     debugfs -w -R "mkdir $p" "$TARGET" >/dev/null 2>&1 || true
     img_has "$p" || die "could not create directory $p"
   fi
+  label_system_file "$p"
 }
 
 while IFS= read -r d; do
@@ -266,6 +278,7 @@ while IFS= read -r f; do
   img_has "$r" || die "could not write $r into image"
   if [ -x "$f" ]; then debugfs -w -R "sif $r mode 0100755" "$TARGET" >/dev/null 2>&1 || true
   else debugfs -w -R "sif $r mode 0100644" "$TARGET" >/dev/null 2>&1 || true; fi
+  label_system_file "$r"
 done < <(find "$PAY" -type f | LC_ALL=C sort)
 
 while IFS= read -r l; do
@@ -328,6 +341,13 @@ case "$BOOT_METHOD" in
   sysv/openrc*) img_has /etc/init.d/overpulse || die "init script missing" ;;
   android-init*) img_has "$INIT_RC" || die "Android init rc missing" ;;
 esac
+
+if [ "$SELINUX_ANDROID" = 1 ]; then
+  while IFS= read -r p; do
+    r="${p#$PAY}"
+    has_system_label "$r" || die "missing SELinux system_file label after injection: $r"
+  done < <(find "$PAY" -mindepth 1 | LC_ALL=C sort)
+fi
 
 echo "Injected Overpulse OS into $IMG"
 echo "  scripts: $IN_SCRIPT_DIR"

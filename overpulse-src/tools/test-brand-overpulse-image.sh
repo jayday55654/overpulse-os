@@ -62,6 +62,8 @@ bash "$HERE/brand-overpulse-image.sh" "$IMG1" >/dev/null || fail "legacy brandin
 check_props "$IMG1" /build.prop
 debugfs -R "stat /build.prop" "$IMG1" 2>/dev/null | grep -q 'Mode: *0600' \
   || fail "legacy build.prop mode is not 0600"
+debugfs -R "ea_list /build.prop" "$IMG1" 2>/dev/null | grep -q 'security.selinux.*system_file' \
+  || fail "legacy build.prop lost its SELinux system_file label"
 e2fsck -fn "$IMG1" >/dev/null 2>&1 || fail "legacy image fsck failed"
 ok "legacy layout: OVERPULSE identity applied, GSI props kept, fsck clean"
 
@@ -83,6 +85,8 @@ check_props "$IMG2" /system/build.prop
 grep -qxF 'ro.product.system.device=generic' "$TMP/props" || fail "system device changed"
 debugfs -R "stat /system/build.prop" "$IMG2" 2>/dev/null | grep -q 'Mode: *0600' \
   || fail "system-as-root build.prop mode is not 0600"
+debugfs -R "ea_list /system/build.prop" "$IMG2" 2>/dev/null | grep -q 'security.selinux.*system_file' \
+  || fail "system-as-root build.prop lost its SELinux system_file label"
 e2fsck -fn "$IMG2" >/dev/null 2>&1 || fail "system-as-root image fsck failed"
 ok "system-as-root layout: OVERPULSE identity applied, GSI device kept, fsck clean"
 

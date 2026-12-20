@@ -42,6 +42,8 @@ done
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 PAY="$WORK/payload"
+SELINUX_VALUE="$WORK/selinux_system_file"
+printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
 
 normalize_shebang() {
   python3 - "$1" <<'PY'
@@ -302,9 +304,15 @@ PY
 printf '%s\n' "$(stat -c %a "$WORK/build.prop.orig")" > "$WORK/build.prop.mode" || true
 
 # ---------------------------------------------------------------------------
-# 6. Write payload into ext4 with debugfs.
+# 6. Write payload into ext4 with debugfs and keep SELinux labels.
 # ---------------------------------------------------------------------------
 img_has() { debugfs -R "stat $1" "$IMG" 2>/dev/null | grep -q '^Inode:'; }
+label_system_file() {
+  debugfs -w -R "ea_set -f $SELINUX_VALUE $1 security.selinux" "$IMG" >/dev/null 2>&1 || true
+}
+has_system_label() {
+  debugfs -R "ea_list $1" "$IMG" 2>/dev/null | grep -q 'security.selinux.*system_file'
+}
 
 if ! debugfs -R "stat /system/etc/overpulse" "$IMG" >/dev/null 2>&1; then
   for d in /system/bin /system/etc /system/etc/init /system/etc/overpulse /system/etc/profile.d \
@@ -316,6 +324,7 @@ if ! debugfs -R "stat /system/etc/overpulse" "$IMG" >/dev/null 2>&1; then
       debugfs -w -R "mkdir $d" "$IMG" >/dev/null 2>&1 || true
       img_has "$d" || die "could not create directory $d"
     fi
+    label_system_file "$d"
   done
 fi
 
@@ -325,6 +334,7 @@ while IFS= read -r d; do
     debugfs -w -R "mkdir $r" "$IMG" >/dev/null 2>&1 || true
     img_has "$r" || die "could not create directory $r"
   fi
+  label_system_file "$r"
 done < <(find "$PAY" -mindepth 1 -type d | LC_ALL=C sort)
 
 while IFS= read -r f; do
@@ -337,6 +347,7 @@ while IFS= read -r f; do
   debugfs -w -R "write $f $r" "$IMG" >/dev/null 2>&1 || true
   img_has "$r" || die "could not write $r into image (free space?)"
   debugfs -w -R "sif $r mode $mode" "$IMG" >/dev/null 2>&1 || true
+  label_system_file "$r"
 done < <(find "$PAY" -type f | LC_ALL=C sort)
 
 # Replace /system/build.prop with the merged property file.
@@ -346,6 +357,7 @@ e2fsck -fn "$IMG" >/dev/null 2>&1 || die "e2fsck failed after removing build.pro
 debugfs -w -R "write $WORK/build.prop.new /system/build.prop" "$IMG" >/dev/null 2>&1 || true
 img_has /system/build.prop || die "could not write merged build.prop"
 debugfs -w -R "sif /system/build.prop mode 0100600" "$IMG" >/dev/null 2>&1 || true
+label_system_file /system/build.prop
 debugfs -R "cat /system/build.prop" "$IMG" 2>/dev/null | cmp -s - "$WORK/build.prop.new" \
   || die "merged build.prop content mismatch"
 
@@ -374,6 +386,11 @@ for r in /system/bin/bash /system/bin/curl /system/bin/overpulse-fetch-models.sh
          /system/priv-app/OverpulseLauncher/OverpulseLauncher.apk; do
   img_has "$r" || die "missing after patch: $r"
 done
+while IFS= read -r p; do
+  r="${p#$PAY}"
+  has_system_label "$r" || die "missing SELinux label after patch: $r"
+done < <(find "$PAY" -mindepth 1 | LC_ALL=C sort)
+has_system_label /system/build.prop || die "missing SELinux label after patch: /system/build.prop"
 debugfs -R "cat /system/etc/init/overpulse.rc" "$IMG" 2>/dev/null | grep -q 'start overpulse' \
   || die "legacy overpulse.rc does not start overpulse"
 if debugfs -R "cat /system/etc/init/init.overpulse.rc" "$IMG" 2>/dev/null | grep -q 'TMPDIR'; then

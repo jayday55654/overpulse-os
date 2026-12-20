@@ -8,8 +8,8 @@ plus refreshed source, website, project, and build archives.
 - **Image:** [overpulse-os-2.6-a18-arm64-system.img.xz](https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz)
 - **SHA-256:** [overpulse-os-2.6-a18-arm64-system.img.xz.sha256](https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz.sha256)
 - **Checksum manifest:** [overpulse-os-2.6-a18-arm64-SHA256SUMS](https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-SHA256SUMS)
-- **Size:** 1,781,449,980 bytes (1698.9 MiB)
-- **SHA-256:** `87b6777339e005a37e5dff8627f59296fe3549337bc6f8786cef8567f5bb2772`
+- **Size:** 1,781,457,220 bytes (1698.9 MiB)
+- **SHA-256:** `d12192d0c440cc31d098ef9fcb7bf050bb5255b6687b27950b0f0aa8330d474d`
 - **Base:** official Android 18 Beta ARM64 GMS GSI `gsi_gms_arm64-exp-DP21.261204.009-17239458-d83220d6.zip`
   (verified SHA-256 `d83220d60bed1d50fe55edabc26a128b8d7811faced8b8aa35f9db20f2ba4c22`; reports API level 37, accepted by the AndVM checker).
 - **Format:** Android sparse ext4 system image, XZ-compressed (`3a ff 26 ed` sparse magic; e2fsck clean; `xz -t` passes).
@@ -42,6 +42,7 @@ plus refreshed source, website, project, and build archives.
 - `tools/verify-android18-boot.sh` verifies the single working HOME launcher, crash logcat, valid WebView provider, overpulse SELinux denials, `overpulse-fetch-models.sh --check`, and two normal reboots, then writes a pass/fail report. `tools/test-verify-android18-boot.sh` passes 27 mock-adb checks.
 - The public PlayHub preview lives at https://jayday55654.github.io/overpulse-os-website-/playhub/ with four local-only tabs (Games, Online Streaming, Steam Install, GameHub), no API keys, and no live network calls.
 - The v2.6 image was rebuilt so its in-image scripts match canonical `overpulse-src/bin/`, and all digests below were regenerated across the release, website, PDF, and ZIPs.
+- Image patch and injection scripts now restore and verify the `u:object_r:system_file:s0` SELinux label on every injected file, directory, `build.prop`, and APK. Previously `debugfs` writes left these files unlabeled, which caused SELinux boot failures and `system_server` restart loops.
 
 ## Other downloads
 

@@ -36,6 +36,8 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+SELINUX_VALUE="$WORK/selinux_system_file"
+printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
 
 debugfs -R "cat $PROP_PATH" "$IMG" > "$WORK/build.prop" 2>/dev/null || true
 [ -s "$WORK/build.prop" ] || die "could not read $PROP_PATH from image"
@@ -102,6 +104,10 @@ e2fsck -fn "$IMG" >/dev/null 2>&1 || die "e2fsck check failed after removing old
 debugfs -w -R "write $WORK/build.prop.new $PROP_PATH" "$IMG" >/dev/null 2>&1 || true
 img_has "$PROP_PATH" || die "could not write branded build.prop: $PROP_PATH"
 debugfs -w -R "sif $PROP_PATH mode 0100600" "$IMG" >/dev/null 2>&1 || true
+debugfs -w -R "ea_set -f $SELINUX_VALUE $PROP_PATH security.selinux" "$IMG" >/dev/null 2>&1 || true
+if ! debugfs -R "ea_list $PROP_PATH" "$IMG" 2>/dev/null | grep -q 'security.selinux.*system_file'; then
+  die "branded build.prop is missing the SELinux system_file label: $PROP_PATH"
+fi
 if ! debugfs -R "cat $PROP_PATH" "$IMG" 2>/dev/null | cmp -s - "$WORK/build.prop.new"; then
   die "branded build.prop content does not match after write"
 fi

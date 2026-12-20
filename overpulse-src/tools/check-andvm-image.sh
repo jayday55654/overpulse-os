@@ -110,6 +110,11 @@ img_has "$BOOT_HOOK" || die "missing OverPulse boot hook ($BOOT_HOOK)"
 if ! debugfs -R "cat $INIT_RC" "$RAW" 2>/dev/null | grep -q 'start overpulse'; then
   die "$INIT_RC does not start the overpulse service"
 fi
+for label_path in "$PROP_PATH" "$INIT_RC" "$BOOT_HOOK"; do
+  if ! debugfs -R "ea_list $label_path" "$RAW" 2>/dev/null | grep -q 'security.selinux.*system_file'; then
+    die "missing SELinux system_file label on $label_path (SELinux blocks unlabeled system files)"
+  fi
+done
 
 note "PASS: AndVM-compatible Overpulse OS image"
 note "  image: $IMAGE"
