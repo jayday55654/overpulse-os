@@ -39,6 +39,10 @@ grep -q '^service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh
   "$REPO/device/overpulse/arm64/overpulse.rc" || fail "overpulse.rc service line is wrong"
 grep -q '^service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-early.sh$' \
   "$REPO/device/overpulse/arm64/overpulse.rc" || fail "overpulse.rc early tier service line is wrong"
+grep -q '^    seclabel u:r:shell:s0$' \
+  "$REPO/device/overpulse/arm64/overpulse.rc" || fail "overpulse.rc is missing explicit shell seclabel"
+bash "$HERE/validate-init-rc.sh" "$REPO/device/overpulse/arm64/overpulse.rc" >/dev/null \
+  || fail "overpulse.rc failed init rc validation"
 grep -q 'overpulse.rc:\$(TARGET_COPY_OUT_SYSTEM)/etc/init/overpulse.rc' "$MK" \
   || fail "product mk does not install overpulse.rc into /system/etc/init"
 grep -qF 'inherit-product, device/overpulse/common/overpulse_holo.mk' "$MK" \

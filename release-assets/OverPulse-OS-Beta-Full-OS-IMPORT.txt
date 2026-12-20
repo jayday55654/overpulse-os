@@ -3,8 +3,8 @@ OverPulse OS v2.6 Beta Full OS - AndVM import file
 File to select in AndVM:
   overpulse-os-2.6-a18-arm64-system.img.xz
 
-File size: 1,781,457,220 bytes (1698.9 MiB)
-SHA-256: d12192d0c440cc31d098ef9fcb7bf050bb5255b6687b27950b0f0aa8330d474d
+File size: 1,781,457,348 bytes (1698.9 MiB)
+SHA-256: 277c4f14a85f02f8c941dc711355fe5d2d02cc70e5cf4e68d00a373346ce38d6
 
 This file is already an Android sparse system image compressed with XZ.
 The AndVM Import VM screen accepts IMG.XZ. Do not unzip or rename it.
@@ -23,7 +23,7 @@ Import steps in AndVM:
 
 Check the file before import:
   sha256sum -c overpulse-os-2.6-a18-arm64-system.img.xz.sha256
-  Expected SHA-256: d12192d0c440cc31d098ef9fcb7bf050bb5255b6687b27950b0f0aa8330d474d
+  Expected SHA-256: 277c4f14a85f02f8c941dc711355fe5d2d02cc70e5cf4e68d00a373346ce38d6
 
 After first boot (local model download and key import):
   adb shell

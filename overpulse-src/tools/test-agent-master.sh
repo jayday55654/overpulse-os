@@ -231,6 +231,12 @@ for f in "$STAGE1/system/etc/overpulse/launcher-config.json" \
   "$STAGE1/system/etc/overpulse/desktop/surface-gating.css"; do
   check "staged file exists: ${f#$STAGE1/}" test -s "$f"
 done
+check "staged init.overpulse.rc passes init rc validation" \
+  bash "$HERE/validate-init-rc.sh" "$STAGE1/system/etc/init/init.overpulse.rc"
+check_contains "staged init.overpulse.rc keeps setenv in service block" \
+  "$STAGE1/system/etc/init/init.overpulse.rc" '    setenv HOME /data/local/overpulse'
+check_contains "staged init.overpulse.rc sets shell seclabel" \
+  "$STAGE1/system/etc/init/init.overpulse.rc" '    seclabel u:r:shell:s0'
 
 # Tool mirror and syntax
 TOOLS="overpulse-desktop-mode overpulse-ai-route overpulse-ai-slot overpulse-pc-compat overpulse-convert overpulse-ultron-audit overpulse-optimize overpulse-first-boot overpulse-pack-release overpulse-fetch-models overpulse-fetch-models.sh overpulse-set-home"
@@ -506,6 +512,8 @@ done
 check "AOSP freeform permissions xml" test -f "$AOSP/device/overpulse/common/permissions/android.software.freeform_window_management.xml"
 check "AOSP privapp permissions xml" test -f "$AOSP/device/overpulse/common/permissions/privapp-permissions-overpulse.xml"
 check "AOSP init rc" test -f "$AOSP/device/overpulse/common/init/init.overpulse.rc"
+check "AOSP init rc passes init rc validation" \
+  bash "$HERE/validate-init-rc.sh" "$AOSP/device/overpulse/common/init/init.overpulse.rc"
 check_contains "AOSP unified mk packages OverPulsePlayHub" "$AOSP/device/overpulse/common/overpulse_unified.mk" "PRODUCT_PACKAGES += OverPulsePlayHub"
 check_contains "AOSP unified mk exports system properties" "$AOSP/device/overpulse/common/overpulse_unified.mk" "PRODUCT_SYSTEM_PROPERTIES += \\"
 check_contains "AOSP unified mk copies init rc" "$AOSP/device/overpulse/common/overpulse_unified.mk" 'init.overpulse.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/init.overpulse.rc'

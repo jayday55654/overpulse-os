@@ -230,9 +230,10 @@ service overpulse /system/bin/sh $DEV_SCRIPT_DIR/boot-hook.sh
     group root
     oneshot
     disabled
+    seclabel u:r:shell:s0
+    setenv OVERPULSE_ANDROID 1
 
 on property:sys.boot_completed=1
-    setenv OVERPULSE_ANDROID 1
     start overpulse
 
 # Early-boot adaptive graphics profile (needs root init support).
@@ -242,10 +243,13 @@ service overpulse-tier /system/bin/sh $DEV_SCRIPT_DIR/overpulse-tier-early.sh
     group root
     oneshot
     disabled
+    seclabel u:r:shell:s0
 
 on early-boot
     start overpulse-tier
 EOF
+    bash "$REPO/tools/validate-init-rc.sh" "$PAY$INIT_RC" \
+      || die "generated $INIT_RC failed init rc validation"
     chmod 644 "$PAY$INIT_RC"
     ;;
 esac

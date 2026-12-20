@@ -269,6 +269,7 @@ if [ "$MAKE_BUNDLE" = 1 ]; then
   [ -f "$REPO/docs/TESTING.md" ] && cp "$REPO/docs/TESTING.md" "$B/TESTING.md"
   [ -f "$REPO/docs/PHONE-ONLY.md" ] && cp "$REPO/docs/PHONE-ONLY.md" "$B/PHONE-ONLY.md"
   [ -f "$HERE/check-andvm-image.sh" ] && cp "$HERE/check-andvm-image.sh" "$B/tools/check-andvm-image.sh"
+  [ -f "$HERE/validate-init-rc.sh" ] && cp "$HERE/validate-init-rc.sh" "$B/tools/validate-init-rc.sh"
   (
     cd "$B"
     find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS

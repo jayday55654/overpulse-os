@@ -5,6 +5,8 @@
 # machine on a phone. It imports a system image; it does not need vbmeta.
 set -euo pipefail
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 die() { printf 'check-andvm-image: FAIL: %s\n' "$*" >&2; exit 1; }
 note() { printf 'check-andvm-image: %s\n' "$*"; }
 
@@ -109,6 +111,37 @@ img_has "$INIT_RC" || die "missing OverPulse init rc ($INIT_RC)"
 img_has "$BOOT_HOOK" || die "missing OverPulse boot hook ($BOOT_HOOK)"
 if ! debugfs -R "cat $INIT_RC" "$RAW" 2>/dev/null | grep -q 'start overpulse'; then
   die "$INIT_RC does not start the overpulse service"
+fi
+
+# 6. Validate generated init rc syntax and SELinux service labels.
+VALIDATOR="$HERE/validate-init-rc.sh"
+[ -f "$VALIDATOR" ] || die "missing init rc validator: $VALIDATOR"
+POLICY_FILE=""
+if img_has /system/etc/selinux/plat_sepolicy.cil; then
+  debugfs -R "cat /system/etc/selinux/plat_sepolicy.cil" "$RAW" > "$WORK/plat_sepolicy.cil" 2>/dev/null || true
+  if [ -s "$WORK/plat_sepolicy.cil" ]; then
+    POLICY_FILE="$WORK/plat_sepolicy.cil"
+  fi
+fi
+validate_rc_in_image() {
+  local rc_path="$1" rc_out="$WORK/rc-check.rc"
+  debugfs -R "cat $rc_path" "$RAW" > "$rc_out" 2>/dev/null || die "could not read $rc_path"
+  if [ -n "$POLICY_FILE" ]; then
+    bash "$VALIDATOR" --sepolicy "$POLICY_FILE" "$rc_out" >/dev/null \
+      || die "$rc_path failed init rc validation (top-level setenv or missing/invalid seclabel)"
+  else
+    bash "$VALIDATOR" "$rc_out" >/dev/null \
+      || die "$rc_path failed init rc validation (top-level setenv or missing/invalid seclabel)"
+  fi
+}
+validate_rc_in_image "$INIT_RC"
+if img_has /system/etc/init/init.overpulse.rc; then
+  validate_rc_in_image /system/etc/init/init.overpulse.rc
+fi
+if img_has /system/bin/sh; then
+  if ! debugfs -R "ea_list /system/bin/sh" "$RAW" 2>/dev/null | grep -q 'security.selinux.*shell_exec'; then
+    die "/system/bin/sh is not labeled shell_exec (overpulse services need seclabel u:r:shell:s0)"
+  fi
 fi
 for label_path in "$PROP_PATH" "$INIT_RC" "$BOOT_HOOK"; do
   if ! debugfs -R "ea_list $label_path" "$RAW" 2>/dev/null | grep -q 'security.selinux.*system_file'; then

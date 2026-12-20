@@ -1085,17 +1085,49 @@ on post-fs-data
     mkdir /data/local/overpulse/state 0771 system system
     mkdir /data/local/overpulse/tmp 0771 system system
 
-on boot
+# Each service keeps its environment inside its own service block; Android init
+# does not accept setenv in action blocks. /system/bin/sh is labeled shell_exec
+# and runs in the shell domain as user system.
+service overpulse-first-boot /system/bin/sh -c "exec /system/bin/bash /system_ext/bin/overpulse-first-boot"
+    class late_start
+    user system
+    group system
+    oneshot
+    disabled
+    seclabel u:r:shell:s0
     setenv HOME /data/local/overpulse
     setenv TMPDIR /data/local/overpulse/tmp
     setenv OVERPULSE_CFG_DIR /data/local/overpulse/config
     setenv OVERPULSE_STATE_DIR /data/local/overpulse/state
     setenv OVERPULSE_WORKLOAD_LOCK /data/local/overpulse/state/active_workload
-    exec - system system -- /system_ext/bin/overpulse-first-boot
+
+service overpulse-set-home /system/bin/sh /system_ext/bin/overpulse-set-home
+    class late_start
+    user system
+    group system
+    oneshot
+    disabled
+    seclabel u:r:shell:s0
+
+service overpulse-optimize /system/bin/sh -c "exec /system/bin/bash /system_ext/bin/overpulse-optimize"
+    class late_start
+    user system
+    group system
+    oneshot
+    disabled
+    seclabel u:r:shell:s0
+    setenv HOME /data/local/overpulse
+    setenv TMPDIR /data/local/overpulse/tmp
+    setenv OVERPULSE_CFG_DIR /data/local/overpulse/config
+    setenv OVERPULSE_STATE_DIR /data/local/overpulse/state
+    setenv OVERPULSE_WORKLOAD_LOCK /data/local/overpulse/state/active_workload
+
+on boot
+    start overpulse-first-boot
 
 on property:sys.boot_completed=1
-    exec_background - system system -- /system/bin/sh /system_ext/bin/overpulse-set-home
-    exec_background - system system -- /system_ext/bin/overpulse-optimize
+    start overpulse-set-home
+    start overpulse-optimize
 
 on property:persist.sys.overpulse.gaming=1
     write /dev/cpuctl/top-app/cpu.uclamp.min 25

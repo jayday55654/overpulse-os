@@ -209,9 +209,10 @@ service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh
     group root
     oneshot
     disabled
+    seclabel u:r:shell:s0
+    setenv OVERPULSE_ANDROID 1
 
 on property:sys.boot_completed=1
-    setenv OVERPULSE_ANDROID 1
     start overpulse
 
 # Early-boot adaptive graphics profile (needs root init support).
@@ -221,10 +222,13 @@ service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-ea
     group root
     oneshot
     disabled
+    seclabel u:r:shell:s0
 
 on early-boot
     start overpulse-tier
 EOF
+bash "$HERE/validate-init-rc.sh" "$PAY/system/etc/init/overpulse.rc" \
+  || die "generated overpulse.rc failed init rc validation"
 chmod 0644 "$PAY/system/etc/init/overpulse.rc"
 
 # ---------------------------------------------------------------------------
@@ -391,12 +395,22 @@ while IFS= read -r p; do
   has_system_label "$r" || die "missing SELinux label after patch: $r"
 done < <(find "$PAY" -mindepth 1 | LC_ALL=C sort)
 has_system_label /system/build.prop || die "missing SELinux label after patch: /system/build.prop"
-debugfs -R "cat /system/etc/init/overpulse.rc" "$IMG" 2>/dev/null | grep -q 'start overpulse' \
+debugfs -R "cat /system/etc/init/overpulse.rc" "$IMG" > "$WORK/overpulse.rc.check" 2>/dev/null \
+  || die "could not read /system/etc/init/overpulse.rc after patch"
+grep -q 'start overpulse' "$WORK/overpulse.rc.check" \
   || die "legacy overpulse.rc does not start overpulse"
-if debugfs -R "cat /system/etc/init/init.overpulse.rc" "$IMG" 2>/dev/null | grep -q 'TMPDIR'; then
-  :
+debugfs -R "cat /system/etc/init/init.overpulse.rc" "$IMG" > "$WORK/init.overpulse.rc.check" 2>/dev/null \
+  || die "could not read /system/etc/init/init.overpulse.rc after patch"
+grep -q 'TMPDIR' "$WORK/init.overpulse.rc.check" \
+  || die "init.overpulse.rc missing TMPDIR wiring"
+POLICY_CHECK="$WORK/plat_sepolicy.cil"
+if debugfs -R "cat /system/etc/selinux/plat_sepolicy.cil" "$IMG" > "$POLICY_CHECK" 2>/dev/null && [ -s "$POLICY_CHECK" ]; then
+  bash "$HERE/validate-init-rc.sh" --sepolicy "$POLICY_CHECK" \
+    "$WORK/overpulse.rc.check" "$WORK/init.overpulse.rc.check" \
+    || die "patched init rc files failed validation against image sepolicy"
 else
-  die "init.overpulse.rc missing TMPDIR wiring"
+  bash "$HERE/validate-init-rc.sh" "$WORK/overpulse.rc.check" "$WORK/init.overpulse.rc.check" \
+    || die "patched init rc files failed init rc validation"
 fi
 e2fsck -fn "$IMG" >/dev/null 2>&1 || die "e2fsck failed after patch"
 note "raw image patched and e2fsck clean: $IMG"

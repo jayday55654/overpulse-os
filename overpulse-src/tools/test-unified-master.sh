@@ -171,10 +171,12 @@ fi
 sh -n "$AUTOPROBE" || fail "autoprobe is not valid POSIX sh"
 INITRC="$COMMON/init/init.overpulse.holo.rc"
 for needle in "service overpulse_ai_autoprobe /system/bin/sh /system_ext/bin/overpulse-ai-autoprobe" \
-  "user system" "oneshot" "disabled" "sys.boot_completed=1" \
-  "mkdir /data/overpulse" "start overpulse_ai_autoprobe"; do
+  "user system" "oneshot" "disabled" "seclabel u:r:shell:s0" \
+  "sys.boot_completed=1" "mkdir /data/overpulse" "start overpulse_ai_autoprobe"; do
   has "$INITRC" "$needle"
 done
+bash "$HERE/validate-init-rc.sh" "$INITRC" >/dev/null \
+  || fail "init.overpulse.holo.rc failed init rc validation"
 ok "universal auto-probe and init.rc are generated without pkill"
 
 # Orb wired to local Ultron (:8081) and the workload lock.

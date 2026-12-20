@@ -11,8 +11,8 @@ not publicly released yet. The v2.6 Beta Full OS testing image for AndVM is on
 the v2.6 GitHub release:
 
 - `overpulse-os-2.6-a18-arm64-system.img.xz`
-- Size: 1,781,457,220 bytes (1698.9 MiB)
-- SHA-256: `d12192d0c440cc31d098ef9fcb7bf050bb5255b6687b27950b0f0aa8330d474d`
+- Size: 1,781,457,348 bytes (1698.9 MiB)
+- SHA-256: `277c4f14a85f02f8c941dc711355fe5d2d02cc70e5cf4e68d00a373346ce38d6`
 
 Public PlayHub preview: https://jayday55654.github.io/overpulse-os-website-/playhub/
 Public website: https://jayday55654.github.io/overpulse-os-website-/

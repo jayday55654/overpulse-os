@@ -8,8 +8,8 @@ plus refreshed source, website, project, and build archives.
 - **Image:** [overpulse-os-2.6-a18-arm64-system.img.xz](https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz)
 - **SHA-256:** [overpulse-os-2.6-a18-arm64-system.img.xz.sha256](https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-system.img.xz.sha256)
 - **Checksum manifest:** [overpulse-os-2.6-a18-arm64-SHA256SUMS](https://github.com/jayday55654/overpulse-os/releases/download/v2.6/overpulse-os-2.6-a18-arm64-SHA256SUMS)
-- **Size:** 1,781,457,220 bytes (1698.9 MiB)
-- **SHA-256:** `d12192d0c440cc31d098ef9fcb7bf050bb5255b6687b27950b0f0aa8330d474d`
+- **Size:** 1,781,457,348 bytes (1698.9 MiB)
+- **SHA-256:** `277c4f14a85f02f8c941dc711355fe5d2d02cc70e5cf4e68d00a373346ce38d6`
 - **Base:** official Android 18 Beta ARM64 GMS GSI `gsi_gms_arm64-exp-DP21.261204.009-17239458-d83220d6.zip`
   (verified SHA-256 `d83220d60bed1d50fe55edabc26a128b8d7811faced8b8aa35f9db20f2ba4c22`; reports API level 37, accepted by the AndVM checker).
 - **Format:** Android sparse ext4 system image, XZ-compressed (`3a ff 26 ed` sparse magic; e2fsck clean; `xz -t` passes).
@@ -43,6 +43,7 @@ plus refreshed source, website, project, and build archives.
 - The public PlayHub preview lives at https://jayday55654.github.io/overpulse-os-website-/playhub/ with four local-only tabs (Games, Online Streaming, Steam Install, GameHub), no API keys, and no live network calls.
 - The v2.6 image was rebuilt so its in-image scripts match canonical `overpulse-src/bin/`, and all digests below were regenerated across the release, website, PDF, and ZIPs.
 - Image patch and injection scripts now restore and verify the `u:object_r:system_file:s0` SELinux label on every injected file, directory, `build.prop`, and APK. Previously `debugfs` writes left these files unlabeled, which caused SELinux boot failures and `system_server` restart loops.
+- `/system/etc/init/overpulse.rc` and generated `init.overpulse.rc` now keep every `setenv` inside its `service` block and set explicit `seclabel u:r:shell:s0`, matching `/system/bin/sh` (`shell_exec`) in the Android 18 GSI sepolicy. Android init no longer reports `Invalid keyword 'setenv'` or `Could not get process context` for `overpulse` and `overpulse-tier`. `tools/validate-init-rc.sh` checks all generated `.rc` files in the tests for top-level `setenv`, service `seclabel`, and policy domain validity. Appwidget service behavior is unchanged from stock Android 18 GSI (`config_enableAppWidgetService=false` in the untouched base); OverPulse does not disable it.
 
 ## Other downloads
 
@@ -56,6 +57,6 @@ plus refreshed source, website, project, and build archives.
 
 ## Checks and limits
 
-- Passed on the build host: sparse image writer/checker, e2fsck, `xz -t`, SHA-256 manifests, AndVM checker, AOSP product check, `--stage-only`, first-boot canonical drift check, boot verifier mock-adb tests (27/27), `test-make-android-image.sh` (6/6), `test-settings-main.sh` (3/3), launcher/Desktop/PlayHub APK builds, fetch-models self-test (10/10), and agent master, agent settings, launcher, brand, desktop, holo suite, gaming HUD, player, and PlayHub unit tests.
+- Passed on the build host: sparse image writer/checker, e2fsck, `xz -t`, SHA-256 manifests, AndVM checker, AOSP product check, `--stage-only`, first-boot canonical drift check, boot verifier mock-adb tests (27/27), `test-make-android-image.sh` (6/6), `test-validate-init-rc.sh` (10/10), `test-andvm-image.sh` (16/16), `test-settings-main.sh` (3/3), launcher/Desktop/PlayHub APK builds, fetch-models self-test (10/10), and agent master, agent settings, launcher, brand, desktop, holo suite, gaming HUD, player, and PlayHub unit tests.
 - Not done on this host: booting the image in AndVM or on a phone, Android 18 on-device hardware validation, compiled SELinux policy and SystemUI bridge (need full AOSP build), standalone HoloSuite/Player/AgentSettings APK builds (OverPulse apps are AOSP Soong modules that need the AOSP AndroidX/Compose/Material/Media3 platform deps; no standalone Gradle project exists in this repo).
 - Full AOSP flashable image builds are still pending. This release is a fast GSI patch image for Android 18 Beta for AndVM testing.

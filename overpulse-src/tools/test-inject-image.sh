@@ -187,6 +187,9 @@ expect_has "$IMG3" /etc/init/overpulse.rc
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android init service wrong"
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'service overpulse-tier /system/bin/sh /system/opt/overpulse-os/overpulse-tier-early.sh' || fail "Android early tier service wrong"
 img_cat "$IMG3" /etc/init/overpulse.rc | grep -q 'start overpulse-tier' || fail "Android early tier action missing"
+img_cat "$IMG3" /etc/init/overpulse.rc | grep -q '^    seclabel u:r:shell:s0$' || fail "Android init rc missing shell seclabel"
+img_cat "$IMG3" /etc/init/overpulse.rc > "$TMP/injected.rc"
+bash "$REPO/tools/validate-init-rc.sh" "$TMP/injected.rc" >/dev/null || fail "injected Android init rc failed validation"
 expect_selinux "$IMG3" /opt
 expect_selinux "$IMG3" /etc/init/overpulse.rc
 expect_selinux "$IMG3" /opt/overpulse-os/boot-hook.sh
@@ -278,7 +281,10 @@ expect_has "$IMG6" /etc/init/overpulse.rc
 expect_selinux "$IMG6" /etc/init/overpulse.rc
 expect_selinux "$IMG6" /opt/overpulse-os/boot-hook.sh
 img_cat "$IMG6" /etc/init/overpulse.rc | grep -q 'setenv OVERPULSE_ANDROID 1' || fail "Android rc missing fallback env"
+img_cat "$IMG6" /etc/init/overpulse.rc | grep -q '^    seclabel u:r:shell:s0$' || fail "Android fallback rc missing shell seclabel"
 img_cat "$IMG6" /etc/init/overpulse.rc | grep -q 'service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh' || fail "Android fallback service wrong"
+img_cat "$IMG6" /etc/init/overpulse.rc > "$TMP/injected-fallback.rc"
+bash "$REPO/tools/validate-init-rc.sh" "$TMP/injected-fallback.rc" >/dev/null || fail "fallback Android init rc failed validation"
 ok "android gsi without bash/tmux: injected with sh fallback"
 
 # --- Test 7: boot hook Android fallback smoke test -------------------

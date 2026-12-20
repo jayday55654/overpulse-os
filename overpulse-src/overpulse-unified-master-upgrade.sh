@@ -290,6 +290,7 @@ service overpulse_ai_autoprobe /system/bin/sh /system_ext/bin/overpulse-ai-autop
     group system
     oneshot
     disabled
+    seclabel u:r:shell:s0
 INITRC_EOF
   chmod 644 "$DEVICE_COMMON/init/init.overpulse.holo.rc"
 

@@ -22,6 +22,11 @@ export AVBTOOL
 if [ -x "$AVBTOOL" ]; then AVB=("$AVBTOOL"); else AVB=(python3 "$AVBTOOL"); fi
 
 new_img() { truncate -s 24M "$1"; mkfs.ext4 -q -F "$1"; }
+validate_img_rc() {
+  local img="$1" rc_path="$2" out="$TMP/rc-validate.rc"
+  debugfs -R "cat $rc_path" "$img" 2>/dev/null > "$out" || fail "could not read $rc_path for validation"
+  bash "$HERE/validate-init-rc.sh" "$out" >/dev/null || fail "$rc_path failed init rc validation"
+}
 img_has() { debugfs -R "stat $2" "$1" 2>/dev/null | grep -q '^Inode:'; }
 img_mkdirs() {
   local img="$1" path="$2" cur="" part
@@ -77,6 +82,7 @@ debugfs -R "cat /opt/overpulse-os/boot-hook.sh" "$TMP/from-sparse.raw" 2>/dev/nu
   | cmp -s - "$REPO/boot-hook.sh" || fail "boot-hook.sh in output differs from repo"
 debugfs -R "cat /system/etc/init/overpulse.rc" "$TMP/from-sparse.raw" 2>/dev/null \
   | grep -q 'start overpulse-tier' || fail "early tier service missing from init rc"
+validate_img_rc "$TMP/from-sparse.raw" /system/etc/init/overpulse.rc
 "${AVB[@]}" info_image --image "$OUT1/test-os-vbmeta.img" > "$TMP/vbmeta.info"
 grep -Eq 'Flags: +3$' "$TMP/vbmeta.info" || fail "vbmeta.img flags are not 3"
 "${AVB[@]}" verify_image --image "$OUT1/test-os-vbmeta.img" >/dev/null || fail "vbmeta.img verify failed"
@@ -88,7 +94,7 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
         for name in zf.namelist():
             out.write(name + "\n")
 PY
-for f in system.img vbmeta.img SHA256SUMS FLASHING.md ANDVM.md TESTING.md PHONE-ONLY.md tools/device-check.sh tools/verify-device.sh tools/check-andvm-image.sh; do
+for f in system.img vbmeta.img SHA256SUMS FLASHING.md ANDVM.md TESTING.md PHONE-ONLY.md tools/device-check.sh tools/verify-device.sh tools/check-andvm-image.sh tools/validate-init-rc.sh; do
   grep -qx "$f" "$TMP/zip.list" || fail "fastboot bundle missing $f"
 done
 mkdir -p "$TMP/bundle"
@@ -113,6 +119,7 @@ fi
 [ ! -f "$TMP/out2/sparse-os-vbmeta.img" ] || fail "--no-vbmeta still wrote vbmeta.img"
 simg2img "$TMP/out2/sparse-os-system.img" "$TMP/from-sparse2.raw"
 img_has "$TMP/from-sparse2.raw" /system/etc/init/overpulse.rc || fail "sparse input was not injected"
+validate_img_rc "$TMP/from-sparse2.raw" /system/etc/init/overpulse.rc
 ok "sparse input image and --no-vbmeta"
 
 # --- Test 3: .img.xz input --------------------------------------------
@@ -126,6 +133,7 @@ if ! bash "$MAKE" --out-dir "$TMP/out3" --name xz-os "$XZ" > "$TMP/out3.log" 2>&
 fi
 simg2img "$TMP/out3/xz-os-system.img" "$TMP/from-sparse3.raw"
 img_has "$TMP/from-sparse3.raw" /opt/overpulse-os/boot-hook.sh || fail "xz input was not injected"
+validate_img_rc "$TMP/from-sparse3.raw" /system/etc/init/overpulse.rc
 [ -f "$TMP/out3/xz-os-vbmeta.img" ] || fail "vbmeta missing for xz input"
 ok "xz input image"
 
@@ -162,6 +170,7 @@ if ! bash "$MAKE" --no-inject --no-vbmeta --out-dir "$TMP/out5" --name aosp-os "
 fi
 simg2img "$TMP/out5/aosp-os-system.img" "$TMP/from-sparse5.raw"
 img_has "$TMP/from-sparse5.raw" /system/opt/overpulse-os/boot-hook.sh || fail "AOSP boot hook missing"
+validate_img_rc "$TMP/from-sparse5.raw" /system/etc/init/overpulse.rc
 img_has "$TMP/from-sparse5.raw" /opt/overpulse-os/boot-hook.sh && fail "--no-inject still injected files"
 ok "--no-inject keeps the AOSP-built system image layout"
 

@@ -35,8 +35,13 @@ img_write() {
 }
 SELINUX_VALUE="$TMP/selinux_system_file"
 printf 'u:object_r:system_file:s0\0' > "$SELINUX_VALUE"
+SELINUX_SHELL_EXEC="$TMP/selinux_shell_exec"
+printf 'u:object_r:shell_exec:s0\0' > "$SELINUX_SHELL_EXEC"
 label_file() {
   debugfs -w -R "ea_set -f $SELINUX_VALUE $2 security.selinux" "$1" >/dev/null 2>&1
+}
+label_file_shell_exec() {
+  debugfs -w -R "ea_set -f $SELINUX_SHELL_EXEC $2 security.selinux" "$1" >/dev/null 2>&1
 }
 
 fixture() {
@@ -44,12 +49,48 @@ fixture() {
   new_img "$img"
   img_mkdirs "$img" /system/etc/init
   img_mkdirs "$img" /system/opt/overpulse-os
+  img_mkdirs "$img" /system/bin
   img_write "$img" /system/build.prop \
     "$(printf 'ro.build.id=TESTGSI\nro.build.version.sdk=%s\nro.product.cpu.abi=%s\nro.product.cpu.abilist=%s,armeabi-v7a,armeabi\n' "$sdk" "$abi" "$abi")"
   label_file "$img" /system/build.prop
-  if [ "$rc" = yes ]; then
-    img_write "$img" /system/etc/init/overpulse.rc "service overpulse /system/bin/sh
+  img_write "$img" /system/bin/sh "#!/system/bin/sh"
+  label_file_shell_exec "$img" /system/bin/sh
+  case "$rc" in
+    yes)
+      img_write "$img" /system/etc/init/overpulse.rc "service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh
+    class late_start
+    user root
+    group root
+    oneshot
+    disabled
+    seclabel u:r:shell:s0
+    setenv OVERPULSE_ANDROID 1
+
+on property:sys.boot_completed=1
     start overpulse"
+      ;;
+    badsetenv)
+      img_write "$img" /system/etc/init/overpulse.rc "setenv OVERPULSE_ANDROID 1
+service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh
+    class late_start
+    disabled
+    seclabel u:r:shell:s0
+
+on property:sys.boot_completed=1
+    start overpulse"
+      ;;
+    noselabel)
+      img_write "$img" /system/etc/init/overpulse.rc "service overpulse /system/bin/sh /system/opt/overpulse-os/boot-hook.sh
+    class late_start
+    disabled
+
+on property:sys.boot_completed=1
+    start overpulse"
+      ;;
+    no) ;;
+    *) echo "bad fixture rc mode: $rc" >&2; exit 2 ;;
+  esac
+  if [ "$rc" != no ]; then
     img_write "$img" /system/opt/overpulse-os/boot-hook.sh "#!/system/bin/sh"
     label_file "$img" /system/etc/init/overpulse.rc
     label_file "$img" /system/opt/overpulse-os/boot-hook.sh
@@ -98,6 +139,18 @@ fixture "$NO_RC" 34 arm64-v8a no
 run_check "rejects image without Overpulse init rc" fail "$NO_RC"
 grep -qF 'missing OverPulse init rc' "$TMP/out" && pass "missing init rc error is clear" \
   || fail "missing init rc error is unclear"
+
+BAD_ENV="$TMP/bad-setenv.img"
+fixture "$BAD_ENV" 34 arm64-v8a badsetenv
+run_check "rejects image with top-level setenv in init rc" fail "$BAD_ENV"
+grep -qF 'failed init rc validation' "$TMP/out" && pass "top-level setenv error is clear" \
+  || fail "top-level setenv error is unclear"
+
+NO_SECLABEL="$TMP/no-seclabel.img"
+fixture "$NO_SECLABEL" 34 arm64-v8a noselabel
+run_check "rejects image with service missing seclabel" fail "$NO_SECLABEL"
+grep -qF 'failed init rc validation' "$TMP/out" && pass "missing seclabel error is clear" \
+  || fail "missing seclabel error is unclear"
 
 UNLABELED="$TMP/unlabeled.img"
 cp "$GOOD" "$UNLABELED"
